@@ -18,4 +18,6 @@ public partial class Estoque
     public virtual Item Item { get; set; } = null!;
 
     public virtual Localizacao Localizacao { get; set; } = null!;
+
+    public virtual ICollection<Divergencium> Divergencia { get; set; } = new List<Divergencium>();
 }

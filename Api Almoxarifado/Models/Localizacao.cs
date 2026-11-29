@@ -18,4 +18,6 @@ public partial class Localizacao
     public string DescricaoL { get; set; }
 
     public virtual ICollection<Estoque> Estoques { get; set; } = new List<Estoque>();
+
+    public virtual ICollection<Inventario> Inventarios { get; set; } = new List<Inventario>();
 }

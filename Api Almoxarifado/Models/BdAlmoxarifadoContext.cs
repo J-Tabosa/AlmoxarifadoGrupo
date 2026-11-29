@@ -36,7 +36,11 @@ public partial class BdAlmoxarifadoContext : DbContext
 
     public virtual DbSet<RequisicaoItem> RequisicaoItems { get; set; }
 
-    public virtual DbSet<Setor> Setors { get; set; }
+   public virtual DbSet<Setor> Setors { get; set; }
+
+    public virtual DbSet<Divergencium> Divergencia { get; set; }
+
+    public virtual DbSet<Inventario> Inventarios { get; set; }
 
     protected override void OnConfiguring(DbContextOptionsBuilder optionsBuilder)
 #warning To protect potentially sensitive information in your connection string, you should move it out of source code. You can avoid scaffolding the connection string by using the Name= syntax to read it from configuration - see https://go.microsoft.com/fwlink/?linkid=2131148. For more guidance on storing connection strings, see https://go.microsoft.com/fwlink/?LinkId=723263.
@@ -349,8 +353,83 @@ public partial class BdAlmoxarifadoContext : DbContext
                 .HasColumnName("nome_setor");
         });
 
+        modelBuilder.Entity<Divergencium>(entity =>
+        {
+            entity.HasKey(e => e.IdDivergencia).HasName("PRIMARY");
+
+            entity.ToTable("divergencia");
+
+            entity.HasIndex(e => new { e.Iditem, e.Idlocalizacao }, "fk_divergencia_estoque1_idx");
+
+            entity.Property(e => e.IdDivergencia).HasColumnName("id_divergencia");
+            entity.Property(e => e.Descricao)
+                .HasMaxLength(500)
+                .HasColumnName("descricao");
+            entity.Property(e => e.Iditem).HasColumnName("iditem");
+            entity.Property(e => e.Idlocalizacao).HasColumnName("idlocalizacao");
+            entity.Property(e => e.SaldoFisico).HasColumnName("saldo_fisico");
+
+            entity.HasOne(d => d.Estoque).WithMany(p => p.Divergencia)
+                .HasForeignKey(d => new { d.Iditem, d.Idlocalizacao })
+                .OnDelete(DeleteBehavior.ClientSetNull)
+                .HasConstraintName("fk_divergencia_estoque1");
+        });
+
+        modelBuilder.Entity<Inventario>(entity =>
+        {
+            entity.HasKey(e => e.Idinventario).HasName("PRIMARY");
+
+            entity.ToTable("inventario");
+
+            entity.HasIndex(e => e.Idfuncionario, "fk_inventario_funcionario1_idx");
+
+            entity.HasIndex(e => e.Idlocalizacao, "fk_inventario_localizacao1_idx");
+
+            entity.Property(e => e.Idinventario).HasColumnName("idinventario");
+            entity.Property(e => e.DatahoraFim)
+                .HasColumnType("datetime")
+                .HasColumnName("datahora_fim");
+            entity.Property(e => e.DatahoraInicio)
+                .HasColumnType("datetime")
+                .HasColumnName("datahora_inicio");
+            entity.Property(e => e.Idfuncionario).HasColumnName("idfuncionario");
+            entity.Property(e => e.Idlocalizacao).HasColumnName("idlocalizacao");
+            entity.Property(e => e.StatusI)
+                .HasMaxLength(1)
+                .IsFixedLength()
+                .HasColumnName("status_i");
+
+            entity.HasOne(d => d.Localizacao).WithMany(p => p.Inventarios)
+                .HasForeignKey(d => d.Idlocalizacao)
+                .OnDelete(DeleteBehavior.ClientSetNull)
+                .HasConstraintName("fk_inventario_localizacao1");
+
+            entity.HasMany(d => d.IdDivergencia).WithMany(p => p.Idinventarios)
+                .UsingEntity<Dictionary<string, object>>(
+                    "InventarioDivergencium",
+                    r => r.HasOne<Divergencium>().WithMany()
+                        .HasForeignKey("IdDivergencia")
+                        .OnDelete(DeleteBehavior.ClientSetNull)
+                        .HasConstraintName("fk_inventario_divergencia_divergencia1"),
+                    l => l.HasOne<Inventario>().WithMany()
+                        .HasForeignKey("Idinventario")
+                        .OnDelete(DeleteBehavior.ClientSetNull)
+                        .HasConstraintName("fk_inventario_divergencia_inventario1"),
+                    j =>
+                    {
+                        j.HasKey("Idinventario", "IdDivergencia")
+                            .HasName("PRIMARY")
+                            .HasAnnotation("MySql:IndexPrefixLength", new[] { 0, 0 });
+                        j.ToTable("inventario_divergencia");
+                        j.HasIndex(new[] { "IdDivergencia" }, "fk_inventario_divergencia_divergencia1_idx");
+                        j.IndexerProperty<int>("Idinventario").HasColumnName("idinventario");
+                        j.IndexerProperty<int>("IdDivergencia").HasColumnName("id_divergencia");
+                    });
+        });
+
         OnModelCreatingPartial(modelBuilder);
     }
+
 
     partial void OnModelCreatingPartial(ModelBuilder modelBuilder);
 }
