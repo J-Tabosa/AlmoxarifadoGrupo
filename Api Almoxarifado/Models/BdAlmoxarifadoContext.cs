@@ -404,7 +404,7 @@ public partial class BdAlmoxarifadoContext : DbContext
                 .OnDelete(DeleteBehavior.ClientSetNull)
                 .HasConstraintName("fk_inventario_localizacao1");
 
-            entity.HasMany(d => d.IdDivergencia).WithMany(p => p.Idinventarios)
+            entity.HasMany(d => d.Divergencia).WithMany(p => p.Inventarios)
                 .UsingEntity<Dictionary<string, object>>(
                     "InventarioDivergencium",
                     r => r.HasOne<Divergencium>().WithMany()
