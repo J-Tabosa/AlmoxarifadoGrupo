@@ -14,6 +14,6 @@
 
         public virtual Estoque Estoque { get; set; } = null!;
 
-        public virtual ICollection<Inventario> Idinventarios { get; set; } = new List<Inventario>();
+        public virtual ICollection<Inventario> Inventarios { get; set; } = new List<Inventario>();
     }
 }

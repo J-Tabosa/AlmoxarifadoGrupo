@@ -16,6 +16,6 @@
 
         public virtual Localizacao Localizacao { get; set; } = null!;
 
-        public virtual ICollection<Divergencium> IdDivergencia { get; set; } = new List<Divergencium>();
+        public virtual ICollection<Divergencium> Divergencia { get; set; } = new List<Divergencium>();
     }
 }
