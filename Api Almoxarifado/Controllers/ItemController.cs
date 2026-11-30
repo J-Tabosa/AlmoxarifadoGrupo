@@ -35,6 +35,8 @@ namespace Api_Almoxarifado.Controllers
                         Iditem = e.Iditem,
                         Idlocalizacao = e.Idlocalizacao,
                         Saldo = e.Saldo,
+                        EMaximo = e.EMaximo,
+                        EMinimo = e.EMinimo,
                     }).ToList()
 
                 }).ToListAsync();
@@ -59,7 +61,9 @@ namespace Api_Almoxarifado.Controllers
                     {
                         Iditem = e.Iditem,
                         Idlocalizacao = e.Idlocalizacao,
-                        Saldo = e.Saldo
+                        Saldo = e.Saldo,
+                        EMaximo = e.EMaximo,
+                        EMinimo = e.EMinimo,
                     }).ToList()
                 })
                 .FirstOrDefaultAsync();
