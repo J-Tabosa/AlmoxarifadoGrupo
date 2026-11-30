@@ -5,6 +5,8 @@ using Api_Almoxarifado.DTO;
 
 namespace Api_Almoxarifado.Controllers
 {
+    [Route("api/[controller]")]
+    [ApiController]
     public class InventarioController: ControllerBase
     {
         private readonly BdAlmoxarifadoContext _context;
