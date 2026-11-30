@@ -1,57 +1,26 @@
  <div class="path">Controle / <em>Inventário físico</em></div>
 
 <section class="panel inventory-panel">
-  <div class="panel-head">
-    <div>
-      <h2 class="panel-title">Inventários realizados</h2>
-      <p>Planeje as áreas de contagem, registre as diferenças e consulte o histórico.</p>
-    </div>
-    <button class="btn primary" type="button" (click)="abrirModalInicio()" [disabled]="!!inventarioAtivo">
-      <span aria-hidden="true">＋</span> Iniciar inventário
-    </button>
+  <div class="panel-head inventory-heading">
+    <div><h2 class="panel-title">Controle de inventários</h2><p>Planeje as áreas de contagem, registre as diferenças e consulte o histórico.</p></div>
+    <button class="btn" type="button" (click)="abrirModalInicio()" [disabled]="!!inventarioAtivo"><span aria-hidden="true">＋</span> Iniciar inventário</button>
   </div>
-
-  <div class="inventory-summary">
-    <article class="inventory-summary-card">
-      <small>Inventários registrados</small>
-      <strong>{{ inventarios.length }}</strong>
-    </article>
-    <article class="inventory-summary-card">
-      <small>Prateleiras contadas</small>
-      <strong>{{ totalPrateleirasContadas }}</strong>
-    </article>
-    <article class="inventory-summary-card">
-      <small>Divergências registradas</small>
-      <strong>{{ totalDivergencias }}</strong>
-    </article>
-    <article class="inventory-summary-card">
-      <small>Situação atual</small>
-      <strong class="inventory-status-value">{{ inventarioAtivo ? 'Em andamento' : 'Sem contagem ativa' }}</strong>
-    </article>
+  <div class="panel-pad inventory-overview">
+    <article class="inventory-metric"><small>INVENTÁRIOS REGISTRADOS</small><strong>{{ inventarios.length }}</strong></article>
+    <article class="inventory-metric"><small>PRATELEIRAS CONTADAS</small><strong>{{ totalPrateleirasContadas }}</strong></article>
+    <article class="inventory-metric critical"><small>DIVERGÊNCIAS REGISTRADAS</small><strong>{{ totalDivergencias }}</strong></article>
+    <article class="inventory-metric active"><small>EM ANDAMENTO</small><strong>{{ totalInventariosEmAndamento }}</strong></article>
   </div>
-
   @if (inventarioAtivo; as ativo) {
     <section class="inventory-active">
       <div class="inventory-active-heading">
-        <div>
-          <span class="eyebrow">CONTAGEM EM ANDAMENTO</span>
-          <h3>Inventário #{{ ativo.idInventario }}</h3>
-          <p>Iniciado em {{ ativo.dataInicio | date:'dd/MM/yyyy HH:mm' }} · {{ ativo.prateleiras.length }} prateleira(s) selecionada(s)</p>
-        </div>
+        <div><span class="eyebrow">CONTAGEM EM ANDAMENTO</span><h3>Inventário #{{ ativo.idInventario }}</h3><p>Iniciado em {{ ativo.dataInicio | date:'dd/MM/yyyy HH:mm' }} · {{ ativo.prateleiras.length }} prateleira(s) selecionada(s)</p></div>
         <span class="tag neutral">Estoque bloqueado</span>
       </div>
-      <div class="inventory-active-team">
-        <span><b>Responsável:</b> {{ ativo.responsavel.nomeFu }}</span>
-        <span><b>Contadores:</b> {{ ativo.contadores.length }}</span>
-      </div>
+      <div class="inventory-active-team"><span><b>Responsável:</b> {{ ativo.responsavel.nomeFu }}</span><span><b>Contadores:</b> {{ ativo.contadores.length }}</span></div>
       <div class="inventory-shelf-chips">
-        @if (estoqueCompleto(ativo)) {
-          <span class="inventory-shelf-chip inventory-full-stock">Todo o Estoque</span>
-        } @else {
-          @for (prateleira of ativo.prateleiras; track prateleira.chave) {
-            <span class="inventory-shelf-chip">{{ rotuloPrateleiraRegistro(prateleira) }}</span>
-          }
-        }
+        @if (estoqueCompleto(ativo)) { <span class="inventory-shelf-chip inventory-full-stock">Todo o Estoque</span> }
+        @else { @for (prateleira of ativo.prateleiras; track prateleira.chave) { <span class="inventory-shelf-chip">{{ rotuloPrateleiraRegistro(prateleira) }}</span> } }
       </div>
       <div class="inventory-active-actions">
         <button class="btn" type="button" (click)="abrirDetalhes(ativo)">Ver dados do inventário</button>
@@ -62,50 +31,46 @@
       </div>
     </section>
   }
-
-  <div class="inventory-history-heading">
-    <div>
-      <h3>Histórico</h3>
-      <p>Selecione um registro para consultar a composição e o relatório completo.</p>
-    </div>
-    <span class="hint">{{ inventarios.length }} registro(s)</span>
+  <div class="inventory-categories" role="tablist" aria-label="Filtrar inventários por situação">
+    <button type="button" role="tab" [attr.aria-selected]="filtroStatusInventario === 'todos'" [class.active]="filtroStatusInventario === 'todos'" (click)="filtroStatusInventario = 'todos'">Todos <b>{{ inventarios.length }}</b></button>
+    <button type="button" role="tab" [attr.aria-selected]="filtroStatusInventario === 'em_andamento'" [class.active]="filtroStatusInventario === 'em_andamento'" (click)="filtroStatusInventario = 'em_andamento'">Em andamento <b>{{ contarInventariosPorStatus('em_andamento') }}</b></button>
+    <button type="button" role="tab" [attr.aria-selected]="filtroStatusInventario === 'finalizado'" [class.active]="filtroStatusInventario === 'finalizado'" (click)="filtroStatusInventario = 'finalizado'">Finalizados <b>{{ contarInventariosPorStatus('finalizado') }}</b></button>
+    <button type="button" role="tab" [attr.aria-selected]="filtroStatusInventario === 'cancelado'" [class.active]="filtroStatusInventario === 'cancelado'" (click)="filtroStatusInventario = 'cancelado'">Cancelados <b>{{ contarInventariosPorStatus('cancelado') }}</b></button>
   </div>
-
+  <div class="panel-pad inventory-filters">
+    <div class="field"><label for="inventorySearch">Pesquisar inventário</label><input id="inventorySearch" name="inventorySearch" type="search" [(ngModel)]="pesquisaInventario" placeholder="Número, responsável ou contador..."></div>
+    <div class="field">
+      <label for="inventoryResponsible">Responsável</label>
+      <select id="inventoryResponsible" name="inventoryResponsible" [(ngModel)]="responsavelFiltro">
+        <option [ngValue]="null">Todos os responsáveis</option>
+        @for (responsavel of responsaveisInventario; track responsavel.idFuncionario) { <option [ngValue]="responsavel.idFuncionario">{{ responsavel.nomeFu }}</option> }
+      </select>
+    </div>
+  </div>
+  <div class="inventory-history-heading">
+    <div><h3>Histórico de inventários</h3><p>Selecione um registro para consultar a composição e o relatório completo.</p></div>
+    <span class="hint">{{ inventariosFiltrados.length }} registro(s)</span>
+  </div>
   <div class="table-scroller inventory-table-scroller">
     <table class="table inventory-table">
-      <thead>
-        <tr>
-          <th>Inventário</th>
-          <th>Data de início</th>
-          <th>Data de encerramento</th>
-          <th>Responsável</th>
-          <th>Prateleiras</th>
-          <th>Divergências</th>
-          <th>Situação</th>
-          <th></th>
-        </tr>
-      </thead>
+      <thead><tr><th>Inventário</th><th>Data de início</th><th>Data de encerramento</th><th>Responsável</th><th>Prateleiras</th><th>Divergências</th><th>Situação</th><th>Ações</th></tr></thead>
       <tbody>
-        @for (inventario of inventarios; track inventario.idInventario) {
+        @for (inventario of inventariosFiltrados; track inventario.idInventario) {
           <tr>
             <td class="code">#{{ inventario.idInventario }}</td>
             <td>{{ inventario.dataInicio | date:'dd/MM/yyyy HH:mm' }}</td>
             <td>{{ inventario.dataFim ? (inventario.dataFim | date:'dd/MM/yyyy HH:mm') : '—' }}</td>
-            <td>{{ inventario.responsavel.nomeFu }}</td>
-            <td>{{ inventario.prateleiras.length }}</td>
-            <td>{{ inventario.quantidadeDivergencias }}</td>
-            <td><span class="tag" [class.good]="inventario.status === 'finalizado'"
-              [class.review]="inventario.status === 'em_andamento'" [class.bad]="inventario.status === 'cancelado'">
-              {{ inventario.status === 'finalizado' ? 'Finalizado' : inventario.status === 'cancelado' ? 'Cancelado' : 'Em andamento' }}
-            </span></td>
+            <td>{{ inventario.responsavel.nomeFu }}</td><td>{{ inventario.prateleiras.length }}</td><td>{{ inventario.quantidadeDivergencias }}</td>
+            <td><span class="tag" [class.good]="inventario.status === 'finalizado'" [class.review]="inventario.status === 'em_andamento'" [class.bad]="inventario.status === 'cancelado'">{{ inventario.status === 'finalizado' ? 'Finalizado' : inventario.status === 'cancelado' ? 'Cancelado' : 'Em andamento' }}</span></td>
             <td><button type="button" class="btn small" (click)="abrirDetalhes(inventario)">Detalhes</button></td>
           </tr>
         } @empty {
-          <tr><td colspan="8" class="empty-state">Nenhum inventário foi registrado ainda.</td></tr>
+          <tr><td colspan="8" class="empty-state">@if (inventarios.length === 0) { Nenhum inventário foi registrado ainda. } @else { Nenhum inventário corresponde aos filtros selecionados. }</td></tr>
         }
       </tbody>
     </table>
   </div>
+  <div class="table-foot inventory-foot"><span>{{ inventariosFiltrados.length }} registro(s) encontrado(s)</span><span>Contagem física · Histórico local de inventários.</span></div>
 </section>
 
 @if (modalInicioAberto) {

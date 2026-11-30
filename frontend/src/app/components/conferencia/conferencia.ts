@@ -49,6 +49,10 @@ export class Conferencia implements OnInit {
   funcionarios: FuncionarioModel[] = [];
   itens: ItemModel[] = [];
 
+  filtroStatusInventario: 'todos' | 'em_andamento' | 'finalizado' | 'cancelado' = 'todos';
+  pesquisaInventario = '';
+  responsavelFiltro: number | null = null;
+
   modalInicioAberto = false;
   modalFinalizacaoAberto = false;
   modalCancelamentoAberto = false;
@@ -113,6 +117,38 @@ export class Conferencia implements OnInit {
 
   get inventarioAtivo(): InventarioModel | undefined {
     return this.inventarios.find(i => i.status === 'em_andamento');
+  }
+
+  get inventariosFiltrados(): InventarioModel[] {
+    const pesquisa = this.planta.normalize(this.pesquisaInventario);
+    return this.inventarios.filter(inventario => {
+      const correspondeStatus = this.filtroStatusInventario === 'todos' ||
+        inventario.status === this.filtroStatusInventario;
+      const correspondeResponsavel = this.responsavelFiltro === null ||
+        inventario.responsavel.idFuncionario === this.responsavelFiltro;
+      const texto = this.planta.normalize([
+        inventario.idInventario, inventario.responsavel.nomeFu, this.nomesContadores(inventario),
+      ].join(' '));
+      return correspondeStatus && correspondeResponsavel && (!pesquisa || texto.includes(pesquisa));
+    });
+  }
+
+  get responsaveisInventario(): { idFuncionario: number; nomeFu: string }[] {
+    const responsaveis = new Map<number, string>();
+    for (const inventario of this.inventarios) {
+      responsaveis.set(inventario.responsavel.idFuncionario, inventario.responsavel.nomeFu);
+    }
+    return [...responsaveis.entries()]
+      .map(([idFuncionario, nomeFu]) => ({ idFuncionario, nomeFu }))
+      .sort((a, b) => a.nomeFu.localeCompare(b.nomeFu, 'pt-BR'));
+  }
+
+  contarInventariosPorStatus(status: 'em_andamento' | 'finalizado' | 'cancelado'): number {
+    return this.inventarios.filter(inventario => inventario.status === status).length;
+  }
+
+  get totalInventariosEmAndamento(): number {
+    return this.contarInventariosPorStatus('em_andamento');
   }
 
   get opcoesPrateleiras(): PrateleiraOpcao[] {
