@@ -50,7 +50,7 @@ namespace Api_Almoxarifado.Controllers
                     Senha = f.Senha,
                     statusFu = f.StatusFu,
 
-                    nomeSetor = f.Setor != null ? f.Setor.NomeSetor : null
+                    nomeSetor = f.Setor != null ? f.Setor.NomeSetor : null!
                 }).ToListAsync();
 
             if (funcionario == null)
