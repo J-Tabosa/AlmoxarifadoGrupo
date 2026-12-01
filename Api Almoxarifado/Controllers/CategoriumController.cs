@@ -41,10 +41,11 @@ namespace Api_Almoxarifado.Controllers
         [HttpPost]
         public async Task<ActionResult<CategoriumDTO>> PostCategoria(CategoriumDTO dto)
         {
+            if (string.IsNullOrWhiteSpace(dto.Tipo) || dto.Tipo.Trim().Length > 45) return BadRequest("Informe uma categoria válida.");
+            if (await _context.Categoria.AnyAsync(c => c.Tipo == dto.Tipo.Trim())) return Conflict("Já existe uma categoria com este nome.");
             var categoria = new Categorium
             {
-                Idcategoria = dto.idCategoria,
-                Tipo = dto.Tipo
+                Tipo = dto.Tipo.Trim()
             };
 
             if (dto.Tipo == null)
@@ -58,14 +59,13 @@ namespace Api_Almoxarifado.Controllers
 
             var response = new CategoriumDTO
             {
-                idCategoria = dto.idCategoria,
-                Tipo = dto.Tipo
+                idCategoria = categoria.Idcategoria,
+                Tipo = categoria.Tipo
             };
 
             return CreatedAtAction(
                 nameof(GetCategorias),
-                new {id = categoria.Idcategoria,
-                response});
+                new {id = categoria.Idcategoria}, response);
         } // Fim do método PostCategoria
 
         [HttpPut("{id}")]
@@ -79,8 +79,9 @@ namespace Api_Almoxarifado.Controllers
                 return NotFound($"Categoria não encontrada.");
             }
 
-            categoria.Idcategoria = dto.idCategoria;
-            categoria.Tipo = dto.Tipo;
+            if (dto.idCategoria != 0 && dto.idCategoria != id) return BadRequest("O ID não pode ser alterado.");
+            if (string.IsNullOrWhiteSpace(dto.Tipo) || dto.Tipo.Trim().Length > 45) return BadRequest("Informe uma categoria válida.");
+            categoria.Tipo = dto.Tipo.Trim();
 
             if(dto.Tipo == null)
             {
@@ -103,6 +104,7 @@ namespace Api_Almoxarifado.Controllers
                 return NotFound($"Categoria não encontrada.");
             }
 
+            if (await _context.Items.AnyAsync(i => i.Idcategoria == id)) return Conflict("Há itens vinculados a esta categoria.");
             _context.Categoria.Remove(categoria);
 
             await _context.SaveChangesAsync();

@@ -28,6 +28,14 @@ export class Item implements OnInit {
   categorias: CategoriaModel[] = [];
   localizacoes: LocalizacaoModel[] = [];
   pesquisaItens = '';
+  novaCategoria = '';
+  criandoCategoria = false;
+  criarCategoria(): void {
+    const tipo = this.novaCategoria.trim();
+    if (!tipo || this.criandoCategoria) return;
+    this.criandoCategoria = true;
+    this.categoriasApi.criar({ tipo }).subscribe({ next: c => { this.criandoCategoria = false; this.idCategoria = c.idCategoria; this.novaCategoria = ''; this.carregarCategorias(); }, error: e => { this.criandoCategoria = false; this.dialogo.erro(mensagemErro(e)); } });
+  }
 
   modalAberto = false;
   idEditando: number | null = null;
@@ -174,7 +182,7 @@ export class Item implements OnInit {
   }
 
   salvar(): void {
-    if (this.salvando || this.idCategoria === null) return;
+    if (this.salvando || this.criandoCategoria || this.idCategoria === null) return;
 
     const usados = this.estoques.filter((x) => x.idLocalizacao !== null);
     const ids = usados.map((x) => Number(x.idLocalizacao));
@@ -185,7 +193,7 @@ export class Item implements OnInit {
       );
       return;
     }
-    if (usados.some((x) => x.eMinimo < 0 || x.eMaximo < x.eMinimo)) {
+    if (usados.some((x) => !Number.isSafeInteger(x.eMinimo) || !Number.isSafeInteger(x.eMaximo) || x.eMinimo < 0 || x.eMaximo < x.eMinimo)) {
       this.dialogo.erro(
         'Confira os limites: o máximo deve ser maior ou igual ao mínimo.',
         'Limites de estoque inválidos',
@@ -257,6 +265,7 @@ export class Item implements OnInit {
 
   limpar(): void {
     this.idEditando = null;
+    this.novaCategoria = '';
     this.idCategoria = null;
     this.descricaoItem = '';
     this.unidade = 'UN';

@@ -26,7 +26,8 @@ if (app.Environment.IsDevelopment())
     app.UseSwaggerUI();
 }
 
-app.UseHttpsRedirection();
+// O proxy do Angular usa HTTP apenas no desenvolvimento local.
+if (!app.Environment.IsDevelopment()) app.UseHttpsRedirection();
 
 app.UseAuthorization();
 

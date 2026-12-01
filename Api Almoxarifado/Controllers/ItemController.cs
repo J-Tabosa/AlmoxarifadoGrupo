@@ -77,71 +77,84 @@ namespace Api_Almoxarifado.Controllers
             return Ok(item);
         }
 
+        // Item e seus limites são salvos em uma única operação; saldo não vem do formulário.
         [HttpPost]
-        public async Task<ActionResult<ItemDTO>> ItemPost(ItemPostDTO dto)
+        public async Task<ActionResult<ItemPostDTO>> ItemPost(ItemPostDTO dto)
         {
+            var erro = await ValidarCadastro(dto);
+            if (erro != null) return BadRequest(erro);
             var item = new Item
             {
-                Iditem = dto.idItem,
                 Idcategoria = dto.idCategoria,
-                DescricaoItem = dto.descricaoItem,
+                DescricaoItem = dto.descricaoItem.Trim(),
                 Unidade = dto.Unidade,
-                StatusIt = dto.statusIt,
+                StatusIt = dto.statusIt
             };
-
-            if (dto.statusIt == null || dto.idCategoria == 0 || dto.descricaoItem == null || dto.Unidade == null)
-            {
-                return BadRequest($"Todos atributos devem ser preenchidos.");
-            }
-
+            foreach (var config in dto.Estoques ?? new List<ItemEstoqueConfigDTO>())
+                item.Estoques.Add(new Estoque { Idlocalizacao = config.IdLocalizacao, Saldo = 0,
+                    EMinimo = config.EMinimo, EMaximo = config.EMaximo });
             _context.Items.Add(item);
-
-            await _context.SaveChangesAsync();
-
-            var response = new ItemPostDTO
-            {
-                idItem = dto.idItem,
-                idCategoria = dto.idCategoria,
-                descricaoItem = dto.descricaoItem,
-                Unidade = dto.Unidade,
-                statusIt = dto.statusIt,
-            };
-
-            return CreatedAtAction(
-                nameof(GetItens),
-                new
-                {
-                    id = item.Iditem,
-                    response
-                });
-        } // Fim do método Post
+            try { await _context.SaveChangesAsync(); }
+            catch (DbUpdateException) { return Conflict("Não foi possível gravar o item. Confira os vínculos e restrições do banco."); }
+            dto.idItem = item.Iditem;
+            return CreatedAtAction(nameof(GetItem), new { id = item.Iditem }, dto);
+        }
 
         [HttpPut("{id}")]
-        public async Task<ActionResult<ItemDTO>> PutItem(int id, ItemDTO dto)
+        public async Task<IActionResult> PutItem(int id, ItemPostDTO dto)
         {
-            var item = await _context.Items
+            var item = await _context.Items.Include(i => i.Estoques).ThenInclude(e => e.Divergencia)
                 .FirstOrDefaultAsync(i => i.Iditem == id);
-
-            if (item == null)
+            if (item == null) return NotFound("Item não encontrado.");
+            if (dto.idItem != 0 && dto.idItem != id) return BadRequest("O ID não pode ser alterado.");
+            var erro = await ValidarCadastro(dto);
+            if (erro != null) return BadRequest(erro);
+            if (dto.Estoques != null)
             {
-                return NotFound($"Item não encontrado.");
+                var desejados = dto.Estoques.ToDictionary(e => e.IdLocalizacao);
+                var removidos = item.Estoques.Where(e => !desejados.ContainsKey(e.Idlocalizacao)).ToList();
+                if (removidos.Any(e => e.Saldo > 0 || e.Divergencia.Any()))
+                    return Conflict("Não é possível remover localização com saldo ou divergências registradas.");
+                foreach (var existente in item.Estoques.Where(e => desejados.ContainsKey(e.Idlocalizacao)))
+                {
+                    var config = desejados[existente.Idlocalizacao];
+                    if (config.EMaximo > 0 && existente.Saldo > (uint)config.EMaximo)
+                        return BadRequest("O máximo não pode ser inferior ao saldo atual.");
+                    existente.EMinimo = config.EMinimo;
+                    existente.EMaximo = config.EMaximo;
+                    desejados.Remove(existente.Idlocalizacao);
+                }
+                _context.Estoques.RemoveRange(removidos);
+                foreach (var config in desejados.Values)
+                    item.Estoques.Add(new Estoque { Idlocalizacao = config.IdLocalizacao, Saldo = 0,
+                        EMinimo = config.EMinimo, EMaximo = config.EMaximo });
             }
-
-            item.Iditem = dto.idItem;
             item.Idcategoria = dto.idCategoria;
-            item.DescricaoItem = dto.descricaoItem;
+            item.DescricaoItem = dto.descricaoItem.Trim();
             item.Unidade = dto.Unidade;
             item.StatusIt = dto.statusIt;
-
-            if (dto.statusIt == null || dto.idCategoria == 0 || dto.descricaoItem == null || dto.Unidade == null)
-            {
-                return BadRequest($"Todos atributos devem ser preenchidos.");
-            }
-
-            await _context.SaveChangesAsync();
-
+            try { await _context.SaveChangesAsync(); }
+            catch (DbUpdateException) { return Conflict("Não foi possível atualizar o item. Confira os vínculos do banco."); }
             return NoContent();
-        } // Fim do método PutItem
+        }
+
+        private async Task<string?> ValidarCadastro(ItemPostDTO dto)
+        {
+            if (string.IsNullOrWhiteSpace(dto.descricaoItem) || dto.descricaoItem.Trim().Length > 100 ||
+                !new[] { "UN", "CX", "PC", "L", "KG" }.Contains(dto.Unidade) ||
+                !new[] { "A", "I" }.Contains(dto.statusIt))
+                return "Informe descrição, unidade e situação válidas.";
+            if (!await _context.Categoria.AnyAsync(c => c.Idcategoria == dto.idCategoria))
+                return "Selecione uma categoria existente no banco.";
+            if (dto.Estoques == null) return null;
+            if (dto.Estoques.Any(e => e.IdLocalizacao <= 0 || e.EMinimo < 0 || e.EMaximo < e.EMinimo) ||
+                dto.Estoques.Select(e => e.IdLocalizacao).Distinct().Count() != dto.Estoques.Count)
+                return "Informe localizações únicas e limites inteiros válidos.";
+            var ids = dto.Estoques.Select(e => e.IdLocalizacao).ToList();
+            if (await _context.Localizacaos.CountAsync(l => ids.Contains(l.Idlocalizacao)) != ids.Count)
+                return "Uma das localizações não existe no banco.";
+            return null;
+        }
 
         [HttpDelete("{id}")]
         public async Task<ActionResult<ItemDTO>> DeleteItem(int id)
@@ -154,9 +167,13 @@ namespace Api_Almoxarifado.Controllers
                 return NotFound($"Item não encontrado.");
             }
 
+            if (await _context.Entrada.AnyAsync(e => e.Iditem == id) ||
+                await _context.Set<RequisicaoItem>().AnyAsync(e => e.Iditem == id) ||
+                await _context.Estoques.AnyAsync(e => e.Iditem == id))
+                return Conflict("O item possui estoque ou movimentações vinculadas.");
             _context.Items.Remove(item);
-
-            await _context.SaveChangesAsync();
+            try { await _context.SaveChangesAsync(); }
+            catch (DbUpdateException) { return Conflict("O item está vinculado a outros registros."); }
 
             return NoContent();
         } // Fim do método DeleteItem

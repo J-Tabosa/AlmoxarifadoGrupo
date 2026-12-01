@@ -13,9 +13,9 @@
       <svg class="ico sm">
         <use href="assets/icons.svg#i-shield" />
       </svg>
-      Ambiente de desenvolvimento · Sem conexão com banco de dados</span
+      {{ modoApi ? (api?.estado() === 'conectada' ? 'API respondeu · Banco real' : api?.estado() === 'erro' ? 'Falha na última consulta à API' : 'Banco real · Aguardando API') : 'Demonstração · Dados locais' }}</span
     >
-    <span>Administrador demonstrativo | Ambiente local</span>
+    <button class="btn small" type="button" (click)="alternarModo()">{{ modoApi ? 'Abrir demonstração' : 'Conectar ao banco real' }}</button>
   </footer>
 </div>
 

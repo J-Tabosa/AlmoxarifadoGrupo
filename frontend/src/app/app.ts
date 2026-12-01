@@ -1,3 +1,5 @@
+import { MODO_API } from './core/modo-api';
+import { ApiService } from './core/api.service';
 import { Component, HostListener, inject } from '@angular/core';
 import { Router, RouterOutlet } from '@angular/router';
 import { Menu } from './components/menu/menu';
@@ -11,6 +13,16 @@ import { DialogoService } from './core/dialogo.service';
 })
 export class App {
   readonly dialogo = inject(DialogoService);
+  readonly modoApi = inject(MODO_API);
+  readonly api = this.modoApi ? inject(ApiService) : null;
+  async alternarModo(): Promise<void> {
+    if (!await this.dialogo.confirmar(this.modoApi ? 'Abrir demonstração com dados exclusivamente locais?' : 'Voltar ao banco real? Os dados locais não serão importados.', 'Trocar ambiente', 'Continuar')) return;
+    try {
+      if (this.modoApi) sessionStorage.setItem('pqn-modo-demo', '1');
+      else sessionStorage.removeItem('pqn-modo-demo');
+      window.location.assign(this.modoApi ? '/painel' : '/item');
+    } catch { this.dialogo.erro('Não foi possível trocar de ambiente.'); }
+  }
   private readonly router = inject(Router);
   private readonly atalhos = ['painel', 'item', 'fornecedor', 'entradas', 'saidas', 'historico', 'conferencia', 'divergencias', 'relatorios'];
 

@@ -143,6 +143,10 @@
                   <option [ngValue]="categoria.idCategoria">{{ categoria.tipo }}</option>
                 }
               </select>
+              <div class="actions" style="margin-top: 6px">
+                <input name="novaCategoria" aria-label="Nova categoria" placeholder="Nova categoria" maxlength="45" [(ngModel)]="novaCategoria">
+                <button type="button" class="btn small" [disabled]="criandoCategoria || !novaCategoria.trim()" (click)="criarCategoria()">Adicionar categoria</button>
+              </div>
             </div>
             <div class="field">
               <label for="unidade">Unidade <span class="req">*</span></label>
@@ -247,11 +251,11 @@
         <footer class="dialog-actions item-dialog-actions">
           <span class="hint">{{
             idEditando === null
-              ? 'ID gerado automaticamente no cadastro local.'
+              ? 'ID gerado automaticamente no cadastro.'
               : 'Alterando o cadastro do item #' + idEditando + '.'
           }}</span>
           <div class="actions">
-            <button class="btn primary" type="submit" [disabled]="salvando">
+            <button class="btn primary" type="submit" [disabled]="salvando || criandoCategoria">
               {{
                 salvando
                   ? 'Salvando…'
