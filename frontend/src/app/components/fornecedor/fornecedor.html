@@ -28,7 +28,7 @@
           name="pesquisaFornecedores"
           type="search"
           [(ngModel)]="pesquisaFornecedores"
-          placeholder="Pesquisar por nome fantasia, razão social ou CNPJ..."
+          [placeholder]="modoApi ? 'Pesquisar por nome ou CNPJ...' : 'Pesquisar por nome fantasia, razão social ou CNPJ...'"
         />
       </label>
     </div>
@@ -44,7 +44,7 @@
             <tr>
               <th>ID</th>
               <th>Nome fantasia</th>
-              <th>Razão social</th>
+              @if (!modoApi) { <th>Razão social</th> }
               <th>CNPJ</th>
               <th>Situação</th>
               <th class="actions-column">Ações</th>
@@ -57,7 +57,7 @@
                 <td>
                   <strong>{{ fornecedor.nomeFo }}</strong>
                 </td>
-                <td>{{ fornecedor.razaoSocial || 'Não informada' }}</td>
+                @if (!modoApi) { <td>{{ fornecedor.razaoSocial || 'Não informada' }}</td> }
                 <td class="code">{{ formatarCnpj(fornecedor.cnpj) }}</td>
                 <td>
                   <span
@@ -89,7 +89,7 @@
               </tr>
             } @empty {
               <tr>
-                <td colspan="6" class="empty-state">
+                <td [attr.colspan]="modoApi ? 5 : 6" class="empty-state">
                   {{
                     pesquisaFornecedores
                       ? 'Nenhum fornecedor corresponde à pesquisa.'
@@ -104,7 +104,7 @@
     </div>
     <div class="table-foot consultation-table-foot">
       <span>{{ fornecedoresFiltrados.length }} de {{ fornecedores.length }} fornecedor(es)</span>
-      <span>Pesquisa por nome fantasia, razão social ou CNPJ.</span>
+      <span>{{ modoApi ? 'Pesquisa por nome ou CNPJ.' : 'Pesquisa por nome fantasia, razão social ou CNPJ.' }}</span>
     </div>
   </section>
 </div>
@@ -166,16 +166,12 @@
                 [(ngModel)]="nomeFo"
               />
             </div>
+            @if (!modoApi) {
             <div class="field">
               <label for="fornecedorRazaoSocial">Razão social <span class="req">*</span></label>
-              <input
-                id="fornecedorRazaoSocial"
-                name="razaoSocial"
-                required
-                maxlength="100"
-                [(ngModel)]="razaoSocial"
-              />
+              <input id="fornecedorRazaoSocial" name="razaoSocial" required maxlength="100" [(ngModel)]="razaoSocial" />
             </div>
+            }
             <div class="field">
               <label for="fornecedorContato">Contato <span class="req">*</span></label>
               <input

@@ -100,82 +100,19 @@ namespace Api_Almoxarifado.Controllers
         [HttpPost]  
         public async Task<ActionResult<DivergenciumDTO>> PostDivergencia(DivergenciumDTO dto)
         {
-            var divergencia = new Divergencium
-            {
-                IdDivergencia = dto.idDivergencia,
-                Iditem = dto.idItem,
-                Idlocalizacao = dto.idLocalizacao,
-                SaldoFisico = dto.saldoFisico,
-                Descricao = dto.Descricao
-            };
-
-            if (dto.idItem == 0 || dto.idLocalizacao == 0 || dto.Descricao == null)
-            {
-                return BadRequest($"Preencha todos os atributos.");
-            }
-
-            _context.Divergencia.Add(divergencia);
-
-            await _context.SaveChangesAsync();
-
-            var response = new DivergenciumDTO
-            {
-                idDivergencia = dto.idDivergencia,
-                idItem = dto.idItem,
-                idLocalizacao = dto.idLocalizacao,
-                saldoFisico = dto.saldoFisico,
-                Descricao = dto.Descricao
-            };
-
-            return CreatedAtAction(
-                nameof(GetDivergencias),
-                new { id = dto.idDivergencia },
-                response);
+            return Conflict("Registre divergências por meio do inventário integrado.");
         } // Fim do método PostDivergencia
 
         [HttpPut("{id}")]
         public async Task<ActionResult<DivergenciumDTO>> PutDivergencia(int id, DivergenciumDTO dto)
         {
-            var divergencia = await _context.Divergencia
-                .FirstOrDefaultAsync(d => d.IdDivergencia == id);
-
-            if (divergencia == null)
-            {
-                return NotFound($"Divergência não encontrada.");
-            }
-
-            divergencia.IdDivergencia = dto.idDivergencia;
-            divergencia.Iditem = dto.idItem;
-            divergencia.Idlocalizacao = dto.idLocalizacao;
-            divergencia.SaldoFisico = dto.saldoFisico;
-            divergencia.Descricao = dto.Descricao;
-
-            if (dto.idItem == 0 || dto.idLocalizacao == 0 || dto.Descricao == null)
-            {
-                return BadRequest($"Preencha todos os atributos.");
-            }
-
-            await _context.SaveChangesAsync();
-
-            return NoContent();
+            return Conflict("Registre divergências por meio do inventário integrado.");
         } // Fim do método PutDivergencia
 
         [HttpDelete("{id}")]
         public async Task<ActionResult<DivergenciumDTO>> DeleteDivergencia(int id)
         {
-            var divergencia = await _context.Divergencia
-                .FirstOrDefaultAsync(d => d.IdDivergencia == id);
-
-            if (divergencia == null)
-            {
-                return NotFound();
-            }
-
-            _context.Divergencia.Remove(divergencia);
-
-            await _context.SaveChangesAsync();
-
-            return NoContent();
+            return Conflict("Registre divergências por meio do inventário integrado.");
         } // Fim do método DeleteDivergencia
     }
 }

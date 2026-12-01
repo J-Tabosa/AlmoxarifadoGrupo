@@ -95,86 +95,19 @@ namespace Api_Almoxarifado.Controllers
         [HttpPost]
         public async Task<ActionResult<RequisicaoPostDTO>> PostRequisicao(RequisicaoPostDTO dto)
         {
-            var requisicao = new Requisicao
-            {
-                Idrequisicao = dto.idRequisicao,
-                Idfuncionario = dto.idFuncionario,
-                DatahoraS = dto.datahoraS,
-                Justificativa = dto.Justificativa,
-                TipoS = dto.tipoS,
-            };
-
-            if (dto.idFuncionario == 0)
-            {
-                return BadRequest($"O funcionário deve ser informado.");
-            } 
-            if  (dto.Justificativa == null)
-            {
-                return BadRequest($"Justifique a requisição.");
-            }
-            if (dto.tipoS == null)
-            {
-                return BadRequest($"Informe o tipo da requisição.");
-            }
-
-            _context.Requisicaos.Add(requisicao);
-
-            await _context.SaveChangesAsync();
-
-            return Ok(dto);
+            return Conflict("Use a API de movimentações integradas para preservar o saldo e o histórico.");
         } // Fim do método PostRequisicao
 
         [HttpPut("{id}")]
         public async Task<ActionResult<RequisicaoPostDTO>> PutRequisicao(int id, RequisicaoPostDTO dto)
         {
-            var requisicao = await _context.Requisicaos
-                .FirstOrDefaultAsync(r => r.Idrequisicao == id);
-
-            if (requisicao == null)
-            {
-                return BadRequest($"Requisição não encontrada.");
-            }
-
-            requisicao.Idrequisicao = dto.idRequisicao;
-            requisicao.Idfuncionario = dto.idFuncionario;
-            requisicao.DatahoraS = dto.datahoraS;
-            requisicao.Justificativa = dto.Justificativa;
-            requisicao.TipoS = dto.tipoS;
-
-            if (dto.idFuncionario == 0)
-            {
-                return BadRequest($"O funcionário deve ser informado.");
-            }
-            if (dto.Justificativa == null)
-            {
-                return BadRequest($"Justifique a requisição.");
-            }
-            if (dto.tipoS == null)
-            {
-                return BadRequest($"Informe o tipo da requisição.");
-            }
-
-            await _context.SaveChangesAsync();
-
-            return NoContent();
+            return Conflict("Use a API de movimentações integradas para preservar o saldo e o histórico.");
         } // Fim do método PutRequisicao
 
         [HttpDelete("{id}")]
         public async Task<ActionResult<RequisicaoPostDTO>> DeleteRequisicao(int id)
         {
-            var requisicao = await _context.Requisicaos
-                .FirstOrDefaultAsync(r => r.Idrequisicao == id);
-
-            if ( requisicao == null)
-            {
-                return BadRequest($"Requisição não encontrada.");
-            }
-
-            _context.Requisicaos.Remove(requisicao);
-
-            await _context.SaveChangesAsync();
-
-            return NoContent();
+            return Conflict("Use a API de movimentações integradas para preservar o saldo e o histórico.");
         } // Fim do método DeleteRequisicao
     }
 }

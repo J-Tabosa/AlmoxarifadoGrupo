@@ -1,4 +1,5 @@
-﻿using Microsoft.AspNetCore.Mvc;
+using System.Data;
+using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Api_Almoxarifado.Models;
 using Api_Almoxarifado.DTO;
@@ -55,9 +56,10 @@ namespace Api_Almoxarifado.Controllers
         [HttpPost]
         public async Task<ActionResult<LocalizacaoDTO>> PostLocalizacao(LocalizacaoDTO dto)
         {
+            await using var tx = await _context.Database.BeginTransactionAsync(IsolationLevel.Serializable);
             var localizacao = new Localizacao
             {
-                Idlocalizacao = dto.idLocalizacao,
+                
                 Andar = dto.Andar,
                 Sala = dto.Sala,
                 Posicao = dto.Posicao,
@@ -65,18 +67,21 @@ namespace Api_Almoxarifado.Controllers
                 DescricaoL = dto.descricaoL,
             };
 
-            if (dto.idLocalizacao == 0 || dto.Andar == null || dto.Sala == null || dto.Posicao == null || dto.statusL == null)
+            if (string.IsNullOrWhiteSpace(dto.Andar) || dto.Andar.Length > 4 || string.IsNullOrWhiteSpace(dto.Sala) || dto.Sala.Length > 4 || string.IsNullOrWhiteSpace(dto.Posicao) || dto.Posicao.Length > 4 || dto.statusL is not ("A" or "I") || (dto.descricaoL?.Length ?? 0) > 45)
             {
                 return BadRequest($"Preencha todos os campos ");
             }
 
+            if (await _context.Inventarios.AnyAsync(i => i.DatahoraFim == null)) return Conflict("Há inventário aberto.");
+            if (await _context.Localizacaos.AnyAsync(l => l.Sala == dto.Sala && l.Andar == dto.Andar && l.Posicao == dto.Posicao)) return Conflict("Endereço já cadastrado.");
             _context.Localizacaos.Add(localizacao);
 
             await _context.SaveChangesAsync();
+            await tx.CommitAsync();
 
             var response = new LocalizacaoDTO
             {
-                idLocalizacao = dto.idLocalizacao,
+                idLocalizacao = localizacao.Idlocalizacao,
                 Andar = dto.Andar,
                 Sala= dto.Sala,
                 Posicao = dto.Posicao,
@@ -85,7 +90,7 @@ namespace Api_Almoxarifado.Controllers
             };
 
             return CreatedAtAction(
-                nameof(GetLocalizacoes),
+                nameof(GetLocalizacao),
                 new {id = localizacao.Idlocalizacao},
                 response);
         } // Fim do método PostLocalizacao
@@ -93,6 +98,7 @@ namespace Api_Almoxarifado.Controllers
         [HttpPut("{id}")]
         public async Task<ActionResult<LocalizacaoDTO>> PutLocalizacao(int id, LocalizacaoDTO dto)
         {
+            await using var tx = await _context.Database.BeginTransactionAsync(IsolationLevel.Serializable);
             var localizacao = await _context.Localizacaos
                 .FirstOrDefaultAsync(l => l.Idlocalizacao == id);
 
@@ -101,7 +107,17 @@ namespace Api_Almoxarifado.Controllers
                 return NotFound($"Localização não encontrada.");
             }
 
-            localizacao.Idlocalizacao = dto.idLocalizacao;
+            if (dto.idLocalizacao != 0 && dto.idLocalizacao != id) return BadRequest("Não altere o ID da localização.");
+            if (await _context.Inventarios.AnyAsync(i => i.DatahoraFim == null)) return Conflict("Há inventário aberto.");
+            if (dto.statusL != "A" && await _context.Estoques.AnyAsync(e => e.Idlocalizacao == id && e.Saldo > 0))
+                return Conflict("Endereço com saldo não pode ser inativado.");
+            if ((dto.Sala != localizacao.Sala || dto.Andar != localizacao.Andar || dto.Posicao != localizacao.Posicao) &&
+                (await _context.Estoques.AnyAsync(e => e.Idlocalizacao == id) ||
+                 await _context.Entrada.AnyAsync(e => e.Idlocalizacao == id) ||
+                 await _context.RequisicaoItems.AnyAsync(e => e.Idlocalizacao == id) ||
+                 await _context.Inventarios.AnyAsync(i => i.Idlocalizacao == id)))
+                return Conflict("Endereço com estoque ou histórico não pode mudar seus códigos físicos.");
+            if (await _context.Localizacaos.AnyAsync(l => l.Idlocalizacao != id && l.Sala == dto.Sala && l.Andar == dto.Andar && l.Posicao == dto.Posicao)) return Conflict("Endereço já cadastrado.");
             localizacao.Andar = dto.Andar;
             localizacao.Sala = dto.Sala;
             localizacao.Posicao = dto.Posicao;
@@ -109,12 +125,13 @@ namespace Api_Almoxarifado.Controllers
             localizacao.DescricaoL = dto.descricaoL;
 
 
-            if (dto.idLocalizacao == 0 || dto.Andar == null || dto.Sala == null || dto.Posicao == null || dto.statusL == null)
+            if (string.IsNullOrWhiteSpace(dto.Andar) || dto.Andar.Length > 4 || string.IsNullOrWhiteSpace(dto.Sala) || dto.Sala.Length > 4 || string.IsNullOrWhiteSpace(dto.Posicao) || dto.Posicao.Length > 4 || dto.statusL is not ("A" or "I") || (dto.descricaoL?.Length ?? 0) > 45)
             {
                 return BadRequest($"Preencha todos os campos ");
             }
 
             await _context.SaveChangesAsync();
+            await tx.CommitAsync();
 
             return NoContent();
         } // Fim do método PutLocalizacao
@@ -122,6 +139,7 @@ namespace Api_Almoxarifado.Controllers
         [HttpDelete("{id}")]
         public async Task<ActionResult<LocalizacaoDTO>> DeleteLocalizacao(int id)
         {
+            await using var tx = await _context.Database.BeginTransactionAsync(IsolationLevel.Serializable);
             var localizacao = await _context.Localizacaos
                 .FirstOrDefaultAsync(l => l.Idlocalizacao == id);
 
@@ -130,9 +148,10 @@ namespace Api_Almoxarifado.Controllers
                 return NotFound($"Localização não encontrada.");
             }
 
+            if (await _context.Inventarios.AnyAsync(i => i.DatahoraFim == null) || await _context.Estoques.AnyAsync(e => e.Idlocalizacao == id) || await _context.Inventarios.AnyAsync(i => i.Idlocalizacao == id)) return Conflict("Endereço em uso ou inventário aberto.");
             _context.Localizacaos.Remove(localizacao);
 
-            await _context.SaveChangesAsync();
+            try { await _context.SaveChangesAsync(); await tx.CommitAsync(); } catch (DbUpdateException) { return Conflict("Endereço vinculado ao histórico."); }
 
             return NoContent();
         } // Fim do método DeleteLocalizacao

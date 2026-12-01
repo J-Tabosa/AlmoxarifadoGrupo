@@ -1,0 +1,9 @@
+:host { display:block; min-width:0; }
+.banco-filtros { display:flex; flex-wrap:wrap; align-items:end; gap:12px; }
+.banco-filtros .field { flex:1 1 130px; min-width:0; }
+.banco-form { display:grid; gap:12px; }
+.banco-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(125px,1fr)); gap:8px; }
+.banco-tile { min-height:70px; padding:8px; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:4px; border:1px solid var(--line); background:#89979f; color:#fff; cursor:pointer; overflow-wrap:anywhere; }
+.banco-tile.good { background:#368460; } .banco-tile.low { background:#a93248; } .banco-tile.review { background:#d3a52e; color:#352b14; }
+.banco-tile.inativo { background:#777; opacity:.6; } .banco-tile.selecionado { outline:2px solid var(--wine); outline-offset:2px; }
+.banco-tile small { font-size:10px; } .banco-erro { color:var(--red); } .table input { width:100%; min-width:80px; }

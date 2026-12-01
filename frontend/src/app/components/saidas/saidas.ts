@@ -1,3 +1,4 @@
+import { MODO_API } from '../../core/modo-api';
 import { Component, DestroyRef, HostListener, OnInit, inject } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { map, switchMap } from 'rxjs';
@@ -276,7 +277,9 @@ export class Saidas implements OnInit {
     return funcionario?.setor?.nomeSetor || (funcionario ? 'Setor #' + funcionario.idSetor : 'Não informado');
   }
 
+  private readonly modoApi = inject(MODO_API);
   editar(requisicao: RequisicaoModel): void {
+    if (this.modoApi && !requisicao.baixaAplicada) { this.dialogo.erro('Requisição antiga sem origem comprovada. Somente consulta.'); return; }
     this.requisicaoOriginal = requisicao;
     this.idEditando = requisicao.idRequisicao;
     this.idSolicitanteEditando = requisicao.idFuncionario;

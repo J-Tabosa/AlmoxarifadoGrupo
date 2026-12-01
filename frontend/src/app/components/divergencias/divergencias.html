@@ -33,7 +33,7 @@
             <td class="code">#{{ a.id }}<small class="alert-subline">{{ a.detectadoEm | date:'dd/MM/yyyy HH:mm' }}</small></td>
             <td><strong>{{ a.titulo }}</strong><small class="alert-subline">{{ a.descricao }}</small></td>
             <td>{{ a.endereco }}</td>
-            <td>@if (a.tipo === 'divergencia_inventario') { {{ a.quantidadeContada }} / {{ a.saldoSistema }} {{ a.unidade || '' }}<small class="alert-subline">Físico / sistema · Diferença {{ a.diferenca }}</small> } @else { {{ a.saldo ?? '—' }} / {{ a.minimo ?? '—' }} {{ a.unidade || '' }} }</td>
+            <td>@if (a.tipo === 'divergencia_inventario') { {{ a.quantidadeContada ?? 'Não registrado' }} / {{ a.saldoSistema ?? 'Não registrado' }} {{ a.unidade || '' }}<small class="alert-subline">Físico / sistema · Diferença {{ a.diferenca ?? 'Não registrada' }}</small> } @else { {{ a.saldo ?? '—' }} / {{ a.minimo ?? '—' }} {{ a.unidade || '' }} }</td>
             <td><span class="tag" [class.bad]="a.gravidade === 'critico'" [class.warn]="a.gravidade === 'atencao'">{{ a.gravidade === 'critico' ? 'Crítico' : 'Atenção' }}</span></td>
             <td><span class="tag" [class.ok]="a.estado === 'resolvido'" [class.neutral]="a.estado === 'aberto'">{{ a.estado === 'aberto' ? 'Aberto' : 'Encerrado' }}</span></td>
             <td>{{ a.contramedidas.length ? a.contramedidas.length + ' registrada(s)' : 'Pendente' }}</td>
@@ -50,7 +50,7 @@
       </tbody>
     </table>
   </div>
-  <div class="table-foot alerts-foot"><span>{{ filtrados.length }} alerta(s) encontrado(s)</span><span>Estoque local · Detecção ao consultar ou atualizar esta tela.</span></div>
+  <div class="table-foot alerts-foot"><span>{{ filtrados.length }} alerta(s) encontrado(s)</span><span>Detecção ao consultar ou atualizar esta tela.</span></div>
 </section>
 
 @if (selecionado; as a) {
@@ -120,7 +120,7 @@
       </div>
       <footer class="dialog-actions alert-footer">
         @if (a.estado === 'aberto' && a.tipo === 'estoque_minimo') {
-          <button type="button" class="btn primary" routerLink="/entradas" [queryParams]="{ item: a.idItem, grupo: a.grupoKey }">Registrar entrada</button>
+          <button type="button" class="btn primary" routerLink="/entradas" [queryParams]="{ item: a.idItem, grupo: a.grupoKey, localizacao: a.idLocalizacao }">Registrar entrada</button>
         }
         <button type="button" class="btn" (click)="fechar()" [disabled]="salvando">Fechar</button>
       </footer>

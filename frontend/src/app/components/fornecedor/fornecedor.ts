@@ -1,4 +1,5 @@
-import { ChangeDetectorRef, Component, HostListener, OnDestroy, OnInit } from '@angular/core';
+import { MODO_API } from '../../core/modo-api';
+import { ChangeDetectorRef, Component, inject, HostListener, OnDestroy, OnInit } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { mensagemErro } from '../../core/app-error';
 import { DialogoService } from '../../core/dialogo.service';
@@ -15,6 +16,7 @@ import { ConsultaCadastroService } from '../../services/consulta-cadastro.servic
   templateUrl: './fornecedor.html',
 })
 export class Fornecedor implements OnInit, OnDestroy {
+  readonly modoApi = inject(MODO_API);
   fornecedores: FornecedorModel[] = [];
   pesquisaFornecedores = '';
   modalFornecedorAberto = false;

@@ -1,4 +1,5 @@
-import { Component, OnInit } from '@angular/core';
+import { MODO_API } from '../../core/modo-api';
+import { Component, OnInit, inject } from '@angular/core';
 import { DatePipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
@@ -15,6 +16,7 @@ import { RequisicoesService } from '../../services/requisicoes.service';
   templateUrl: './historico.html',
 })
 export class Historico implements OnInit {
+  readonly modoApi = inject(MODO_API);
   requisicoes: RequisicaoModel[] = [];
   pesquisa = '';
   carregando = false;

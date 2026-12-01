@@ -1,4 +1,5 @@
-﻿using Microsoft.AspNetCore.Mvc;
+using System.Data;
+using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Api_Almoxarifado.Models;
 using Api_Almoxarifado.DTO;
@@ -81,6 +82,8 @@ namespace Api_Almoxarifado.Controllers
         [HttpPost]
         public async Task<ActionResult<ItemPostDTO>> ItemPost(ItemPostDTO dto)
         {
+            await using var tx = await _context.Database.BeginTransactionAsync(IsolationLevel.Serializable);
+            if (await _context.Inventarios.AnyAsync(i => i.DatahoraFim == null)) return Conflict("Há inventário aberto.");
             var erro = await ValidarCadastro(dto);
             if (erro != null) return BadRequest(erro);
             var item = new Item
@@ -94,7 +97,7 @@ namespace Api_Almoxarifado.Controllers
                 item.Estoques.Add(new Estoque { Idlocalizacao = config.IdLocalizacao, Saldo = 0,
                     EMinimo = config.EMinimo, EMaximo = config.EMaximo });
             _context.Items.Add(item);
-            try { await _context.SaveChangesAsync(); }
+            try { await _context.SaveChangesAsync(); await tx.CommitAsync(); }
             catch (DbUpdateException) { return Conflict("Não foi possível gravar o item. Confira os vínculos e restrições do banco."); }
             dto.idItem = item.Iditem;
             return CreatedAtAction(nameof(GetItem), new { id = item.Iditem }, dto);
@@ -103,6 +106,8 @@ namespace Api_Almoxarifado.Controllers
         [HttpPut("{id}")]
         public async Task<IActionResult> PutItem(int id, ItemPostDTO dto)
         {
+            await using var tx = await _context.Database.BeginTransactionAsync(IsolationLevel.Serializable);
+            if (await _context.Inventarios.AnyAsync(i => i.DatahoraFim == null)) return Conflict("Há inventário aberto.");
             var item = await _context.Items.Include(i => i.Estoques).ThenInclude(e => e.Divergencia)
                 .FirstOrDefaultAsync(i => i.Iditem == id);
             if (item == null) return NotFound("Item não encontrado.");
@@ -113,7 +118,7 @@ namespace Api_Almoxarifado.Controllers
             {
                 var desejados = dto.Estoques.ToDictionary(e => e.IdLocalizacao);
                 var removidos = item.Estoques.Where(e => !desejados.ContainsKey(e.Idlocalizacao)).ToList();
-                if (removidos.Any(e => e.Saldo > 0 || e.Divergencia.Any()))
+                if (removidos.Any(e => e.Saldo > 0 || e.Divergencia.Any()) || removidos.Count > 0 && (await _context.Entrada.AnyAsync(e => e.Iditem == id) || await _context.RequisicaoItems.AnyAsync(e => e.Iditem == id)))
                     return Conflict("Não é possível remover localização com saldo ou divergências registradas.");
                 foreach (var existente in item.Estoques.Where(e => desejados.ContainsKey(e.Idlocalizacao)))
                 {
@@ -133,7 +138,7 @@ namespace Api_Almoxarifado.Controllers
             item.DescricaoItem = dto.descricaoItem.Trim();
             item.Unidade = dto.Unidade;
             item.StatusIt = dto.statusIt;
-            try { await _context.SaveChangesAsync(); }
+            try { await _context.SaveChangesAsync(); await tx.CommitAsync(); }
             catch (DbUpdateException) { return Conflict("Não foi possível atualizar o item. Confira os vínculos do banco."); }
             return NoContent();
         }
@@ -159,6 +164,8 @@ namespace Api_Almoxarifado.Controllers
         [HttpDelete("{id}")]
         public async Task<ActionResult<ItemDTO>> DeleteItem(int id)
         {
+            await using var tx = await _context.Database.BeginTransactionAsync(IsolationLevel.Serializable);
+            if (await _context.Inventarios.AnyAsync(i => i.DatahoraFim == null)) return Conflict("Há inventário aberto.");
             var item = await _context.Items
                 .FirstOrDefaultAsync(i => i.Iditem == id);
 
@@ -172,7 +179,7 @@ namespace Api_Almoxarifado.Controllers
                 await _context.Estoques.AnyAsync(e => e.Iditem == id))
                 return Conflict("O item possui estoque ou movimentações vinculadas.");
             _context.Items.Remove(item);
-            try { await _context.SaveChangesAsync(); }
+            try { await _context.SaveChangesAsync(); await tx.CommitAsync(); }
             catch (DbUpdateException) { return Conflict("O item está vinculado a outros registros."); }
 
             return NoContent();

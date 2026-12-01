@@ -9,6 +9,7 @@
         public int Idlocalizacao { get; set; }
 
         public int SaldoFisico { get; set; }
+        public uint? SaldoSistema { get; set; }
 
         public string Descricao { get; set; } = null!;
 

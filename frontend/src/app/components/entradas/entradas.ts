@@ -1,3 +1,8 @@
+import { MODO_API } from '../../core/modo-api';
+import { ApiService } from '../../core/api.service';
+import { FuncionariosService } from '../../services/funcionarios.service';
+import { FuncionarioModel } from '../../models/funcionario.model';
+import { LocalizacaoModel } from '../../models/localizacao.model';
 import { Component, HostListener, OnInit, inject } from '@angular/core';
 import { DatePipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
@@ -19,8 +24,16 @@ import { PlantaService, Posicao } from '../../services/planta';
   styleUrl: './entradas.css'
 })
 export class Entradas implements OnInit {
-  readonly planta = inject(PlantaService);
-  private readonly api = inject(EntradasService);
+  readonly modoApi = inject(MODO_API);
+  readonly planta = this.modoApi ? null! : inject(PlantaService);
+  private readonly api = this.modoApi ? null : inject(EntradasService);
+  private readonly remoto = this.modoApi ? inject(ApiService) : null;
+  private readonly funcionariosApi = this.modoApi ? inject(FuncionariosService) : null;
+  funcionarios: FuncionarioModel[] = [];
+  locaisBanco: LocalizacaoModel[] = [];
+  idFuncionario: number | null = null;
+  idLocalizacaoBanco: number | null = null;
+  tipoE = 'recebimento';
   private readonly itensApi = inject(ItensService);
   private readonly fornecedoresApi = inject(FornecedoresService);
   private readonly dialogo = inject(DialogoService);
@@ -51,6 +64,7 @@ export class Entradas implements OnInit {
   pesquisaFornecedorModal = '';
 
   ngOnInit(): void {
+    if (this.modoApi) { this.carregar(); return; }
     this.planta.refreshStock();
     this.carregar();
     const params = this.route.snapshot.queryParamMap;
@@ -75,11 +89,27 @@ export class Entradas implements OnInit {
   }
 
   carregar(): void {
-    this.itensApi.listar().subscribe({ next: d => this.itens = d.filter(i => i.statusIt === 'A'),
+    this.itensApi.listar().subscribe({ next: d => {
+      this.itens = d.filter(i => i.statusIt === 'A');
+      if (this.modoApi && !this.salvando && this.idItem === null) {
+        const id = Number(this.route.snapshot.queryParamMap.get('item'));
+        if (this.itens.some(i => i.idItem === id)) this.idItem = id;
+      }
+    },
       error: e => this.erro = mensagemErro(e) });
     this.fornecedoresApi.listar().subscribe({ next: d => this.fornecedores = d.filter(f => f.statusFo === 'A'),
       error: e => this.erro = mensagemErro(e) });
-    this.api.listar().subscribe({ next: d => this.entradas = d, error: e => this.erro = mensagemErro(e) });
+    if (this.remoto) {
+      this.itensApi.listarLocalizacoes().subscribe({ next: d => {
+        this.locaisBanco = d.filter(l => l.statusL === 'A');
+        if (this.idLocalizacaoBanco === null) {
+          const id = Number(this.route.snapshot.queryParamMap.get('localizacao'));
+          if (this.locaisBanco.some(l => l.idLocalizacao === id)) this.idLocalizacaoBanco = id;
+        }
+      }, error: e => this.erro = mensagemErro(e) });
+      this.funcionariosApi!.listar().subscribe({ next: d => this.funcionarios = d.filter(f => f.statusFu === 'A'), error: e => this.erro = mensagemErro(e) });
+      this.remoto.get<EntradaModel[]>('Movimentacoes/entradas').subscribe({ next: d => this.entradas = d, error: e => this.erro = mensagemErro(e) });
+    } else this.api!.listar().subscribe({ next: d => this.entradas = d, error: e => this.erro = mensagemErro(e) });
   }
 
   private agora(): string {
@@ -89,7 +119,7 @@ export class Entradas implements OnInit {
 
   get item() { return this.itens.find(i => i.idItem === this.idItem); }
   get fornecedor() { return this.fornecedores.find(f => f.idFornecedor === this.idFornecedor); }
-  get grupo() { return this.planta.groups.find(g => g.key === this.grupoKey); }
+  get grupo() { return this.planta?.groups.find(g => g.key === this.grupoKey); }
   get estante() { return this.grupo?.slots.find(s => s.idlocalizacao === this.idEstante && !s.blocked); }
   get niveis(): number[] {
     return this.estante ? Array.from({ length: this.planta.shelfCount(this.estante) }, (_, i) => i + 1) : [];
@@ -104,7 +134,11 @@ export class Entradas implements OnInit {
     return !!this.ocupante && this.ocupante.itemCode !== 'ITEM-' + this.idItem;
   }
   // Um estoque zerado continua sendo um vínculo existente, com seus limites originais.
+  get localBanco() { return this.locaisBanco.find(l => l.idLocalizacao === this.idLocalizacaoBanco); }
+  labelLocal(l: LocalizacaoModel): string { return [l.sala, l.andar, l.posicao, l.descricaoL].filter(Boolean).join(' / ') + ' · #' + l.idLocalizacao; }
+  trocarLocalBanco(id: number | null): void { this.idLocalizacaoBanco = id; this.limparLimites(); }
   get estoqueDestino() {
+    if (this.modoApi) return this.item?.estoques?.find(e => e.idLocalizacao === this.idLocalizacaoBanco);
     return this.item?.estoques?.find(e => {
       const l = e.localizacao;
       return l?.grupoKey === this.grupoKey && l.idEstante === this.idEstante &&
@@ -113,6 +147,7 @@ export class Entradas implements OnInit {
   }
 
   get novaConfiguracao(): boolean {
+    if (this.modoApi) return !!this.item && !!this.localBanco && !this.estoqueDestino;
     return !!this.item && !!this.estante && this.prateleira !== null &&
       this.niveis.includes(this.prateleira) && this.posicao !== null &&
       Number.isSafeInteger(this.posicao) && this.posicao > 0 && !this.conflito && !this.estoqueDestino;
@@ -221,6 +256,7 @@ export class Entradas implements OnInit {
   }
 
   get endereco(): string {
+    if (this.modoApi) return this.localBanco ? this.labelLocal(this.localBanco) : '';
     return this.grupo && this.estante && this.prateleira && this.posicao
       ? this.grupo.name + ' / ' + this.nomeEstante(this.estante) + ' / P' + this.prateleira + ' / Pos. ' + this.posicao
       : '';
@@ -257,6 +293,10 @@ export class Entradas implements OnInit {
     this.limparLimites();
   }
   get podeSalvar(): boolean {
+    if (this.modoApi) return !!this.item && !!this.localBanco && !!this.fornecedor &&
+      this.funcionarios.some(f => f.idFuncionario === this.idFuncionario) && !!this.lote.trim() &&
+      !!this.tipoE.trim() && !!this.dataHoraE && this.quantidade !== null && Number.isSafeInteger(this.quantidade) &&
+      this.quantidade > 0 && !this.salvando && (!this.novaConfiguracao || this.limitesValidos) && !this.ultrapassaMaximo;
     return !!this.item && !!this.estante && this.prateleira !== null && this.niveis.includes(this.prateleira) &&
       this.posicao !== null && Number.isSafeInteger(this.posicao) && this.posicao > 0 &&
       this.quantidade !== null && Number.isSafeInteger(this.quantidade) && this.quantidade > 0 &&
@@ -264,6 +304,7 @@ export class Entradas implements OnInit {
       (!this.novaConfiguracao || this.limitesValidos) && !this.ultrapassaMaximo;
   }
   salvar(): void {
+    if (this.remoto) { this.salvarBanco(); return; }
     if (!this.podeSalvar || !this.estante || !this.grupo) return;
     const payload: EntradaPayload = {
       idItem: this.idItem!, idFornecedor: this.idFornecedor, quantidade: this.quantidade!,
@@ -274,7 +315,7 @@ export class Entradas implements OnInit {
     };
     this.salvando = true;
     this.erro = '';
-    this.api.registrar(payload).subscribe({
+    this.api!.registrar(payload).subscribe({
       next: entrada => {
         this.salvando = false;
         this.limpar();
@@ -284,7 +325,22 @@ export class Entradas implements OnInit {
       error: e => { this.salvando = false; this.erro = mensagemErro(e); }
     });
   }
+  private salvarBanco(): void {
+    if (!this.podeSalvar || !this.remoto) return;
+    this.salvando = true; this.erro = '';
+    this.remoto.post<{idEntrada: number}>('Movimentacoes/entradas', {
+      idItem: this.idItem, idFuncionario: this.idFuncionario, idFornecedor: this.idFornecedor,
+      idLocalizacao: this.idLocalizacaoBanco, quantidade: this.quantidade, dataHoraE: this.dataHoraE,
+      lote: this.lote.trim(), tipoE: this.tipoE.trim(), validade: this.validade || null,
+      ...(this.novaConfiguracao ? { eMinimo: this.eMinimo, eMaximo: this.eMaximo } : {})
+    }).subscribe({
+      next: e => { this.salvando = false; this.limpar(); this.carregar(); this.dialogo.sucesso('Entrada #' + e.idEntrada + ' registrada no banco.'); },
+      error: e => { this.salvando = false; this.erro = mensagemErro(e); }
+    });
+  }
   limpar(): void {
+    this.idLocalizacaoBanco = null;
+    this.tipoE = 'recebimento';
     this.idItem = this.idFornecedor = this.quantidade = null;
     this.limparLimites();
     this.idEstante = this.prateleira = this.posicao = null;

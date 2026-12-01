@@ -8,6 +8,7 @@ public partial class Requisicao
     public int Idrequisicao { get; set; }
 
     public int Idfuncionario { get; set; }
+    public int? Idalmoxarife { get; set; }
 
     public DateTime DatahoraS { get; set; }
 

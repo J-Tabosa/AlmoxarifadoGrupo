@@ -1,158 +1,76 @@
-﻿using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.AspNetCore.Identity;
 using Api_Almoxarifado.Models;
-using Api_Almoxarifado.DTO;
+using System.Data;
 
-namespace Api_Almoxarifado.Controllers
+namespace Api_Almoxarifado.Controllers;
+
+[ApiController]
+[Route("api/[controller]")]
+public class FuncionarioController : ControllerBase
 {
-    [Route("api/[controller]")]
-    [ApiController]
-    public class FuncionarioController: ControllerBase
+    private readonly BdAlmoxarifadoContext db;
+    private readonly PasswordHasher<Funcionario> hasher = new();
+    public FuncionarioController(BdAlmoxarifadoContext context) => db = context;
+
+    private static object Dto(Funcionario f) => new {
+        idFuncionario = f.Idfuncionario, idSetor = f.Idsetor, nomeFu = f.NomeFu, cargo = f.Cargo, statusFu = f.StatusFu,
+        nomeSetor = f.Setor?.NomeSetor, setor = f.Setor == null ? null : new { idSetor = f.Idsetor, nomeSetor = f.Setor.NomeSetor }
+    };
+
+    [HttpGet]
+    public async Task<IActionResult> GetFuncionarios() =>
+        Ok((await db.Funcionarios.AsNoTracking().Include(f => f.Setor).ToListAsync()).Select(Dto));
+
+    [HttpGet("{id}")]
+    public async Task<IActionResult> GetFuncionario(int id)
     {
-        private readonly BdAlmoxarifadoContext _context;
+        var rows = await db.Funcionarios.AsNoTracking().Include(f => f.Setor).Where(f => f.Idfuncionario == id).Take(2).ToListAsync();
+        if (rows.Count > 1) return Conflict("ID de funcionário ambíguo. Consulte a lista por setor.");
+        return rows.Count == 0 ? NotFound() : Ok(Dto(rows[0]));
+    }
 
-        public FuncionarioController(BdAlmoxarifadoContext context)
-        {
-            _context = context;
-        }
+    [HttpPost]
+    public async Task<IActionResult> PostFuncionario(FuncionarioCadastro dto) => await Salvar(null, dto.IdSetor, dto);
 
-        [HttpGet]
-        public async Task<ActionResult<IEnumerable<FuncionarioDTO>>> GetFuncionarios()
-        {
-            var funcionario = await _context.Funcionarios
-                .Select(f => new FuncionarioDTO
-                {
-                    idFuncionario = f.Idfuncionario,
-                    idSetor = f.Idsetor,
-                    nomeFu = f.NomeFu,
-                    Cargo = f.Cargo,
-                    Senha = f.Senha,
-                    statusFu = f.StatusFu,
+    [HttpPut("{id}/{idSetor}")]
+    public async Task<IActionResult> PutFuncionario(int id, int idSetor, FuncionarioCadastro dto) => await Salvar(id, idSetor, dto);
 
-                    nomeSetor = f.Setor != null ? f.Setor.NomeSetor : null!
+    private async Task<IActionResult> Salvar(int? id, int idSetor, FuncionarioCadastro dto)
+    {
+        if (dto.IdSetor != idSetor || string.IsNullOrWhiteSpace(dto.NomeFu) || dto.NomeFu.Trim().Length > 50 ||
+            string.IsNullOrWhiteSpace(dto.Cargo) || dto.Cargo.Trim().Length > 45 || dto.StatusFu is not ("A" or "I"))
+            return BadRequest("Informe nome, cargo, setor e situação válidos; não altere a chave do setor.");
+        if ((!id.HasValue || !string.IsNullOrEmpty(dto.Senha)) && (dto.Senha == null || dto.Senha.Length < 8 || dto.Senha.Length > 128))
+            return BadRequest("Informe senha entre 8 e 128 caracteres.");
+        await using var tx = await db.Database.BeginTransactionAsync(IsolationLevel.Serializable);
+        if (await db.Inventarios.AnyAsync(i => i.DatahoraFim == null)) return Conflict("Conclua ou cancele o inventário antes de editar funcionários.");
+        if (!await db.Setors.AnyAsync(s => s.Idsetor == dto.IdSetor)) return BadRequest("Setor inexistente.");
+        var f = id.HasValue ? await db.Funcionarios.Include(x => x.Setor).FirstOrDefaultAsync(x => x.Idfuncionario == id.Value && x.Idsetor == idSetor) : new Funcionario { Idsetor = dto.IdSetor };
+        if (f == null) return NotFound();
+        f.NomeFu = dto.NomeFu.Trim(); f.Cargo = dto.Cargo.Trim(); f.StatusFu = dto.StatusFu;
+        if (!string.IsNullOrEmpty(dto.Senha)) f.Senha = hasher.HashPassword(f, dto.Senha);
+        if (!id.HasValue) db.Funcionarios.Add(f);
+        try { await db.SaveChangesAsync(); await tx.CommitAsync(); }
+        catch (DbUpdateException) { return Conflict("Funcionário não gravado. Confira o setor e a migração da senha."); }
+        return id.HasValue ? Ok(Dto(f)) : CreatedAtAction(nameof(GetFuncionario), new { id = f.Idfuncionario }, Dto(f));
+    }
 
-                }).ToListAsync();
-
-            return Ok(funcionario);
-        } // Fim do método GetAll
-
-        [HttpGet("{id}")]
-        public async Task<ActionResult<FuncionarioDTO>> GetFuncionario(int id)
-        {
-            var funcionario = await _context.Funcionarios
-                .Where(f => f.Idfuncionario == id)
-                .Select(f => new FuncionarioDTO
-                {
-                    idFuncionario = f.Idfuncionario,
-                    idSetor = f.Idsetor,
-                    nomeFu = f.NomeFu,
-                    Cargo = f.Cargo,
-                    Senha = f.Senha,
-                    statusFu = f.StatusFu,
-
-                    nomeSetor = f.Setor != null ? f.Setor.NomeSetor : null!
-                }).ToListAsync();
-
-            if (funcionario == null)
-            {
-                return NotFound($"Funcionario não encontrado.");
-            }
-
-            return Ok(funcionario);
-        } // Fim do método GetFuncionario
-
-        [HttpPost]
-        public async Task<ActionResult<FuncionarioPostDTO>> PostFuncionario(FuncionarioPostDTO dto)
-        {
-            var funcionario = new Funcionario
-            {
-                Idfuncionario = dto.idFuncionario,
-                Idsetor = dto.idSetor,
-                NomeFu = dto.nomeFu,
-                Cargo = dto.Cargo,
-                StatusFu = dto.statusFu,
-                Senha = dto.Senha,
-            };
-
-            if (dto.Senha.Length < 8 || dto.Senha.Length > 20)
-            {
-                return BadRequest($"A senha deve ter no mínimo 8 e no máximo 20 caractéres.");
-            }
-
-            if (dto.nomeFu == null || dto.Senha == null || dto.Cargo == null || dto.statusFu == null || dto.idSetor == 0)
-            {
-                return BadRequest($"Todos os atributos devem ser preenchidos.");
-            }
-
-            _context.Funcionarios.Add( funcionario );
-
-            await _context.SaveChangesAsync();
-
-            var response = new FuncionarioPostDTO
-            {
-                idFuncionario = dto.idFuncionario,
-                idSetor = dto.idSetor,
-                nomeFu = dto.nomeFu,
-                Cargo = dto.Cargo,
-                statusFu = dto.statusFu,
-            };
-
-            return CreatedAtAction(
-                nameof(GetFuncionarios),
-                new {id = funcionario.Idfuncionario,
-                response});
-        } // Fim do método PostFuncionario
-
-        [HttpPut("{id}")]
-        public async Task<ActionResult<FuncionarioDTO>> PutFuncionario(FuncionarioDTO dto, int id)
-        {
-            var funcionario = await _context.Funcionarios
-                .FirstOrDefaultAsync(f => f.Idfuncionario == id);
-
-            if (funcionario == null)
-            {
-                NotFound($"Funcionário não encontrado.");
-            }
-
-            funcionario.Idfuncionario = dto.idFuncionario;
-            funcionario.Idsetor = dto.idSetor;
-            funcionario.NomeFu = dto.nomeFu;
-            funcionario.Cargo = dto.Cargo;
-            funcionario.StatusFu = dto.statusFu;
-            funcionario.Senha = dto.Senha;
-
-            if (dto.nomeFu == null || dto.idSetor == 0 || dto.Cargo == null || dto.statusFu == null || dto.Senha == null || dto.idFuncionario == 0)
-            {
-                return BadRequest($"Os campos não devem estar vazios.");
-            }
-
-            if(dto.Senha.Length < 8 || dto.Senha.Length > 20)
-            {
-                return BadRequest($"A senha deve ter no mínimo 8 e no máximo 20 caractéres.");
-            }
-
-            await _context.SaveChangesAsync();
-
-
-            return NoContent();
-        } // Fim do método PutFuncionario
-
-        [HttpDelete("{id}")]
-        public async Task<ActionResult<FuncionarioPostDTO>> DeleteFuncionario(int id)
-        {
-            var funcionario = await _context.Funcionarios
-                .FirstOrDefaultAsync(f => f.Idfuncionario == id);
-
-            if (funcionario == null) 
-            { 
-                return BadRequest($"Este funcionário não existe"); 
-            }
-
-            _context.Funcionarios.Remove(funcionario);
-
-            await _context.SaveChangesAsync();
-
-            return NoContent(); 
-        } // Fim do método Delete
+    [HttpDelete("{id}/{idSetor}")]
+    public async Task<IActionResult> DeleteFuncionario(int id, int idSetor)
+    {
+        await using var tx = await db.Database.BeginTransactionAsync(IsolationLevel.Serializable);
+        var f = await db.Funcionarios.FindAsync(id, idSetor);
+        if (f == null) return NotFound();
+        if (await db.Inventarios.AnyAsync(i => i.DatahoraFim == null || i.Idfuncionario == id) ||
+            await db.Entrada.AnyAsync(e => e.Idfuncionario == id) ||
+            await db.Requisicaos.AnyAsync(r => r.Idfuncionario == id || r.Idalmoxarife == id))
+            return Conflict("Funcionário vinculado ao histórico. Inative-o.");
+        db.Funcionarios.Remove(f);
+        try { await db.SaveChangesAsync(); await tx.CommitAsync(); }
+        catch (DbUpdateException) { return Conflict("Funcionário em uso."); }
+        return NoContent();
     }
 }
+public record FuncionarioCadastro(int IdSetor, string NomeFu, string Cargo, string StatusFu, string? Senha);

@@ -1,3 +1,7 @@
+import { MODO_API } from '../core/modo-api';
+import { ApiService } from '../core/api.service';
+import { inject } from '@angular/core';
+import { Observable, map } from 'rxjs';
 import { Injectable } from '@angular/core';
 import { BancoLocalService, BancoLocal, validarMovimentacaoPermitida } from '../core/banco-local.service';
 import { FuncionarioModel } from '../models/funcionario.model';
@@ -7,25 +11,30 @@ import { tap } from 'rxjs';
 
 @Injectable({ providedIn: 'root' })
 export class RequisicoesService {
-  constructor(private readonly banco: BancoLocalService, private readonly planta: PlantaService) {}
+  private readonly remoto = inject(MODO_API) ? inject(ApiService) : null;
+  private readonly banco = this.remoto ? null : inject(BancoLocalService);
+  private readonly planta = this.remoto ? null : inject(PlantaService);
 
-  listar() {
-    return this.banco.ler(d => d.requisicoes
+  listar(): Observable<RequisicaoModel[]> {
+    if (this.remoto) return this.remoto.get<RequisicaoModel[]>('Movimentacoes/saidas');
+    return this.banco!.ler(d => d.requisicoes
       .slice()
       .sort((a, b) => b.idRequisicao - a.idRequisicao)
       .map(r => this.comDetalhes(r, d)));
   }
 
-  consultar(idRequisicao: number, idFuncionario: number) {
-    return this.banco.ler(d => {
+  consultar(idRequisicao: number, idFuncionario: number): Observable<RequisicaoModel> {
+    if (this.remoto) return this.listar().pipe(map(lista => { const r = lista.find(r => r.idRequisicao === idRequisicao && r.idFuncionario === idFuncionario); if (!r) throw new Error('Requisição não encontrada.'); return r; }));
+    return this.banco!.ler(d => {
       const r = d.requisicoes.find(x => x.idRequisicao === idRequisicao && x.idFuncionario === idFuncionario);
       if (!r) throw new Error('Requisição não encontrada.');
       return this.comDetalhes(r, d);
     });
   }
 
-  criar(payload: RequisicaoPayload) {
-    return this.banco.alterar(d => {
+  criar(payload: RequisicaoPayload): Observable<RequisicaoModel> {
+    if (this.remoto) return this.remoto.post<{idRequisicao: number}>('Movimentacoes/saidas', payload).pipe(map(r => ({ ...payload, idRequisicao: r.idRequisicao, baixaAplicada: true })));
+    return this.banco!.alterar(d => {
       validarMovimentacaoPermitida(d);
       this.validarFuncionarios(payload, d);
       const itens = this.validarItens(payload, d);
@@ -42,11 +51,12 @@ export class RequisicoesService {
       };
       d.requisicoes.push(registro);
       return this.comDetalhes(registro, d);
-    }, true).pipe(tap(() => this.planta.refreshStock()));
+    }, true).pipe(tap(() => this.planta!.refreshStock()));
   }
 
-  atualizar(idRequisicao: number, idFuncionarioOriginal: number, payload: RequisicaoPayload) {
-    return this.banco.alterar(d => {
+  atualizar(idRequisicao: number, idFuncionarioOriginal: number, payload: RequisicaoPayload): Observable<RequisicaoModel> {
+    if (this.remoto) return this.remoto.put<{idRequisicao: number}>('Movimentacoes/saidas/' + idRequisicao, payload).pipe(map(r => ({ ...payload, idRequisicao: r.idRequisicao, baixaAplicada: true })));
+    return this.banco!.alterar(d => {
       validarMovimentacaoPermitida(d);
       const registro = d.requisicoes.find(r => r.idRequisicao === idRequisicao && r.idFuncionario === idFuncionarioOriginal);
       if (!registro) throw new Error('Requisição não encontrada.');
@@ -63,17 +73,18 @@ export class RequisicoesService {
       registro.itens = novos;
       registro.baixaAplicada = true;
       return this.comDetalhes(registro, d);
-    }, true).pipe(tap(() => this.planta.refreshStock()));
+    }, true).pipe(tap(() => this.planta!.refreshStock()));
   }
 
-  excluir(idRequisicao: number, idFuncionario: number) {
-    return this.banco.alterar(d => {
+  excluir(idRequisicao: number, idFuncionario: number): Observable<void> {
+    if (this.remoto) return this.remoto.delete<void>('Movimentacoes/saidas/' + idRequisicao);
+    return this.banco!.alterar(d => {
       validarMovimentacaoPermitida(d);
       const registro = d.requisicoes.find(r => r.idRequisicao === idRequisicao && r.idFuncionario === idFuncionario);
       if (!registro) throw new Error('Requisição não encontrada.');
       if (registro.baixaAplicada) this.movimentar(registro.itens, [], d);
       d.requisicoes = d.requisicoes.filter(r => r !== registro);
-    }, true).pipe(tap(() => this.planta.refreshStock()));
+    }, true).pipe(tap(() => this.planta!.refreshStock()));
   }
 
   private validarFuncionarios(payload: RequisicaoPayload, d: BancoLocal): void {
@@ -138,10 +149,10 @@ export class RequisicoesService {
         throw new Error('A localização original não está disponível. Regularize o endereço antes de movimentar.');
       }
       if (local.idEstante != null) {
-        const grupo = this.planta.groups.find(g => g.key === local.grupoKey);
+        const grupo = this.planta!.groups.find(g => g.key === local.grupoKey);
         const estante = grupo?.slots.find(s => s.idlocalizacao === local.idEstante && !s.blocked);
         if (!estante || !local.prateleira || local.prateleira < 1 ||
-            local.prateleira > this.planta.shelfCount(estante) || !local.posicaoInterna) {
+            local.prateleira > this.planta!.shelfCount(estante) || !local.posicaoInterna) {
           throw new Error('A estante ou prateleira original não está ativa. Regularize a planta antes de movimentar.');
         }
       }

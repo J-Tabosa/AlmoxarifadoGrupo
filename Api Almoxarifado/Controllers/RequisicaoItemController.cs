@@ -95,78 +95,19 @@ namespace Api_Almoxarifado.Controllers
         [HttpPost]
         public async Task<ActionResult<RequisicaoItemPostDTO>> PostRequisicaoItem(RequisicaoItemPostDTO dto)
         {
-            var requisicaoitem = new RequisicaoItem
-            {
-                Iditem = dto.idItem,
-                Idrequisicao = dto.idRequisicao,
-                QuantidadeS = dto.quantidadeS,
-            };
-
-            if (dto.idItem == 0 || dto.idRequisicao == 0 || dto.quantidadeS == 0)
-            {
-                return BadRequest($"Informe todos os atributos.");
-            }
-
-            var existe = await _context.RequisicaoItems
-                .AnyAsync(ri => ri.Idrequisicao == dto.idRequisicao && ri.Iditem == dto.idItem);
-
-            if (existe)
-            {
-                return Conflict("Esse item já existe nessa requisição.");
-            }
-
-            _context.RequisicaoItems.Add(requisicaoitem);
-
-            await _context.SaveChangesAsync();
-
-            var response = new RequisicaoItemPostDTO
-            {
-                idRequisicao = dto.idRequisicao,
-                idItem = dto.idItem,
-                quantidadeS = dto.quantidadeS,
-            };
-
-            return CreatedAtAction(
-                nameof(GetRequisicoesItem),
-                new { id = requisicaoitem.Idrequisicao },
-                response);
+            return Conflict("Use a API de movimentações integradas para preservar o saldo e o histórico.");
         } // Fim do método PostRequisicaoItem
 
         [HttpPut("{idRequisicao}/{idItem}")]
         public async Task<ActionResult<RequisicaoItemPostDTO>> PutRequisicaoItem(int idRequisicao, int idItem, RequisicaoItemPostDTO dto)
         {
-            if (dto.quantidadeS <= 0)
-                return BadRequest("Informe a quantidade.");
-
-            var requisicaoitem = await _context.RequisicaoItems
-                .FirstOrDefaultAsync(ri => ri.Idrequisicao == idRequisicao && ri.Iditem == idItem);
-
-            if (requisicaoitem == null)
-                return NotFound("Item de Requisição não encontrado.");
-
-            requisicaoitem.QuantidadeS = dto.quantidadeS;
-
-            await _context.SaveChangesAsync();
-
-            return NoContent();
+            return Conflict("Use a API de movimentações integradas para preservar o saldo e o histórico.");
         } // Fim do método PutRequisicaoItem
 
         [HttpDelete("{idRequisicao}/{idItem}")]
         public async Task<IActionResult> DeleteRequisicaoItem(int idRequisicao, int idItem)
         {
-            var requisicaoitem = await _context.RequisicaoItems
-                .FirstOrDefaultAsync(ri => ri.Idrequisicao == idRequisicao
-                                        && ri.Iditem == idItem);
-
-            if (requisicaoitem == null)
-            {
-                return NotFound("Item de Requisição não encontrado.");
-            }
-
-            _context.RequisicaoItems.Remove(requisicaoitem);
-            await _context.SaveChangesAsync();
-
-            return NoContent();
+            return Conflict("Use a API de movimentações integradas para preservar o saldo e o histórico.");
         } // Fim do método DeleteRequisicaoItem
     }
 }

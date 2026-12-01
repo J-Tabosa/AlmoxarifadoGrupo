@@ -75,78 +75,19 @@ namespace Api_Almoxarifado.Controllers
         [HttpPost]
         public async Task<ActionResult<EntradaPostDTO>> PostEntrada(EntradaPostDTO dto)
         {
-            if (dto.idFornecedor == 0 || dto.idFuncionario == 0 || dto.NumLote == null || dto.quantidadeE == 0 || dto.tipoE == null)
-            {
-                return BadRequest($"Preencha todos os atributos.");
-            }
-
-            var entrada = new Entradum
-            {
-                Identrada = dto.idEntrada,
-                Iditem = dto.idItem,
-                Idfornecedor = dto.idFornecedor,
-                Idfuncionario = dto.idFuncionario,
-                NumLote = dto.NumLote,
-                QuantidadeE = dto.quantidadeE,
-                DatahoraE = dto.dataHoraE,
-                TipoE = dto.tipoE,
-                DataValidade = dto.dataValidade
-            };
-
-            _context.Entrada.Add(entrada);
-
-            await _context.SaveChangesAsync();
-
-            return Ok(entrada);
+            return Conflict("Use a API de movimentações integradas para preservar o saldo e o histórico.");
         } // Fim do método PostEntrada
 
         [HttpPut("{id}")]
         public async Task<ActionResult<EntradaPostDTO>> PutEntrada(int id, EntradaPostDTO dto)
         {
-            var entrada = await _context.Entrada
-                .FirstOrDefaultAsync(e => e.Identrada == id);
-
-            if (dto.idFornecedor == 0 || dto.idFuncionario == 0 || dto.NumLote == null || dto.quantidadeE == 0 || dto.tipoE == null)
-            {
-                return BadRequest($"Preencha todos os atributos.");
-            }
-
-            if (entrada == null)
-            {
-                return NotFound($"Entrada não encontrada.");
-            }
-
-            entrada.Identrada = dto.idEntrada;
-            entrada.Idfornecedor = dto.idFornecedor;
-            entrada.Iditem = dto.idItem;
-            entrada.Idfuncionario = dto.idFuncionario;
-            entrada.NumLote = dto.NumLote;
-            entrada.QuantidadeE = dto.quantidadeE;
-            entrada.DatahoraE = dto.dataHoraE;
-            entrada.TipoE = dto.tipoE;
-            entrada.DataValidade = dto.dataValidade;
-
-            await _context.SaveChangesAsync();
-
-            return NoContent();
+            return Conflict("Use a API de movimentações integradas para preservar o saldo e o histórico.");
         } // Fim do método PutEntrada
 
         [HttpDelete("{id}")]
         public async Task<ActionResult<EntradaPostDTO>> DeleteEntrada(int id)
         {
-            var entrada = await _context.Entrada
-                .FirstOrDefaultAsync(e => e.Identrada == id);
-
-            if (entrada == null)
-            {
-                return BadRequest($"Entrada não encontrada.");
-            }
-
-            _context.Entrada.Remove(entrada);
-
-            await _context.SaveChangesAsync();
-
-            return NoContent();
+            return Conflict("Use a API de movimentações integradas para preservar o saldo e o histórico.");
         } // Fim do método DeleteEntrada
     }
 }

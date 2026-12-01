@@ -1,3 +1,6 @@
+import { ApiService } from '../core/api.service';
+import { MODO_API } from '../core/modo-api';
+import { Observable } from 'rxjs';
 import { Injectable, inject } from '@angular/core';
 import { BancoLocal, BancoLocalService } from '../core/banco-local.service';
 import { AlertaModel, ContramedidaPayload } from '../models/alerta.model';
@@ -6,15 +9,18 @@ import { sincronizarAlertasInventario } from '../core/alertas-inventario';
 
 @Injectable({ providedIn: 'root' })
 export class AlertasService {
-  private readonly banco = inject(BancoLocalService);
-  private readonly planta = inject(PlantaService);
+  private readonly remoto = inject(MODO_API) ? inject(ApiService) : null;
+  private readonly banco = this.remoto ? null : inject(BancoLocalService);
+  private readonly planta = this.remoto ? null : inject(PlantaService);
 
-  listar() {
-    return this.banco.alterar(d => this.sincronizar(d), true);
+  listar(): Observable<AlertaModel[]> {
+    if (this.remoto) return this.remoto.post<AlertaModel[]>('Alertas/sincronizar', {});
+    return this.banco!.alterar(d => this.sincronizar(d), true);
   }
 
-  registrarContramedida(id: number, dados: ContramedidaPayload) {
-    return this.banco.alterar(d => {
+  registrarContramedida(id: number, dados: ContramedidaPayload): Observable<AlertaModel[]> {
+    if (this.remoto) return this.remoto.post<AlertaModel[]>('Alertas/' + id + '/contramedidas', dados);
+    return this.banco!.alterar(d => {
       const alertas = this.sincronizar(d);
       const alerta = alertas.find(a => a.id === id);
       if (!alerta || alerta.estado !== 'aberto') throw new Error('O alerta não está mais aberto. Atualize a consulta.');
@@ -34,8 +40,9 @@ export class AlertasService {
     }, true);
   }
 
-  encerrarDivergencia(id: number, motivo: string) {
-    return this.banco.alterar(d => {
+  encerrarDivergencia(id: number, motivo: string): Observable<AlertaModel[]> {
+    if (this.remoto) return this.remoto.post<AlertaModel[]>('Alertas/' + id + '/encerrar', { motivo });
+    return this.banco!.alterar(d => {
       const alertas = this.sincronizar(d);
       const a = alertas.find(a => a.id === id);
       if (!a || a.tipo !== 'divergencia_inventario' || a.estado !== 'aberto')
@@ -67,7 +74,7 @@ export class AlertasService {
         if (!local || local.statusL !== 'A' || !(estoque.eMinimo > 0) || !(estoque.saldo < estoque.eMinimo)) continue;
         const chave = 'min:' + item.idItem + ':' + estoque.idLocalizacao;
         atuais.add(chave);
-        const grupo = this.planta.groups.find(g => g.key === local.grupoKey);
+        const grupo = this.planta!.groups.find(g => g.key === local.grupoKey);
         const estante = grupo?.slots.find(s => s.idlocalizacao === local.idEstante);
         const nome = estante?.descricao?.trim() || (estante ? String(estante.r).padStart(2, '0') + '-' + String(estante.c).padStart(2, '0') : '');
         const endereco = grupo && estante

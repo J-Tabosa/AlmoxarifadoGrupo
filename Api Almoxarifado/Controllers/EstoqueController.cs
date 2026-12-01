@@ -97,82 +97,19 @@ namespace Api_Almoxarifado.Controllers
         [HttpPost]
         public async Task<ActionResult<EstoquePostDTO>> PostEstoque(EstoquePostDTO dto)
         {
-            var estoque = new Estoque
-            {
-                Iditem = dto.idItem,
-                Idlocalizacao = dto.idLocalizacao,
-                Saldo = dto.Saldo,
-                EMaximo = dto.eMaximo,
-                EMinimo = dto.eMinimo,
-            };
-
-            if (dto.eMinimo == 0 || dto.eMaximo == 0 || dto.idLocalizacao == 0 || dto.idItem == 0)
-            {
-                return BadRequest($"Todos os campos devem ser preenchidos");
-            }
-
-            _context.Estoques.Add(estoque);
-
-            await _context.SaveChangesAsync();
-
-            var response = new EstoquePostDTO
-            {
-                idItem = dto.idItem,
-                idLocalizacao = dto.idLocalizacao,
-                Saldo = dto.Saldo,
-                eMaximo = dto.eMaximo,
-                eMinimo = dto.eMinimo,
-            };
-
-            return CreatedAtAction(
-                nameof(GetEstoques),
-                new { id = estoque.Iditem, estoque.Idlocalizacao },
-                response);
+            return Conflict("Use a API de movimentações integradas para preservar o saldo e o histórico.");
         } // Fim do método PostEstoque
 
         [HttpPut("{idItem}/{idLocalizacao}")]
         public async Task<ActionResult<EstoquePostDTO>> PutEstoque(int idItem, int idLocalizacao, EstoquePostDTO dto)
         {
-            var estoque = await _context.Estoques
-                .FirstOrDefaultAsync(e => e.Iditem == idItem && e.Idlocalizacao == idLocalizacao);
-
-            if (estoque == null)
-            {
-                return NotFound($"Estoque não encontrado.");
-            }
-
-            estoque.Iditem = dto.idItem;
-            estoque.Idlocalizacao = dto.idLocalizacao;
-            estoque.Saldo = dto.Saldo;
-            estoque.EMaximo = dto.eMaximo;
-            estoque.EMinimo = dto.eMinimo;
-
-            if (dto.eMinimo == 0 || dto.eMaximo == 0 || dto.idLocalizacao == 0 || dto.idItem == 0)
-            {
-                return BadRequest($"Todos os campos devem ser preenchidos");
-            }
-
-            await _context.SaveChangesAsync();
-
-            return NoContent();
+            return Conflict("Use a API de movimentações integradas para preservar o saldo e o histórico.");
         } // Fim do método PutEstoque
 
         [HttpDelete("{idItem}/{idLocalizacao}")]
         public async Task<ActionResult<EstoquePostDTO>> DelteEstoque(int idItem, int idLocalizacao)
         {
-            var estoque = await _context.Estoques
-                .FirstOrDefaultAsync(e => e.Iditem == idItem && e.Idlocalizacao == idLocalizacao);
-
-            if (estoque == null)
-            {
-                return NotFound($"Estoque não encontrado.");
-            }
-
-            _context.Estoques.Remove(estoque);
-
-            await _context.SaveChangesAsync();  
-
-            return NoContent();
+            return Conflict("Use a API de movimentações integradas para preservar o saldo e o histórico.");
         } // Fim do método DeleteEstoque
     }
 }

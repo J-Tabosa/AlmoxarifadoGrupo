@@ -2,7 +2,7 @@
 <section class="panel entry-panel">
   <div class="panel-head">
     <div><h2 class="panel-title">Registrar entrada</h2><p>Informe o material recebido e seu endereço físico no almoxarifado.</p></div>
-    <span class="tag neutral">ARMAZENAMENTO LOCAL</span>
+    <span class="tag neutral">{{ modoApi ? 'MYSQL' : 'ARMAZENAMENTO LOCAL' }}</span>
   </div>
   <form class="panel-pad entry-form" (ngSubmit)="salvar()">
     <div class="entry-step"><b>01</b><h3>Dados do material</h3></div>
@@ -24,7 +24,7 @@
         <small class="hint">Unidade: {{ item?.unidade || '—' }}</small>
       </div>
       <div class="field">
-        <label>Fornecedor</label>
+        <label>Fornecedor @if (modoApi) { <span class="req">*</span> }</label>
         <button type="button" class="btn entry-selection-button" (click)="abrirModalSelecao('fornecedor')">
           @if (fornecedor; as selecionado) {
             <span class="entry-selection-value"><strong>{{ selecionado.nomeFo }}</strong><small>{{ selecionado.razaoSocial || selecionado.cnpj }} · #{{ selecionado.idFornecedor }}</small></span>
@@ -33,16 +33,34 @@
             <span>＋ Selecionar fornecedor</span>
           }
         </button>
-        <small class="hint">Opcional. Você também pode registrar a entrada sem informar fornecedor.</small>
+        <small class="hint">{{ modoApi ? 'Obrigatório no banco atualizado.' : 'Opcional. Você também pode registrar a entrada sem informar fornecedor.' }}</small>
       </div>
       <div class="field"><label for="dataEntrada">Data e hora <span class="req">*</span></label>
         <input id="dataEntrada" type="datetime-local" name="dataEntrada" required [(ngModel)]="dataHoraE">
       </div>
-      <div class="field"><label for="lote">Lote</label><input id="lote" name="lote" maxlength="45" [(ngModel)]="lote" placeholder="Opcional"></div>
+      @if (modoApi) {
+        <div class="field"><label for="funcionarioEntrada">Funcionário *</label>
+          <select id="funcionarioEntrada" name="funcionario" required [(ngModel)]="idFuncionario"><option [ngValue]="null">Selecione</option>
+            @for (f of funcionarios; track f.idFuncionario) { <option [ngValue]="f.idFuncionario">{{ f.nomeFu }} · #{{ f.idFuncionario }}</option> }
+          </select>
+        </div>
+        <div class="field"><label for="tipoEntrada">Tipo de entrada *</label><input id="tipoEntrada" name="tipoEntrada" maxlength="45" required [(ngModel)]="tipoE"></div>
+      }
+      <div class="field"><label for="lote">Lote @if (modoApi) { * }</label><input id="lote" name="lote" maxlength="45" [required]="modoApi" [(ngModel)]="lote" [placeholder]="modoApi ? 'Informe o lote' : 'Opcional'"></div>
       <div class="field"><label for="validade">Validade</label><input id="validade" name="validade" type="date" [(ngModel)]="validade"></div>
     </div>
 
     <div class="entry-step"><b>02</b><h3>Endereço de armazenamento</h3></div>
+    @if (modoApi) {
+      <div class="field">
+        <label for="localEntradaBanco">Localização cadastrada *</label>
+        <select id="localEntradaBanco" name="localBanco" required [ngModel]="idLocalizacaoBanco" (ngModelChange)="trocarLocalBanco($event)">
+          <option [ngValue]="null">Selecione sala / andar / posição</option>
+          @for (l of locaisBanco; track l.idLocalizacao) { <option [ngValue]="l.idLocalizacao">{{ labelLocal(l) }}</option> }
+        </select>
+        @if (!locaisBanco.length) { <small><a routerLink="/configuracoes">Cadastrar localização</a></small> }
+      </div>
+    } @else {
     <div class="entry-address">
       <div class="field"><label for="grupoEntrada">Grupo <span class="req">*</span></label>
         <select id="grupoEntrada" name="grupo" required [ngModel]="grupoKey" (ngModelChange)="trocarGrupo($event)">
@@ -79,7 +97,8 @@
         <small class="hint">Não há quantidade máxima fixa de posições. Uma posição com saldo só recebe o mesmo material.</small>
       </div>
     }
-    @if (conflito) { <p class="entry-error" role="alert">Esta posição já contém outro material. Escolha outra.</p> }
+    }
+    @if (!modoApi && conflito) { <p class="entry-error" role="alert">Esta posição já contém outro material. Escolha outra.</p> }
     @if (novaConfiguracao) {
       <div class="entry-step"><b>03</b><h3>Configuração inicial de estoque</h3></div>
       <div class="entry-stock-config">
@@ -122,12 +141,12 @@
 </section>
 
 <section class="panel entry-history">
-  <div class="panel-head"><div><h2 class="panel-title">Entradas registradas</h2><p>Histórico local dos recebimentos e seus endereços.</p></div><span class="hint">{{ entradas.length }} registro(s)</span></div>
+  <div class="panel-head"><div><h2 class="panel-title">Entradas registradas</h2><p>{{ modoApi ? 'Recebimentos e endereços registrados no MySQL.' : 'Histórico local dos recebimentos e seus endereços.' }}</p></div><span class="hint">{{ entradas.length }} registro(s)</span></div>
   <div class="table-scroller">
     <table class="table">
       <thead><tr><th>ID</th><th>Data</th><th>Material</th><th>Quantidade</th><th>Fornecedor</th><th>Lote / validade</th><th>Destino</th></tr></thead>
       <tbody>
-        @for (e of entradas; track e.idEntrada) {
+        @for (e of entradas; track e.idEntrada + ':' + e.idItem) {
           <tr><td>#{{ e.idEntrada }}</td><td>{{ e.dataHoraE | date:'dd/MM/yyyy HH:mm' }}</td><td>{{ e.descricaoItem }}</td>
             <td>{{ e.quantidade }} {{ e.unidade }}</td><td>{{ e.nomeFornecedor }}</td>
             <td>{{ e.lote || '—' }} / {{ e.validade ? (e.validade | date:'dd/MM/yyyy') : '—' }}</td><td>{{ e.endereco }}</td></tr>
@@ -220,7 +239,7 @@
       <footer class="dialog-actions entry-picker-actions">
         <span class="hint">{{ fornecedoresFiltradosModal().length }} fornecedor(es) encontrado(s)</span>
         <div class="actions">
-          <button class="btn" type="button" (click)="selecionarFornecedor(null)">Não informar fornecedor</button>
+          <button class="btn" type="button" [disabled]="modoApi" (click)="selecionarFornecedor(null)">Não informar fornecedor</button>
           <button class="btn" type="button" (click)="fecharModalSelecao()">Cancelar</button>
         </div>
       </footer>

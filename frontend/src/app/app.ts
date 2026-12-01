@@ -20,7 +20,7 @@ export class App {
     try {
       if (this.modoApi) sessionStorage.setItem('pqn-modo-demo', '1');
       else sessionStorage.removeItem('pqn-modo-demo');
-      window.location.assign(this.modoApi ? '/painel' : '/item');
+      window.location.assign('/painel');
     } catch { this.dialogo.erro('Não foi possível trocar de ambiente.'); }
   }
   private readonly router = inject(Router);

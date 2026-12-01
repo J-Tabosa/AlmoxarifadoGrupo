@@ -8,6 +8,7 @@ public partial class Entradum
     public int Identrada { get; set; }
 
     public int Iditem { get; set; }
+    public int? Idlocalizacao { get; set; }
 
     public int Idfuncionario { get; set; }
 

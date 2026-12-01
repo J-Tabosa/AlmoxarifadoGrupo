@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using Microsoft.EntityFrameworkCore;
 using Pomelo.EntityFrameworkCore.MySql.Scaffolding.Internal;
@@ -41,10 +41,14 @@ public partial class BdAlmoxarifadoContext : DbContext
     public virtual DbSet<Divergencium> Divergencia { get; set; }
 
     public virtual DbSet<Inventario> Inventarios { get; set; }
+    public DbSet<AlertaBanco> Alertas { get; set; }
+    public DbSet<ContramedidaBanco> Contramedidas { get; set; }
 
     protected override void OnConfiguring(DbContextOptionsBuilder optionsBuilder)
-#warning To protect potentially sensitive information in your connection string, you should move it out of source code. You can avoid scaffolding the connection string by using the Name= syntax to read it from configuration - see https://go.microsoft.com/fwlink/?linkid=2131148. For more guidance on storing connection strings, see https://go.microsoft.com/fwlink/?LinkId=723263.
-        => optionsBuilder.UseMySql("server=localhost;port=3306;database=bd_almoxarifado;user=root;password=root", Microsoft.EntityFrameworkCore.ServerVersion.Parse("8.2.0-mysql"));
+    {
+        if (!optionsBuilder.IsConfigured)
+            throw new InvalidOperationException("Configure ConnectionStrings:connection para acessar o MySQL.");
+    }
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -114,6 +118,7 @@ public partial class BdAlmoxarifadoContext : DbContext
                 .HasAnnotation("MySql:IndexPrefixLength", new[] { 0, 0 });
 
             entity.ToTable("entrada");
+            entity.Property(e => e.Idlocalizacao).HasColumnName("idlocalizacao");
 
             entity.HasIndex(e => e.Idfornecedor, "fk_entrada_estoque_fornecedor1_idx");
 
@@ -222,7 +227,7 @@ public partial class BdAlmoxarifadoContext : DbContext
                 .HasMaxLength(50)
                 .HasColumnName("nome_fu");
             entity.Property(e => e.Senha)
-                .HasMaxLength(20)
+                .HasMaxLength(255)
                 .HasColumnName("senha");
             entity.Property(e => e.StatusFu)
                 .HasMaxLength(1)
@@ -298,6 +303,7 @@ public partial class BdAlmoxarifadoContext : DbContext
                 .HasName("PRIMARY");
 
             entity.ToTable("requisicao");
+            entity.Property(e => e.Idalmoxarife).HasColumnName("idalmoxarife");
 
             entity.HasIndex(e => e.Idfuncionario, "fk_saida_funcionario1_idx");
 
@@ -323,6 +329,7 @@ public partial class BdAlmoxarifadoContext : DbContext
                 .HasAnnotation("MySql:IndexPrefixLength", new[] { 0, 0 });
 
             entity.ToTable("requisicao_item");
+            entity.Property(e => e.Idlocalizacao).HasColumnName("idlocalizacao");
 
             entity.HasIndex(e => e.Idrequisicao, "fk_movimentacao_item_movimentacao1_idx");
 
@@ -368,6 +375,7 @@ public partial class BdAlmoxarifadoContext : DbContext
             entity.Property(e => e.Iditem).HasColumnName("iditem");
             entity.Property(e => e.Idlocalizacao).HasColumnName("idlocalizacao");
             entity.Property(e => e.SaldoFisico).HasColumnName("saldo_fisico");
+            entity.Property(e => e.SaldoSistema).HasColumnName("saldo_sistema");
 
             entity.HasOne(d => d.Estoque).WithMany(p => p.Divergencia)
                 .HasForeignKey(d => new { d.Iditem, d.Idlocalizacao })
@@ -425,6 +433,50 @@ public partial class BdAlmoxarifadoContext : DbContext
                         j.IndexerProperty<int>("Idinventario").HasColumnName("idinventario");
                         j.IndexerProperty<int>("IdDivergencia").HasColumnName("id_divergencia");
                     });
+        });
+
+        modelBuilder.Entity<AlertaBanco>(entity =>
+        {
+            entity.ToTable("alerta");
+            entity.HasKey(e => e.Id);
+            entity.Property(e => e.Id).HasColumnName("id").ValueGeneratedOnAdd();
+            entity.Property(e => e.Chave).HasColumnName("chave").HasMaxLength(80);
+            entity.Property(e => e.Tipo).HasColumnName("tipo").HasMaxLength(32);
+            entity.Property(e => e.Gravidade).HasColumnName("gravidade").HasMaxLength(10);
+            entity.Property(e => e.Estado).HasColumnName("estado").HasMaxLength(10);
+            entity.Property(e => e.DetectadoEm).HasColumnName("detectado_em");
+            entity.Property(e => e.ResolvidoEm).HasColumnName("resolvido_em");
+            entity.Property(e => e.MotivoEncerramento).HasColumnName("motivo_encerramento").HasMaxLength(600);
+            entity.Property(e => e.Titulo).HasColumnName("titulo").HasMaxLength(100);
+            entity.Property(e => e.Descricao).HasColumnName("descricao").HasMaxLength(500);
+            entity.Property(e => e.IdItem).HasColumnName("id_item");
+            entity.Property(e => e.IdLocalizacao).HasColumnName("id_localizacao");
+            entity.Property(e => e.Endereco).HasColumnName("endereco").HasMaxLength(150);
+            entity.Property(e => e.Unidade).HasColumnName("unidade").HasMaxLength(2);
+            entity.Property(e => e.Saldo).HasColumnName("saldo");
+            entity.Property(e => e.Minimo).HasColumnName("minimo");
+            entity.Property(e => e.Maximo).HasColumnName("maximo");
+            entity.Property(e => e.IdInventario).HasColumnName("id_inventario");
+            entity.Property(e => e.IdDivergencia).HasColumnName("id_divergencia");
+            entity.Property(e => e.SaldoSistema).HasColumnName("saldo_sistema");
+            entity.Property(e => e.QuantidadeContada).HasColumnName("quantidade_contada");
+            entity.Property(e => e.Diferenca).HasColumnName("diferenca");
+            entity.Property(e => e.ObservacaoInventario).HasColumnName("observacao_inventario").HasMaxLength(500);
+            entity.HasIndex(e => e.Chave);
+            entity.HasMany(e => e.Contramedidas).WithOne().HasForeignKey(c => c.IdAlerta).OnDelete(DeleteBehavior.Restrict);
+        });
+        modelBuilder.Entity<ContramedidaBanco>(entity =>
+        {
+            entity.ToTable("contramedida");
+            entity.HasKey(e => e.Id);
+            entity.Property(e => e.Id).HasColumnName("id").ValueGeneratedOnAdd();
+            entity.Property(e => e.IdAlerta).HasColumnName("id_alerta");
+            entity.Property(e => e.Descricao).HasColumnName("descricao").HasMaxLength(600);
+            entity.Property(e => e.Responsavel).HasColumnName("responsavel").HasMaxLength(100);
+            entity.Property(e => e.Prazo).HasColumnName("prazo");
+            entity.Property(e => e.Situacao).HasColumnName("situacao").HasMaxLength(10);
+            entity.Property(e => e.RegistradaEm).HasColumnName("registrada_em");
+
         });
 
         OnModelCreatingPartial(modelBuilder);
