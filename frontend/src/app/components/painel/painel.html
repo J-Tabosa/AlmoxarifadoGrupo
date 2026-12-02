@@ -8,6 +8,9 @@
     @if (planta.modoApi && planta.locaisSemMapa.length) {
         <div class="note painel-notice"><span>{{ planta.locaisSemMapa.length }} endereço(s) legado(s) sem vínculo com a planta. Não foram associados por suposição.</span><button class="btn small" routerLink="/cadastros-banco">Consultar</button></div>
     }
+    @if (planta.modoApi && planta.prontoBanco && catalogoForaDoMapa > 0) {
+        <div class="note painel-notice"><span>{{ catalogoForaDoMapa }} material(is) do catálogo ainda sem vínculo com uma estante deste mapa. Registre uma entrada para atribuir o endereço.</span><button type="button" class="btn small" routerLink="/item">Ver catálogo</button></div>
+    }
     @if (notice) {
         <div class="note painel-notice" role="status">
             <span>{{ notice }}</span>
@@ -32,7 +35,7 @@
         <button class="btn" type="button" (click)="clearSearch()">Limpar</button>
         </div>
         <div class="panel-quick-actions">
-            <button type="button" class="btn primary" routerLink="/entradas" [queryParams]="{ grupo: group.key }" [disabled]="!planta.plantaGerada || !!planta.erroBanco">
+            <button type="button" class="btn primary" routerLink="/entradas" [queryParams]="{ grupo: group.key }">
                 <svg class="ico sm"><use href="assets/icons.svg#i-plus"/></svg> Nova entrada
             </button>
         </div>
@@ -154,7 +157,8 @@
                     <div class="console-field"><label>Configuração de prateleiras</label><strong>{{ current.shelfCount == null ? 'Padrão geral' : 'Individual' }}</strong></div>
                     <div class="console-field"><label>Situação</label><span class="tag" [ngClass]="tag(current)">{{ status(current) }}</span></div>
                 </div>
-                <div class="console-actions"><button class="btn primary" (click)="openRack(current)">Ficha da estante</button></div>
+                <div class="console-actions"><button class="btn primary" (click)="openRack(current)">Ficha da estante</button>
+                    <button class="btn" type="button" routerLink="/entradas" [queryParams]="{ grupo: group.key, estante: current.idlocalizacao }">Adicionar entrada</button></div>
             } @else {
                 <div class="console-head teal-head"><strong>POSIÇÃO SELECIONADA</strong></div>
                 <div class="console-body">
@@ -292,10 +296,11 @@
                             <button class="btn small" (click)="applyRackCount()">Aplicar</button>
                             <button class="btn small" (click)="applyRackCount(true)">Padrão</button>
                         </div>
-                        <small class="hint">{{ sl.shelfCount == null ? 'Segue o padrão geral' : 'Configuração individual' }} · gestor (simulação)</small>
+                        <small class="hint">{{ sl.shelfCount == null ? 'Segue o padrão geral' : 'Configuração individual' }} · gestor {{ planta.modoApi ? '(MySQL)' : '(simulação)' }}</small>
                     </div>
                 </div>
-                <button class="btn primary" (click)="closeRack()">Fechar</button>
+                <button class="btn primary" type="button" routerLink="/entradas" [queryParams]="{ grupo: group.key, estante: sl.idlocalizacao, prateleira: level }">Adicionar entrada</button>
+                <button class="btn" (click)="closeRack()">Fechar</button>
             </div>
         </div>
     </div>

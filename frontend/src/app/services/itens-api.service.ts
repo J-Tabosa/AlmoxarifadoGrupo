@@ -1,23 +1,29 @@
 import { decodificarLocal } from '../core/endereco-planta';
 import { Injectable, inject } from '@angular/core';
-import { forkJoin, map } from 'rxjs';
+import { map, timeout } from 'rxjs';
 import { ApiService } from '../core/api.service';
 import { ItemModel, ItemPayload } from '../models/item.model';
 import { LocalizacaoModel } from '../models/localizacao.model';
-interface EstoqueApi { iditem: number; idlocalizacao: number; saldo: number; eMinimo: number; eMaximo: number; }
+interface EstoqueApi { idItem?: number; idLocalizacao?: number; iditem?: number; idlocalizacao?: number; saldo: number; eMinimo: number; eMaximo: number; localizacao?: LocalizacaoModel | null; }
 interface ItemApi { idItem: number; idCategoria: number; descricaoItem: string; unidade: string; statusIt: string; categoria: string | null; estoque: EstoqueApi[]; }
 @Injectable({ providedIn: 'root' })
 export class ItensApiService {
   private readonly api = inject(ApiService);
-  listarLocalizacoes() { return this.api.get<LocalizacaoModel[]>('Localizacao').pipe(map(locais => locais.map(decodificarLocal))); }
+  listarLocalizacoes() { return this.api.get<LocalizacaoModel[]>('Localizacao').pipe(timeout(15000), map(locais => locais.map(decodificarLocal))); }
   listar() {
-    return forkJoin({ itens: this.api.get<ItemApi[]>('Item'), locais: this.listarLocalizacoes() }).pipe(map(({ itens, locais }): ItemModel[] => itens.map(i => {
-      const estoques = (i.estoque ?? []).map(e => ({
-        idItem: e.iditem, idLocalizacao: e.idlocalizacao, saldo: e.saldo, eMinimo: e.eMinimo, eMaximo: e.eMaximo,
-        localizacao: locais.find(l => l.idLocalizacao === e.idlocalizacao) ?? null
-      }));
-      return { idItem: i.idItem, idCategoria: i.idCategoria, descricaoItem: i.descricaoItem, unidade: i.unidade, statusIt: i.statusIt,
-        categoria: i.categoria ? { idCategoria: i.idCategoria, tipo: i.categoria } : null, estoques, saldoTotal: estoques.reduce((n,e) => n + e.saldo, 0) };
+    // O catálogo inclui os endereços dos próprios vínculos; não depende de GET /Localizacao.
+    return this.api.get<ItemApi[]>('Item').pipe(timeout(15000), map((itens): ItemModel[] => itens.map(i => {
+      const estoques = (i.estoque ?? []).map(e => {
+        const idLocalizacao = e.idLocalizacao ?? e.idlocalizacao;
+        if (!Number.isSafeInteger(idLocalizacao) || idLocalizacao! <= 0) throw new Error('A API retornou um estoque sem ID de localização válido.');
+        return { idItem: e.idItem ?? e.iditem ?? i.idItem, idLocalizacao: idLocalizacao!,
+          saldo: e.saldo, eMinimo: e.eMinimo, eMaximo: e.eMaximo,
+          localizacao: e.localizacao ? decodificarLocal(e.localizacao) : null };
+      });
+      return { idItem: i.idItem, idCategoria: i.idCategoria, descricaoItem: i.descricaoItem,
+        unidade: i.unidade, statusIt: i.statusIt.trim().toUpperCase(),
+        categoria: i.categoria ? { idCategoria: i.idCategoria, tipo: i.categoria } : null,
+        estoques, saldoTotal: estoques.reduce((n,e) => n + e.saldo, 0) };
     })));
   }
   criar(payload: ItemPayload) {

@@ -210,9 +210,13 @@
 
 .detail-console .console-actions {
     padding: 10px 14px;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
 }
 
 .detail-console .console-actions .btn {
+    flex: 1 1 auto;
     min-height: 38px;
     font-size: 13px;
 }

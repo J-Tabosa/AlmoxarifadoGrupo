@@ -14,8 +14,19 @@ namespace Api_Almoxarifado.DTO
 
         public string statusIt { get; set; }
 
-        public List<Estoque> Estoque { get; set; } = new();
+        public List<ItemEstoqueLeituraDTO> Estoque { get; set; } = new();
 
-        public string Categoria { get; set; }
+        public string? Categoria { get; set; }
+    }
+
+    // DTO de leitura sem navegações EF ou referências circulares.
+    public class ItemEstoqueLeituraDTO
+    {
+        public int IdItem { get; set; }
+        public int IdLocalizacao { get; set; }
+        public uint Saldo { get; set; }
+        public int EMinimo { get; set; }
+        public int EMaximo { get; set; }
+        public LocalizacaoDTO? Localizacao { get; set; }
     }
 }

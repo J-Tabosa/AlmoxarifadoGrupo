@@ -19,3 +19,6 @@ Não use produção. Faça backup, aplique os scripts na ordem e confira a estru
 3. Tente bloquear estante com estoque ou histórico; não deve ser permitido. Bloqueie estante vazia e confirme inativação das localizações; reative e confira IDs preservados. Redimensione e confira corredores, nomes e zoom.
 4. Abra inventário de uma localização gerada; estante deve ficar amarela. Após concluir, cor depende do saldo real.
 5. Abra a aplicação em outro navegador; mapa salvo deve ser o mesmo. Endereços legados não devem ser deslocados silenciosamente.
+
+## Regressão: catálogo e entrada pelo Painel
+Cadastre um item ativo sem localização. Confirme que GET /api/Item inclui o registro com estoque vazio e que Item e o modal de entrada o exibem sem clicar para forçar atualização. Clique Nova entrada, depois teste Adicionar entrada da estante e da prateleira: os campos devem ser preenchidos de acordo com o atalho. Complete funcionário, fornecedor, lote, quantidade e posição. Confira a gravação no MySQL. Após registrar, o formulário não deve reintroduzir o item/posição do atalho anterior. Confirme o saldo e a ficha da estante ao retornar ao Painel. Nenhuma alteração SQL é necessária para esta correção além das migrações já previstas.

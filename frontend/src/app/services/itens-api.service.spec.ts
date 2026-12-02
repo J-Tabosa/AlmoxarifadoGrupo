@@ -40,8 +40,20 @@ describe('Integração HTTP de cadastros', () => {
       expect(lista[0].categoria?.tipo).toBe('Expediente');
     });
     http.expectOne('/api/Item').flush([{ ...payload, idItem: 123, categoria: 'Expediente',
-      estoque: [{ iditem: 123, idlocalizacao: 8, saldo: 50, eMinimo: 5, eMaximo: 100 }] }]);
-    http.expectOne('/api/Localizacao').flush([{ idLocalizacao: 8, sala: '01', andar: '01', posicao: '001', statusL: 'A' }]);
+      estoque: [{ idItem: 123, idLocalizacao: 8, saldo: 50, eMinimo: 5, eMaximo: 100,
+        localizacao: { idLocalizacao: 8, sala: '01', andar: '01', posicao: '001', statusL: 'A' } }] }]);
+    http.expectNone('/api/Localizacao');
+  });
+  it('lista um item ativo recém cadastrado, mesmo sem estoque ou localização', () => {
+    itens.listar().subscribe(lista => {
+      expect(lista.length).toBe(1);
+      expect(lista[0].idItem).toBe(123);
+      expect(lista[0].statusIt).toBe('A');
+      expect(lista[0].saldoTotal).toBe(0);
+      expect(lista[0].estoques).toEqual([]);
+    });
+    http.expectOne('/api/Item').flush([{ ...payload, idItem: 123, statusIt: 'A ', categoria: 'Expediente', estoque: [] }]);
+    http.expectNone('/api/Localizacao');
   });
   it('utiliza categorias existentes no MySQL', () => {
     TestBed.inject(CategoriasService).listar().subscribe(cs => expect(cs).toEqual([{ idCategoria: 7, tipo: 'Expediente' }]));

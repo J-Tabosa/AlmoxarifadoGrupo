@@ -17,7 +17,9 @@
             <span>＋ Selecionar item</span>
           }
         </button>
-        @if (!itens.length) { <small class="hint">Nenhum item ativo. <a routerLink="/item">Cadastrar item</a></small> }
+        @if (carregandoItens) { <small class="hint">Consultando catálogo...</small> }
+        @else if (erroItens) { <small class="entry-error">{{ erroItens }}</small><button type="button" class="btn small" (click)="carregarItens()">Tentar novamente</button> }
+        @else if (!itens.length) { <small class="hint">Nenhum item ativo. <a routerLink="/item">Cadastrar item</a></small> }
       </div>
       <div class="field"><label for="quantidade">Quantidade <span class="req">*</span></label>
         <input id="quantidade" name="quantidade" type="number" min="1" step="1" required [(ngModel)]="quantidade">
@@ -190,7 +192,11 @@
                   <td><button class="btn primary small" type="button" (click)="trocarItem(i.idItem); fecharModalSelecao()">Selecionar</button></td>
                 </tr>
               } @empty {
-                <tr><td colspan="7" class="empty-state">{{ pesquisaItemModal ? 'Nenhum item corresponde à pesquisa.' : 'Nenhum item ativo cadastrado.' }}</td></tr>
+                <tr><td colspan="7" class="empty-state">
+                  @if (carregandoItens) { Consultando catálogo... }
+                  @else if (erroItens) { {{ erroItens }} <button class="btn small" type="button" (click)="carregarItens()">Tentar novamente</button> }
+                  @else { {{ pesquisaItemModal ? 'Nenhum item corresponde à pesquisa.' : 'Nenhum item ativo cadastrado.' }} }
+                </td></tr>
               }
             </tbody>
           </table>

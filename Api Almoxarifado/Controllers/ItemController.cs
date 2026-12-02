@@ -31,13 +31,18 @@ namespace Api_Almoxarifado.Controllers
 
                     Categoria = i.Categoria != null ? i.Categoria.Tipo : null,
 
-                    Estoque = i.Estoques.Select(e => new Estoque
+                    Estoque = i.Estoques.Select(e => new ItemEstoqueLeituraDTO
                     {
-                        Iditem = e.Iditem,
-                        Idlocalizacao = e.Idlocalizacao,
+                        IdItem = e.Iditem,
+                        IdLocalizacao = e.Idlocalizacao,
                         Saldo = e.Saldo,
                         EMaximo = e.EMaximo,
                         EMinimo = e.EMinimo,
+                        Localizacao = e.Localizacao == null ? null : new LocalizacaoDTO
+                        {
+                            idLocalizacao = e.Idlocalizacao, Sala = e.Localizacao.Sala, Andar = e.Localizacao.Andar,
+                            Posicao = e.Localizacao.Posicao, statusL = e.Localizacao.StatusL, descricaoL = e.Localizacao.DescricaoL
+                        }
                     }).ToList()
 
                 }).ToListAsync();
@@ -58,13 +63,18 @@ namespace Api_Almoxarifado.Controllers
                     Unidade = i.Unidade,
                     statusIt = i.StatusIt,
                     Categoria = i.Categoria != null ? i.Categoria.Tipo : null,
-                    Estoque = i.Estoques.Select(e => new Estoque
+                    Estoque = i.Estoques.Select(e => new ItemEstoqueLeituraDTO
                     {
-                        Iditem = e.Iditem,
-                        Idlocalizacao = e.Idlocalizacao,
+                        IdItem = e.Iditem,
+                        IdLocalizacao = e.Idlocalizacao,
                         Saldo = e.Saldo,
                         EMaximo = e.EMaximo,
                         EMinimo = e.EMinimo,
+                        Localizacao = e.Localizacao == null ? null : new LocalizacaoDTO
+                        {
+                            idLocalizacao = e.Idlocalizacao, Sala = e.Localizacao.Sala, Andar = e.Localizacao.Andar,
+                            Posicao = e.Localizacao.Posicao, statusL = e.Localizacao.StatusL, descricaoL = e.Localizacao.DescricaoL
+                        }
                     }).ToList()
                 })
                 .FirstOrDefaultAsync();

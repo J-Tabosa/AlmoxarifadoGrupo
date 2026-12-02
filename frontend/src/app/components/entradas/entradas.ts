@@ -1,5 +1,5 @@
 import { ChangeDetectorRef } from '@angular/core';
-import { of, switchMap } from 'rxjs';
+import { finalize, of, switchMap } from 'rxjs';
 import { MODO_API } from '../../core/modo-api';
 import { ApiService } from '../../core/api.service';
 import { FuncionariosService } from '../../services/funcionarios.service';
@@ -43,6 +43,8 @@ export class Entradas implements OnInit {
   private readonly route = inject(ActivatedRoute);
 
   itens: ItemModel[] = [];
+  carregandoItens = false;
+  erroItens = '';
   fornecedores: FornecedorModel[] = [];
   entradas: EntradaModel[] = [];
   idItem: number | null = null;
@@ -68,17 +70,21 @@ export class Entradas implements OnInit {
 
   ngOnInit(): void {
     if (this.modoApi) {
-      this.carregar();
       const params = this.route.snapshot.queryParamMap;
       const grupo = params.get('grupo');
       if (grupo && this.planta.groups.some(g => g.key === grupo)) {
         this.grupoKey = grupo;
         const rack = this.grupo?.slots.find(s => !s.blocked && s.idlocalizacao === Number(params.get('estante')));
         const nivel = Number(params.get('prateleira')), pos = Number(params.get('posicao'));
-        if (rack && Number.isInteger(nivel) && nivel >= 1 && nivel <= this.planta.shelfCount(rack) && Number.isSafeInteger(pos) && pos >= 1 && pos <= 1295) {
-          this.idEstante = rack.idlocalizacao; this.prateleira = nivel; this.posicao = pos;
-        } else if (this.planta.plantaGerada) this.abrirMapa();
+        if (rack) {
+          this.idEstante = rack.idlocalizacao;
+          if (nivel >= 1 && Number.isInteger(nivel) && nivel <= this.planta.shelfCount(rack)) {
+            this.prateleira = nivel;
+            if (Number.isSafeInteger(pos) && pos >= 1 && pos <= 1295) this.posicao = pos;
+          }
+        } else if (this.planta.plantaGerada && !this.planta.erroBanco) this.abrirMapa();
       }
+      this.carregar(true);
       return;
     }
     this.planta.refreshStock();
@@ -92,33 +98,39 @@ export class Entradas implements OnInit {
       const rack = this.grupo?.slots.find(s => !s.blocked && s.idlocalizacao === Number(params.get('estante')));
       const level = Number(params.get('prateleira'));
       const position = Number(params.get('posicao'));
-      if (rack && this.idItem !== null && Number.isInteger(level) && level >= 1 &&
-          level <= this.planta.shelfCount(rack) && Number.isSafeInteger(position) && position >= 1 &&
-          rack.contents.some(p => p.itemCode === 'ITEM-' + this.idItem && p.level === level && p.position === position)) {
+      if (rack) {
         this.idEstante = rack.idlocalizacao;
-        this.prateleira = level;
-        this.posicao = position;
+        if (Number.isInteger(level) && level >= 1 && level <= this.planta.shelfCount(rack)) {
+          this.prateleira = level;
+          if (Number.isSafeInteger(position) && position >= 1) this.posicao = position;
+        }
       } else {
         this.abrirMapa();
       }
     }
   }
 
-  carregar(): void {
-    this.itensApi.listar().subscribe({ next: d => {
+  carregarItens(aplicarParametros = false): void {
+    if (this.carregandoItens) return;
+    this.carregandoItens = true; this.erroItens = '';
+    this.itensApi.listar().pipe(finalize(() => { this.carregandoItens = false; this.cdr.markForCheck(); })).subscribe({ next: d => {
       this.itens = d.filter(i => i.statusIt === 'A');
-      if (this.modoApi && !this.salvando && this.idItem === null) {
+      if (this.modoApi && aplicarParametros && this.idItem === null) {
         const id = Number(this.route.snapshot.queryParamMap.get('item'));
         if (this.itens.some(i => i.idItem === id)) this.idItem = id;
       }
     },
-      error: e => this.erro = mensagemErro(e) });
-    this.fornecedoresApi.listar().subscribe({ next: d => this.fornecedores = d.filter(f => f.statusFo === 'A'),
+      error: e => { this.itens = []; this.erroItens = mensagemErro(e); } });
+  }
+
+  carregar(aplicarParametros = false): void {
+    this.carregarItens(aplicarParametros);
+    this.fornecedoresApi.listar().pipe(finalize(() => this.cdr.markForCheck())).subscribe({ next: d => this.fornecedores = d.filter(f => f.statusFo === 'A'),
       error: e => this.erro = mensagemErro(e) });
     if (this.remoto) {
-      this.itensApi.listarLocalizacoes().subscribe({ next: d => {
+      this.itensApi.listarLocalizacoes().pipe(finalize(() => this.cdr.markForCheck())).subscribe({ next: d => {
         this.locaisBanco = d.filter(l => l.statusL === 'A');
-        if (this.idLocalizacaoBanco === null) {
+        if (aplicarParametros && this.idLocalizacaoBanco === null) {
           const id = Number(this.route.snapshot.queryParamMap.get('localizacao'));
           const l = this.locaisBanco.find(l => l.idLocalizacao === id);
           if (l) {
@@ -131,9 +143,9 @@ export class Entradas implements OnInit {
           }
         }
       }, error: e => this.erro = mensagemErro(e) });
-      this.funcionariosApi!.listar().subscribe({ next: d => this.funcionarios = d.filter(f => f.statusFu === 'A'), error: e => this.erro = mensagemErro(e) });
-      this.remoto.get<EntradaModel[]>('Movimentacoes/entradas').subscribe({ next: d => this.entradas = d, error: e => this.erro = mensagemErro(e) });
-    } else this.api!.listar().subscribe({ next: d => this.entradas = d, error: e => this.erro = mensagemErro(e) });
+      this.funcionariosApi!.listar().pipe(finalize(() => this.cdr.markForCheck())).subscribe({ next: d => this.funcionarios = d.filter(f => f.statusFu === 'A'), error: e => this.erro = mensagemErro(e) });
+      this.remoto.get<EntradaModel[]>('Movimentacoes/entradas').pipe(finalize(() => this.cdr.markForCheck())).subscribe({ next: d => this.entradas = d, error: e => this.erro = mensagemErro(e) });
+    } else this.api!.listar().pipe(finalize(() => this.cdr.markForCheck())).subscribe({ next: d => this.entradas = d, error: e => this.erro = mensagemErro(e) });
   }
 
   private agora(): string {
@@ -177,7 +189,12 @@ export class Entradas implements OnInit {
     this.limparLimites();
   }
   get estoqueDestino() {
-    if (this.modoApi) return this.item?.estoques?.find(e => e.idLocalizacao === this.localBanco?.idLocalizacao);
+    if (this.modoApi) return this.item?.estoques?.find(e => {
+      if (this.idLocalizacaoBanco !== null) return e.idLocalizacao === this.idLocalizacaoBanco;
+      const l = e.localizacao;
+      return !!l && l.grupoKey === this.grupoKey && l.idEstante === this.idEstante &&
+        l.prateleira === this.prateleira && l.posicaoInterna === this.posicao;
+    });
     return this.item?.estoques?.find(e => {
       const l = e.localizacao;
       return l?.grupoKey === this.grupoKey && l.idEstante === this.idEstante &&
@@ -216,6 +233,7 @@ export class Entradas implements OnInit {
 
   abrirModalSelecao(tipo: 'item' | 'fornecedor'): void {
     this.modalSelecao = tipo;
+    if (tipo === 'item' && this.modoApi) this.carregarItens();
     this.pesquisaItemModal = '';
     this.pesquisaFornecedorModal = '';
   }
@@ -250,6 +268,7 @@ export class Entradas implements OnInit {
     const locais = (item.estoques ?? []).map(estoque => {
       const local = estoque.localizacao;
       return [
+        local?.descricaoL,
         local?.sala,
         local?.andar,
         local?.posicao,
@@ -336,7 +355,7 @@ export class Entradas implements OnInit {
     if (this.modoApi) return !!this.item && this.enderecoValidoBanco && !!this.fornecedor &&
       this.funcionarios.some(f => f.idFuncionario === this.idFuncionario) && !!this.lote.trim() &&
       !!this.tipoE.trim() && !!this.dataHoraE && this.quantidade !== null && Number.isSafeInteger(this.quantidade) &&
-      this.quantidade > 0 && !this.salvando && (!this.novaConfiguracao || this.limitesValidos) && !this.ultrapassaMaximo;
+      this.quantidade > 0 && !this.salvando && !this.carregandoItens && !this.erroItens && (!this.novaConfiguracao || this.limitesValidos) && !this.ultrapassaMaximo;
     return !!this.item && !!this.estante && this.prateleira !== null && this.niveis.includes(this.prateleira) &&
       this.posicao !== null && Number.isSafeInteger(this.posicao) && this.posicao > 0 &&
       this.quantidade !== null && Number.isSafeInteger(this.quantidade) && this.quantidade > 0 &&

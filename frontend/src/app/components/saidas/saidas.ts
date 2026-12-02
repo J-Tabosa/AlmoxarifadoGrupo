@@ -1,7 +1,7 @@
 import { MODO_API } from '../../core/modo-api';
-import { Component, DestroyRef, HostListener, OnInit, inject } from '@angular/core';
+import { ChangeDetectorRef, Component, DestroyRef, HostListener, OnInit, inject } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { map, switchMap } from 'rxjs';
+import { finalize, map, switchMap } from 'rxjs';
 import { EstoqueModel } from '../../models/estoque.model';
 import { ActivatedRoute, Router } from '@angular/router';
 import { FormsModule } from '@angular/forms';
@@ -29,6 +29,7 @@ interface LinhaRequisicaoForm {
 })
 export class Saidas implements OnInit {
   private readonly destroyRef = inject(DestroyRef);
+  private readonly cdr = inject(ChangeDetectorRef);
   funcionarios: FuncionarioModel[] = [];
   itensCatalogo: ItemModel[] = [];
   requisicoes: RequisicaoModel[] = [];
@@ -67,7 +68,7 @@ export class Saidas implements OnInit {
     // O atalho da ficha e o seletor em modal usam o mesmo catálogo.
     // Aguarda ambos os dados para não perder a seleção caso a API seja assíncrona.
     this.route.queryParamMap.pipe(
-      switchMap(params => this.itensApi.listar().pipe(map(dados => [params, dados] as const))),
+      switchMap(params => this.itensApi.listar().pipe(map(dados => [params, dados] as const), finalize(() => this.cdr.markForCheck()))),
       takeUntilDestroyed(this.destroyRef)
     )
       .subscribe({
@@ -75,7 +76,7 @@ export class Saidas implements OnInit {
           this.itensCatalogo = dados;
           const idEdicao = Number(params.get('editar'));
           if (idEdicao) {
-            this.api.listar().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+            this.api.listar().pipe(takeUntilDestroyed(this.destroyRef), finalize(() => this.cdr.markForCheck())).subscribe({
               next: requisicoes => {
                 if (Number(this.route.snapshot.queryParamMap.get('editar')) !== idEdicao) return;
                 const requisicao = requisicoes.find(r => r.idRequisicao === idEdicao);
@@ -116,7 +117,7 @@ export class Saidas implements OnInit {
   }
 
   private carregarFuncionarios(): void {
-    this.funcionariosApi.listar().subscribe({
+    this.funcionariosApi.listar().pipe(finalize(() => this.cdr.markForCheck())).subscribe({
       next: dados => {
         this.funcionarios = dados.filter(x => x.statusFu === 'A');
         // Os dois campos são seleções independentes. Não há perfil, permissão
@@ -368,7 +369,7 @@ export class Saidas implements OnInit {
         );
         this.salvando = false;
         this.limparFormulario();
-        this.itensApi.listar().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({ next: dados => this.itensCatalogo = dados, error: e => this.dialogo.erro(mensagemErro(e), 'Erro ao atualizar catálogo') });
+        this.itensApi.listar().pipe(takeUntilDestroyed(this.destroyRef), finalize(() => this.cdr.markForCheck())).subscribe({ next: dados => this.itensCatalogo = dados, error: e => this.dialogo.erro(mensagemErro(e), 'Erro ao atualizar catálogo') });
         this.router.navigate([], {
           relativeTo: this.route,
           queryParams: { editar: null, item: null, localizacao: null },

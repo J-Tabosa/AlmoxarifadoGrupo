@@ -21,6 +21,11 @@ function apenasDemo() {
   return inject(Router).createUrlTree(['/item']);
 }
 function carregarPlanta() { return inject(MODO_API) ? inject(PlantaService).carregarBanco() : true; }
+function carregarPlantaEntrada() {
+  if (!inject(MODO_API)) return true;
+  const planta = inject(PlantaService);
+  return planta.prontoBanco && inject(Router).url.split('?')[0] === '/painel' ? true : planta.carregarBanco();
+}
 function bancoReal() { return inject(MODO_API); }
 function inicio() { return 'painel'; }
 // Cada rota renderiza uma página independente no router-outlet principal.
@@ -32,7 +37,7 @@ export const routes: Routes = [
   // Compatibilidade com links antigos: as páginas antigas apontam para suas novas telas.
   { path: 'consulta', redirectTo: 'item', pathMatch: 'full' },
   { path: 'fornecedores', redirectTo: 'fornecedor', pathMatch: 'full' },
-  { path: 'entradas', component: Entradas, canActivate: [carregarPlanta] },
+  { path: 'entradas', component: Entradas, canActivate: [carregarPlantaEntrada] },
   { path: 'saidas', component: Saidas },
   { path: 'historico', component: Historico },
   { path: 'conferencia', component: BancoOperacional, canMatch: [bancoReal], data: { tela: 'conferencia' } },

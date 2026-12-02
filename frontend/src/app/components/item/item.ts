@@ -1,4 +1,5 @@
-import { Component, HostListener, OnInit } from '@angular/core';
+import { finalize } from 'rxjs';
+import { ChangeDetectorRef, Component, HostListener, OnInit, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { mensagemErro } from '../../core/app-error';
 import { DialogoService } from '../../core/dialogo.service';
@@ -24,6 +25,7 @@ interface EstoqueLinhaForm {
   templateUrl: './item.html',
 })
 export class Item implements OnInit {
+  private readonly cdr = inject(ChangeDetectorRef);
   itens: ItemModel[] = [];
   categorias: CategoriaModel[] = [];
   localizacoes: LocalizacaoModel[] = [];
@@ -34,7 +36,7 @@ export class Item implements OnInit {
     const tipo = this.novaCategoria.trim();
     if (!tipo || this.criandoCategoria) return;
     this.criandoCategoria = true;
-    this.categoriasApi.criar({ tipo }).subscribe({ next: c => { this.criandoCategoria = false; this.idCategoria = c.idCategoria; this.novaCategoria = ''; this.carregarCategorias(); }, error: e => { this.criandoCategoria = false; this.dialogo.erro(mensagemErro(e)); } });
+    this.categoriasApi.criar({ tipo }).pipe(finalize(() => this.cdr.markForCheck())).subscribe({ next: c => { this.criandoCategoria = false; this.idCategoria = c.idCategoria; this.novaCategoria = ''; this.carregarCategorias(); }, error: e => { this.criandoCategoria = false; this.dialogo.erro(mensagemErro(e)); } });
   }
 
   modalAberto = false;
@@ -67,14 +69,14 @@ export class Item implements OnInit {
   }
 
   carregarCategorias(): void {
-    this.categoriasApi.listar().subscribe({
+    this.categoriasApi.listar().pipe(finalize(() => this.cdr.markForCheck())).subscribe({
       next: (dados) => (this.categorias = dados),
       error: (e) => this.dialogo.erro(mensagemErro(e), 'Erro ao carregar categorias'),
     });
   }
 
   carregarLocalizacoes(): void {
-    this.api.listarLocalizacoes().subscribe({
+    this.api.listarLocalizacoes().pipe(finalize(() => this.cdr.markForCheck())).subscribe({
       next: (dados) => (this.localizacoes = dados.filter((x) => x.statusL === 'A')),
       error: (e) => this.dialogo.erro(mensagemErro(e), 'Erro ao carregar localizações'),
     });
@@ -82,7 +84,7 @@ export class Item implements OnInit {
 
   carregar(): void {
     this.carregando = true;
-    this.api.listar().subscribe({
+    this.api.listar().pipe(finalize(() => this.cdr.markForCheck())).subscribe({
       next: (dados) => {
         this.itens = dados;
         this.carregando = false;
@@ -136,7 +138,7 @@ export class Item implements OnInit {
     const locais = (item.estoques || []).map((estoque) => {
       const local = estoque.localizacao;
       if (!local) return `Localização #${estoque.idLocalizacao}`;
-      return `Sala ${local.sala} · ${local.andar} · ${local.posicao}`;
+      return local.descricaoL || `Sala ${local.sala} · ${local.andar} · ${local.posicao}`;
     });
     return locais.length ? [...new Set(locais)].join(' / ') : 'Não configurada';
   }
@@ -178,7 +180,7 @@ export class Item implements OnInit {
   }
 
   localizacaoLabel(localizacao: LocalizacaoModel): string {
-    return `ID ${localizacao.idLocalizacao} · sala ${localizacao.sala} · andar ${localizacao.andar} · posição ${localizacao.posicao}`;
+    return `ID ${localizacao.idLocalizacao} · ${localizacao.descricaoL || ('sala ' + localizacao.sala + ' · andar ' + localizacao.andar + ' · posição ' + localizacao.posicao)}`;
   }
 
   salvar(): void {
@@ -222,7 +224,7 @@ export class Item implements OnInit {
     const chamada =
       estavaEditando && id !== null ? this.api.atualizar(id, payload) : this.api.criar(payload);
 
-    chamada.subscribe({
+    chamada.pipe(finalize(() => this.cdr.markForCheck())).subscribe({
       next: () => {
         this.salvando = false;
         this.modalAberto = false;
@@ -247,7 +249,7 @@ export class Item implements OnInit {
     );
     if (!confirmado) return;
 
-    this.api.excluir(item.idItem).subscribe({
+    this.api.excluir(item.idItem).pipe(finalize(() => this.cdr.markForCheck())).subscribe({
       next: () => {
         this.dialogo.sucesso('Item excluído com sucesso.', 'Item excluído');
         if (this.idEditando === item.idItem) this.fecharModal();
