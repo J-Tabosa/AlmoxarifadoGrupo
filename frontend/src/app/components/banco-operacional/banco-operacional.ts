@@ -2,7 +2,7 @@ import { Component, OnInit, inject } from '@angular/core';
 import { DatePipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, RouterLink } from '@angular/router';
-import { forkJoin } from 'rxjs';
+import { forkJoin, map } from 'rxjs';
 import { ApiService } from '../../core/api.service';
 import { mensagemErro } from '../../core/app-error';
 import { DialogoService } from '../../core/dialogo.service';
@@ -91,8 +91,15 @@ export class BancoOperacional implements OnInit {
     const f = { ...this.localForm, sala: this.localForm.sala.trim(), andar: this.localForm.andar.trim(), posicao: this.localForm.posicao.trim(), descricaoL: this.localForm.descricaoL?.trim() ?? '' };
     if (![f.sala,f.andar,f.posicao].every(v => v.length > 0 && v.length <= 4)) { this.erro = 'Informe os três códigos, com até quatro caracteres.'; return; }
     this.salvando = true;
-    const req = f.idLocalizacao ? this.api.put<void>('Localizacao/' + f.idLocalizacao, f) : this.api.post<LocalizacaoModel>('Localizacao', f);
-    req.subscribe({ next: () => { this.salvando = false; this.localForm = this.novoLocal(); this.carregar(); }, error: e => this.falha(e) });
+    // Normaliza as respostas do POST (objeto) e PUT (sem conteúdo).
+    // O formulário só precisa saber se a gravação foi concluída.
+    const req = f.idLocalizacao
+      ? this.api.put<void>('Localizacao/' + f.idLocalizacao, f)
+      : this.api.post<LocalizacaoModel>('Localizacao', f).pipe(map((): void => {}));
+    req.subscribe({
+      next: () => { this.salvando = false; this.localForm = this.novoLocal(); this.carregar(); },
+      error: (e: unknown) => this.falha(e)
+    });
   }
   criarSetor() {
     if (!this.nomeSetor.trim() || this.salvando) return;
