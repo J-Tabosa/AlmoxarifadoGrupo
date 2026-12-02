@@ -57,6 +57,7 @@ namespace Api_Almoxarifado.Controllers
         public async Task<ActionResult<LocalizacaoDTO>> PostLocalizacao(LocalizacaoDTO dto)
         {
             await using var tx = await _context.Database.BeginTransactionAsync(IsolationLevel.Serializable);
+            if (dto.Sala?.StartsWith("@") == true) return BadRequest("O prefixo @ é reservado aos endereços gerados pelo editor de planta.");
             var localizacao = new Localizacao
             {
                 
@@ -107,6 +108,7 @@ namespace Api_Almoxarifado.Controllers
                 return NotFound($"Localização não encontrada.");
             }
 
+            if (localizacao.Sala.StartsWith("@") || dto.Sala?.StartsWith("@") == true) return Conflict("Altere endereços gerados pelo editor de planta.");
             if (dto.idLocalizacao != 0 && dto.idLocalizacao != id) return BadRequest("Não altere o ID da localização.");
             if (await _context.Inventarios.AnyAsync(i => i.DatahoraFim == null)) return Conflict("Há inventário aberto.");
             if (dto.statusL != "A" && await _context.Estoques.AnyAsync(e => e.Idlocalizacao == id && e.Saldo > 0))
@@ -149,6 +151,7 @@ namespace Api_Almoxarifado.Controllers
             }
 
             if (await _context.Inventarios.AnyAsync(i => i.DatahoraFim == null) || await _context.Estoques.AnyAsync(e => e.Idlocalizacao == id) || await _context.Inventarios.AnyAsync(i => i.Idlocalizacao == id)) return Conflict("Endereço em uso ou inventário aberto.");
+            if (localizacao.Sala.StartsWith("@")) return Conflict("Altere endereços gerados pelo editor de planta.");
             _context.Localizacaos.Remove(localizacao);
 
             try { await _context.SaveChangesAsync(); await tx.CommitAsync(); } catch (DbUpdateException) { return Conflict("Endereço vinculado ao histórico."); }

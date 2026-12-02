@@ -1,3 +1,5 @@
+import { mensagemErro } from '../../core/app-error';
+import { Estado } from '../../services/planta';
 import { ChangeDetectorRef, Component, HostListener, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
@@ -117,6 +119,7 @@ export class Configuracoes {
 
     /** Evita perder uma planta ainda não salva ao trocar de grupo ou sair da tela. */
     canLeave(): boolean {
+        if (this.planta.salvandoBanco) return false;
         return (!this.dirty && !(this.creating && this.newName.trim())) ||
             window.confirm('Há alterações não salvas. Deseja descartá-las?');
     }
@@ -292,10 +295,13 @@ export class Configuracoes {
     }
 
     save(): boolean {
+        if (this.planta.salvandoBanco) return false;
+        const anterior = this.planta.estadoCopia();
         const error = this.planta.saveGroup(this.groupKey, this.name, this.rows, this.cols, this.disabled, this.descriptions);
         if (error) { this.notice = error; this.noticeError = true; return false; }
         this.loadGroup(this.group);
-        this.notice = this.planta.avisoPersistencia || 'Mapa aplicado e salvo neste navegador.';
+        this.publicar(anterior, 'Mapa salvo no banco. Localizações geradas automaticamente.');
+        if (!this.planta.modoApi) this.notice = this.planta.avisoPersistencia || 'Mapa aplicado e salvo neste navegador.';
         return true;
     }
 
@@ -322,10 +328,12 @@ export class Configuracoes {
             this.createError = 'Já existe um grupo com esse nome.';
             return;
         }
+        const anterior = this.planta.estadoCopia();
         const group = this.planta.createGroup(name);
         if (!group) { this.createError = 'Limite de 12 grupos atingido.'; return; }
         this.loadGroup(group);
-        this.notice = this.planta.avisoPersistencia || 'Grupo criado. Personalize a planta 8 × 8 e salve as alterações.';
+        this.publicar(anterior, 'Grupo criado e localizações geradas.');
+        if (!this.planta.modoApi) this.notice = this.planta.avisoPersistencia || 'Grupo criado. Personalize a planta 8 × 8 e salve as alterações.';
     }
 
     requestDelete(): void {
@@ -336,6 +344,7 @@ export class Configuracoes {
 
     deleteGroup(): void {
         if (!this.confirmDelete) return;
+        const anterior = this.planta.estadoCopia();
         const error = this.planta.deleteGroup(this.groupKey);
         if (error) {
             this.confirmDelete = false;
@@ -344,7 +353,8 @@ export class Configuracoes {
             return;
         }
         this.loadGroup(this.planta.activeGroup);
-        this.notice = this.planta.avisoPersistencia || 'Grupo excluído.';
+        this.publicar(anterior, 'Grupo removido. Seus IDs não serão reutilizados.');
+        if (!this.planta.modoApi) this.notice = this.planta.avisoPersistencia || 'Grupo excluído.';
     }
 
     viewPlant(): void {
@@ -353,11 +363,31 @@ export class Configuracoes {
         void this.router.navigate(['/painel']);
     }
     saveDefault(all = false): void {
+        if (this.planta.salvandoBanco) return;
         if (all && !window.confirm('Todas as estantes passarão a usar o padrão geral. Continuar?')) return;
+        const anterior = this.planta.estadoCopia();
         const error = this.planta.setDefault(this.defaultCount, all);
         this.globalNotice = error || this.planta.avisoPersistencia || 'Padrão salvo: ' + this.planta.defaultShelfCount + ' prateleiras.';
+        if (!error) this.publicar(anterior, 'Padrão de prateleiras salvo no banco.', true);
     }
 
+    private publicar(anterior: Estado, sucesso: string, global = false): void {
+        if (!this.planta.modoApi) return;
+        if (global) this.globalNotice = 'Salvando no banco...'; else this.notice = 'Gerando localizações no banco...';
+        this.planta.salvarBanco().subscribe({
+            next: () => { if (global) this.globalNotice = sucesso; else this.notice = sucesso; this.cdr.markForCheck(); },
+            error: e => { this.planta.restaurar(anterior); this.loadGroup(this.planta.activeGroup); this.defaultCount = this.planta.defaultShelfCount;
+                this.noticeError = true; this.notice = mensagemErro(e); this.globalNotice = this.notice; this.cdr.markForCheck(); }
+        });
+    }
+    alterarAparencia(campo: 'nome'|'id'|'quantidade', valor: boolean) {
+        const anterior = this.planta.estadoCopia(); this.planta.setCampoEstante(campo,valor);
+        if (this.planta.plantaGerada) this.publicar(anterior,'Aparência salva.',true);
+    }
+    alterarExibicao(valor: boolean) {
+        const anterior = this.planta.estadoCopia(); this.planta.setShowBlocked(valor);
+        if (this.planta.plantaGerada) this.publicar(anterior,'Aparência salva.',true);
+    }
     setTheme(dark: boolean): void { this.dark = dark; this.planta.setTheme(dark); }
     state(slot: Posicao | undefined): string { return slot ? this.planta.situacao(slot) : 'empty'; }
 }

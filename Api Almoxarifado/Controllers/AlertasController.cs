@@ -11,7 +11,7 @@ public class AlertasController : ControllerBase
 {
     private readonly BdAlmoxarifadoContext db;
     public AlertasController(BdAlmoxarifadoContext context) => db = context;
-    private static string Endereco(Localizacao l) => $"{l.Sala} / {l.Andar} / {l.Posicao}";
+    private static string Endereco(Localizacao l) => l.DescricaoL ?? $"{l.Sala} / {l.Andar} / {l.Posicao}";
 
     private async Task<List<AlertaBanco>> Sincronizar()
     {

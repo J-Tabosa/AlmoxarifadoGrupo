@@ -2,6 +2,12 @@
 <section class="view section-stock" [attr.inert]="rackLookup || rack ? '' : null">
     <div class="path">Início / <em>Painel do depósito</em></div>
 
+    @if (planta.modoApi && (!planta.plantaGerada || planta.erroBanco)) {
+        <div class="note painel-notice" role="status"><span>{{ planta.erroBanco || 'Prévia da planta. Gere as localizações reais em Configurações antes de movimentar.' }}</span><button class="btn small" routerLink="/configuracoes">Configurar planta</button></div>
+    }
+    @if (planta.modoApi && planta.locaisSemMapa.length) {
+        <div class="note painel-notice"><span>{{ planta.locaisSemMapa.length }} endereço(s) legado(s) sem vínculo com a planta. Não foram associados por suposição.</span><button class="btn small" routerLink="/cadastros-banco">Consultar</button></div>
+    }
     @if (notice) {
         <div class="note painel-notice" role="status">
             <span>{{ notice }}</span>
@@ -26,7 +32,7 @@
         <button class="btn" type="button" (click)="clearSearch()">Limpar</button>
         </div>
         <div class="panel-quick-actions">
-            <button type="button" class="btn primary" routerLink="/entradas" [queryParams]="{ grupo: group.key }">
+            <button type="button" class="btn primary" routerLink="/entradas" [queryParams]="{ grupo: group.key }" [disabled]="!planta.plantaGerada || !!planta.erroBanco">
                 <svg class="ico sm"><use href="assets/icons.svg#i-plus"/></svg> Nova entrada
             </button>
         </div>
@@ -253,7 +259,7 @@
                                 <div class="position-grid">
                                     @for (p of entries; track entryKey(p)) {
                                         <div class="position-box" [class.rack-keyboard-selected]="isFocusedEntry(p)">
-                                            <div class="position-head"><strong>Posição {{ pad(p.position) }}</strong><span class="tag" [ngClass]="entryTag(p.qty, p.item.stock, p.item.min)">{{ entryLabel(p.qty, p.item.stock, p.item.min) }}</span></div>
+                                            <div class="position-head"><strong>Posição {{ pad(p.position) }}</strong><span class="tag" [ngClass]="entryTag(p.qty, p.minimoLocal !== undefined ? p.qty : p.item.stock, p.minimoLocal ?? p.item.min)">{{ entryLabel(p.qty, p.minimoLocal !== undefined ? p.qty : p.item.stock, p.minimoLocal ?? p.item.min) }}</span></div>
                                             <div class="mini">Prateleira {{ p.level }} · {{ rackName(sl) }}</div>
                                             <div class="material-name">{{ p.item.name }}</div><div class="qty">{{ p.qty }} {{ p.item.unit }}</div>
                                             <div class="rack-card-footer"><span class="statusline">{{ p.item.code }} · {{ p.item.category }}</span>
@@ -267,7 +273,7 @@
                                     <thead><tr><th>Prat.</th><th>Pos.</th><th>ID</th><th>Material</th><th>Tipo</th><th>Saldo local</th><th>Situação</th><th>Ficha</th></tr></thead>
                                     <tbody>
                                         @for (p of entries; track entryKey(p)) {
-                                            <tr [class.rack-keyboard-selected]="isFocusedEntry(p)"><td>{{ p.level }}</td><td>{{ p.position }}</td><td class="code">{{ p.item.code }}</td><td><strong>{{ p.item.name }}</strong></td><td>{{ p.item.category }}</td><td>{{ p.qty }} {{ p.item.unit }}</td><td><span class="tag" [ngClass]="entryTag(p.qty, p.item.stock, p.item.min)">{{ entryLabel(p.qty, p.item.stock, p.item.min) }}</span></td><td><button class="btn small" type="button" [attr.data-rack-entry]="entryKey(p)" (click)="abrirFichaItem(p)">Ficha</button></td></tr>
+                                            <tr [class.rack-keyboard-selected]="isFocusedEntry(p)"><td>{{ p.level }}</td><td>{{ p.position }}</td><td class="code">{{ p.item.code }}</td><td><strong>{{ p.item.name }}</strong></td><td>{{ p.item.category }}</td><td>{{ p.qty }} {{ p.item.unit }}</td><td><span class="tag" [ngClass]="entryTag(p.qty, p.minimoLocal !== undefined ? p.qty : p.item.stock, p.minimoLocal ?? p.item.min)">{{ entryLabel(p.qty, p.minimoLocal !== undefined ? p.qty : p.item.stock, p.minimoLocal ?? p.item.min) }}</span></td><td><button class="btn small" type="button" [attr.data-rack-entry]="entryKey(p)" (click)="abrirFichaItem(p)">Ficha</button></td></tr>
                                         }
                                     </tbody>
                                 </table></div>

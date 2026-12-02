@@ -17,7 +17,7 @@ public class MovimentacoesController : ControllerBase
         await db.Database.SqlQueryRaw<long>("SELECT COUNT(*) AS Value FROM information_schema.TRIGGERS WHERE TRIGGER_SCHEMA = DATABASE() AND EVENT_OBJECT_TABLE IN ('entrada','requisicao','requisicao_item','estoque')").SingleAsync() > 0;
     private async Task<bool> InventarioAberto() => await db.Inventarios.AnyAsync(i => i.DatahoraFim == null);
     private async Task<bool> FuncionarioAtivo(int id) => await db.Funcionarios.CountAsync(f => f.Idfuncionario == id) == 1 && await db.Funcionarios.AnyAsync(f => f.Idfuncionario == id && f.StatusFu == "A");
-    private static string Endereco(Localizacao? l) => l == null ? "Origem/destino não registrado" : $"{l.Sala} / {l.Andar} / {l.Posicao}";
+    private static string Endereco(Localizacao? l) => l == null ? "Origem/destino não registrado" : l.DescricaoL ?? $"{l.Sala} / {l.Andar} / {l.Posicao}";
 
     [HttpGet("entradas")]
     public async Task<IActionResult> Entradas()
@@ -47,6 +47,8 @@ public class MovimentacoesController : ControllerBase
         if (!await db.Items.AnyAsync(i => i.Iditem == dto.IdItem && i.StatusIt == "A") ||
             !await db.Localizacaos.AnyAsync(l => l.Idlocalizacao == dto.IdLocalizacao && l.StatusL == "A"))
             return BadRequest("Material ou localização indisponível.");
+        if (await db.Estoques.AnyAsync(e => e.Idlocalizacao == dto.IdLocalizacao && e.Iditem != dto.IdItem && e.Saldo > 0))
+            return Conflict("Esta posição já contém outro material.");
         var estoque = await db.Estoques.FindAsync(dto.IdItem, dto.IdLocalizacao);
         if (estoque == null)
         {
@@ -151,6 +153,8 @@ public class MovimentacoesController : ControllerBase
             var novo = (long)estoque.Saldo + delta;
             if (novo < 0 || novo > uint.MaxValue || (delta > 0 && estoque.EMaximo > 0 && novo > estoque.EMaximo))
                 return "Saldo insuficiente ou estorno acima do máximo na localização #" + key.Local;
+            if (delta > 0 && await db.Estoques.AnyAsync(e => e.Idlocalizacao == key.Local && e.Iditem != key.Item && e.Saldo > 0))
+                return "Não é possível estornar: posição ocupada por outro material.";
             estoque.Saldo = (uint)novo;
         }
         return null;

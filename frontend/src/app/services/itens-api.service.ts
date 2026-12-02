@@ -1,3 +1,4 @@
+import { decodificarLocal } from '../core/endereco-planta';
 import { Injectable, inject } from '@angular/core';
 import { forkJoin, map } from 'rxjs';
 import { ApiService } from '../core/api.service';
@@ -8,7 +9,7 @@ interface ItemApi { idItem: number; idCategoria: number; descricaoItem: string; 
 @Injectable({ providedIn: 'root' })
 export class ItensApiService {
   private readonly api = inject(ApiService);
-  listarLocalizacoes() { return this.api.get<LocalizacaoModel[]>('Localizacao'); }
+  listarLocalizacoes() { return this.api.get<LocalizacaoModel[]>('Localizacao').pipe(map(locais => locais.map(decodificarLocal))); }
   listar() {
     return forkJoin({ itens: this.api.get<ItemApi[]>('Item'), locais: this.listarLocalizacoes() }).pipe(map(({ itens, locais }): ItemModel[] => itens.map(i => {
       const estoques = (i.estoque ?? []).map(e => ({

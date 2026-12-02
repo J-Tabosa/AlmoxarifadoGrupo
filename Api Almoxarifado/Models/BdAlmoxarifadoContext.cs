@@ -43,6 +43,7 @@ public partial class BdAlmoxarifadoContext : DbContext
     public virtual DbSet<Inventario> Inventarios { get; set; }
     public DbSet<AlertaBanco> Alertas { get; set; }
     public DbSet<ContramedidaBanco> Contramedidas { get; set; }
+    public DbSet<PlantaConfig> Plantas { get; set; }
 
     protected override void OnConfiguring(DbContextOptionsBuilder optionsBuilder)
     {
@@ -479,6 +480,14 @@ public partial class BdAlmoxarifadoContext : DbContext
 
         });
 
+        modelBuilder.Entity<PlantaConfig>(e =>
+        {
+            e.ToTable("planta_config");
+            e.HasKey(p => p.Id);
+            e.Property(p => p.Id).HasColumnName("id").ValueGeneratedNever();
+            e.Property(p => p.Revisao).HasColumnName("revisao").IsConcurrencyToken();
+            e.Property(p => p.Dados).HasColumnName("dados").HasColumnType("longtext");
+        });
         OnModelCreatingPartial(modelBuilder);
     }
 

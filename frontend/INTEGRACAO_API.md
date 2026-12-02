@@ -6,7 +6,7 @@ Modelo fornecido em 01/12/2026: 14 tabelas; localização com sala, andar e posi
 O front-end real usa as localizações originais, não reutiliza IDs do protótipo. Mantém o modo demonstração separado no rodapé. Nenhuma migração ou importação de dados locais é automática.
 
 ## Migrações necessárias
-Faça backup, confirme que a estrutura MySQL instalada corresponde ao MWB v2 e execute, uma única vez, os scripts em `database/` na ordem 01, 02, 03. Os ALTER não são idempotentes; se parte já foi aplicada, confira INFORMATION_SCHEMA antes de executar os demais. O arquivo MWB original não foi modificado.
+Faça backup, confirme que a estrutura MySQL instalada corresponde ao MWB v2 e execute os scripts em `database/` na ordem 01, 02, 03, 04 (não repita os ALTER já aplicados). Os ALTER não são idempotentes; se parte já foi aplicada, confira INFORMATION_SCHEMA antes de executar os demais. O arquivo MWB original não foi modificado.
 
 - 01: entrada.idlocalizacao (destino), requisicao_item.idlocalizacao (origem), requisicao.idalmoxarife (quem registrou), divergencia.saldo_sistema (saldo congelado necessário ao histórico). Todos opcionais para registros antigos, obrigatórios em novos lançamentos correspondentes. Não inventa dados antigos.
 - 02: alerta e contramedida, pois não existem tabelas que armazenem o ciclo de alerta, suas ações, datas e encerramento.
@@ -23,7 +23,7 @@ O MWB não contém triggers de saldo. Antes de ativar, execute SHOW TRIGGERS FRO
 6. Inicie inventário por localização, salve ocorrências e conclua. O saldo não é ajustado pela contagem; as divergências aparecem na central de Alertas. Registre contramedida e confira relatório.
 
 ## Decisões e limitações
-- Painel por sala, andar e posição; a geometria do editor 8×8, corredores, estantes e grupos independentes, preferências de aparência e seleção de múltiplos contadores não cabem no esquema v2 sem novos dados. O editor original permanece no modo demonstração. Não há conversão automática da planta.
+- Painel e editor visual originais restaurados no modo real. A migração 04 adiciona apenas planta_config para armazenar a geometria (grupos, dimensões, corredores, IDs estáveis), sem alterar localizacao. Cada prateleira recebe inicialmente uma posição. As demais posições são geradas sob demanda. O mapa usa o saldo real, não o LocalStorage.
 - Inventário real: uma localização e responsável por registro. O bloqueio global de movimentações dura até conclusão/cancelamento. Contagens divergentes salvas ficam persistidas; contagens iguais devem ser confirmadas novamente ao reabrir. O modelo divergencia exige vínculo existente com estoque; não registra material desconhecido ou posição sem material cadastrado, sem inventar IDs.
 - Fornecedor usa nome_fo; não há coluna razão social. Endereço principal é o primeiro por ID; outros endereços existentes não são apagados.
 - As APIs antigas de escrita direta em entrada, requisicao, requisicao_item, estoque e divergencia retornam conflito: devem usar Movimentacoes ou Inventario para evitar perda de rastreabilidade e baixa duplicada. Consultas antigas continuam disponíveis.
@@ -35,3 +35,9 @@ O MWB não contém triggers de saldo. Antes de ativar, execute SHOW TRIGGERS FRO
 ## Diagnóstico de HTTP 500
 
 Com o back-end atualizado e em execução no perfil http (desenvolvimento), abra http://localhost:5253/api/diagnostico/esquema. A consulta é somente leitura: informa o banco conectado, tabelas e colunas ausentes e comprimento da senha. Não altera a base nem valida todas as restrições. `localizacao.descricao_l` faz parte do MWB v2, enquanto `divergencia.saldo_sistema` exige o script 01. Se faltarem colunas originais do MWB, confirme primeiro se o MySQL está usando o esquema v2 correto. Se faltar apenas parte de uma migração, não reaplique o script inteiro sem conferir as colunas e as FKs já existentes. Consulte o terminal do .NET para o erro completo. O painel encerra o carregamento em caso de falha ou timeout; não substitui o resultado por dados locais.
+
+## Planta visual (04_planta_visual.sql)
+
+Faça backup e execute `database/04_planta_visual.sql` (pode repetir: CREATE TABLE IF NOT EXISTS). Em Configurações, escolha dimensões, estantes ativas e prateleiras padrão, clique em Gerar planta e localizações. Por exemplo, 8×8 com cinco níveis cria 64 estantes e 320 localizações iniciais. Estante tem ID lógico estável; cada localização física recebe seu próprio ID auto-incrementado pelo MySQL. A geometria pode aproveitar a planta já desenhada neste navegador **somente como prévia**, sem copiar saldos ou movimentos, e é enviada ao banco quando o usuário salva.
+
+Reaproveita os três códigos CHAR(4) do MWB: sala = @ + grupo em base36 (central = @000), andar = ID de estante em base36, posicao = nível decimal de dois dígitos + posição base36 de dois dígitos. Posições 1–1295 por prateleira, criadas sob demanda; até 30 prateleiras conforme editor anterior. O prefixo @ é reservado à planta. Endereços antigos sem vínculo continuam fora do mapa até migração explícita. Não são apagados nem associados por aproximação. Alterações de geometria bloqueadas se removerem endereços com estoque/histórico ou houver inventário aberto. Corredores e prateleiras sem histórico são inativados, não têm seus IDs reutilizados. A tabela planta_config usa revisão para impedir sobrescrita concorrente. Usuários/setores ficam na aba Usuários e perfis. O inventário conectado ainda funciona por localização, como no modelo v2.

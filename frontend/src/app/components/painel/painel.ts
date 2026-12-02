@@ -1,3 +1,4 @@
+import { mensagemErro } from '../../core/app-error';
 import { ChangeDetectorRef, Component, ElementRef, HostListener, inject, OnDestroy } from '@angular/core';
 import { NgClass } from '@angular/common';
 import { FormsModule } from '@angular/forms';
@@ -468,11 +469,22 @@ export class Painel implements OnDestroy {
     }
 
     applyRackCount(reset = false): void {
-        if (!this.rack) return;
+        if (!this.rack || this.planta.salvandoBanco || !this.planta.plantaGerada) return;
+        const anterior = this.planta.estadoCopia();
         const error = this.planta.setShelfCount(this.rack, reset ? null : this.rackCount);
         this.rackNotice = error || this.planta.avisoPersistencia || 'Configuração salva.';
         this.rackCount = this.planta.shelfCount(this.rack);
         this.level = Math.min(this.level, this.rackCount);
+        if (!error && this.planta.modoApi) {
+            const key = this.group.key, id = this.rack.idlocalizacao;
+            this.rackNotice = 'Salvando prateleiras no banco...';
+            this.planta.salvarBanco().subscribe({ next: () => { this.rackNotice = 'Prateleiras salvas no banco.'; this.cdr.markForCheck(); }, error: e => {
+                this.planta.restaurar(anterior); this.group = this.planta.groups.find(g => g.key === key)!;
+                this.selected = this.group.slots.find(s => s.idlocalizacao === id) ?? null;
+                if (this.rack) { this.rack = this.selected; if (this.rack) this.rackCount = this.planta.shelfCount(this.rack); }
+                this.rackNotice = mensagemErro(e); this.cdr.markForCheck();
+            } });
+        }
     }
 
     abrirFichaItem(posicao: Conteudo): void {
@@ -489,6 +501,7 @@ export class Painel implements OnDestroy {
                 }
                 this.fichaOrigem = posicao;
                 this.fichaItem = item;
+                this.cdr.markForCheck();
             },
             error: () => this.rackNotice = 'Não foi possível consultar a ficha do item.'
         });

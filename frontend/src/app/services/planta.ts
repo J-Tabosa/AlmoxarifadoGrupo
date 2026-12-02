@@ -1,3 +1,9 @@
+import { MODO_API } from '../core/modo-api';
+import { ApiService } from '../core/api.service';
+import { ItensService } from './itens.service';
+import { LocalizacaoModel } from '../models/localizacao.model';
+import { mensagemErro } from '../core/app-error';
+import { catchError, finalize, forkJoin, map, of, tap, throwError, timeout, Observable } from 'rxjs';
 import { Injectable, inject } from '@angular/core';
 import { BancoLocalService } from '../core/banco-local.service';
 
@@ -18,6 +24,7 @@ export interface Conteudo {
     position: number;
     itemCode: string;
     qty: number;
+    minimoLocal?: number;
 }
 
 export interface Posicao {
@@ -47,7 +54,7 @@ export interface CamposEstante {
     quantidade: boolean;
 }
 
-interface Estado {
+export interface Estado {
     groups: Grupo[];
     nextId: number;
     defaultShelfCount: number;
@@ -62,12 +69,98 @@ interface Estado {
 @Injectable({ providedIn: 'root' })
 export class PlantaService {
     private readonly storageKey = 'pqn-angular-planta-v1';
-    private readonly banco = inject(BancoLocalService);
+    readonly modoApi = inject(MODO_API);
+    private readonly banco = this.modoApi ? null : inject(BancoLocalService);
+    private readonly api = this.modoApi ? inject(ApiService) : null;
+    private readonly itensApi = this.modoApi ? inject(ItensService) : null;
+    revisaoBanco = 0;
+    prontoBanco = false;
+    salvandoBanco = false;
+    erroBanco = '';
+    locaisBanco: LocalizacaoModel[] = [];
+    locaisSemMapa: LocalizacaoModel[] = [];
+    private idsInventario = new Set<number>();
+    private estantesBaixas = new Set<number>();
+
+    get plantaGerada(): boolean { return !this.modoApi || this.revisaoBanco > 0; }
+
+    estadoCopia(): Estado { return JSON.parse(JSON.stringify(this.state)) as Estado; }
+    restaurar(estado: Estado): void { this.state = estado; }
+
+    carregarBanco(): Observable<boolean> {
+        if (!this.api || !this.itensApi) return of(true);
+        this.prontoBanco = false; this.erroBanco = '';
+        return forkJoin({
+            config: this.api.get<{ revisao: number; planta: Estado | null; inventarios: number[] }>('Planta'),
+            itens: this.itensApi.listar(), locais: this.itensApi.listarLocalizacoes()
+        }).pipe(timeout(20000), map(({config,itens,locais}) => {
+            const estado = config.planta ?? this.load() ?? this.createInitial();
+            const anterior = this.state.activeKey;
+            this.state = { ...estado, activeKey: estado.groups.some(g => g.key === anterior) ? anterior : estado.activeKey, groups: estado.groups.map(g => ({
+                ...g, slots: g.slots.map(s => ({ ...s, review: false, contents: [] })),
+                archived: g.archived.map(s => ({ ...s, review: false, contents: [] }))
+            })) };
+            this.revisaoBanco = config.revisao;
+            this.locaisBanco = locais;
+            this.idsInventario = new Set(config.inventarios);
+            this.estantesBaixas.clear();
+            this.materials.splice(0,this.materials.length,...itens.map(item => ({
+                code: 'ITEM-' + item.idItem, name: item.descricaoItem, category: item.categoria?.tipo ?? '',
+                unit: item.unidade, stock: item.saldoTotal ?? 0, min: (item.estoques ?? []).reduce((n,e) => n + e.eMinimo,0)
+            })));
+            const mapped = new Set<number>();
+            for (const l of locais) {
+                if (l.statusL !== 'A' || !this.plantaGerada) continue;
+                const g = this.groups.find(g => g.key === l.grupoKey);
+                const s = g?.slots.find(s => s.idlocalizacao === l.idEstante && !s.blocked);
+                if (!s || !l.prateleira || !l.posicaoInterna || l.prateleira > this.shelfCount(s)) continue;
+                mapped.add(l.idLocalizacao);
+                for (const item of itens) for (const e of item.estoques ?? []) {
+                    if (e.idLocalizacao !== l.idLocalizacao) continue;
+                    // Mesmo vínculo zerado protege a localização de remoção.
+                    s.contents.push({ level: l.prateleira, position: l.posicaoInterna, itemCode: 'ITEM-' + item.idItem, qty: e.saldo, minimoLocal: e.eMinimo });
+                    if (item.statusIt === 'A' && e.eMinimo > 0 && e.saldo < e.eMinimo) this.estantesBaixas.add(s.idlocalizacao);
+                }
+            }
+            this.locaisSemMapa = locais.filter(l => l.statusL === 'A' && !mapped.has(l.idLocalizacao));
+            this.prontoBanco = true;
+            return true;
+        }), catchError(e => {
+            this.erroBanco = mensagemErro(e); this.revisaoBanco = 0; this.locaisBanco = []; this.locaisSemMapa = [];
+            this.materials.splice(0); this.idsInventario.clear(); this.estantesBaixas.clear();
+            this.state = this.createInitial();
+            return of(true);
+        }));
+    }
+
+    salvarBanco(): Observable<void> {
+        if (!this.api) return of(undefined);
+        if (!this.prontoBanco || this.salvandoBanco) return throwError(() => new Error('A planta não está disponível para salvar.'));
+        this.salvandoBanco = true;
+        const planta = this.estadoCopia();
+        for (const g of planta.groups) for (const s of [...g.slots,...g.archived]) {
+            s.contents = []; s.review = false;
+        }
+        return this.api.put<{revisao: number}>('Planta', { revisao: this.revisaoBanco, planta }).pipe(
+            tap(r => { this.revisaoBanco = r.revisao; this.avisoPersistencia = ''; }),
+            map((): void => {}), finalize(() => this.salvandoBanco = false)
+        );
+    }
+
+    localFisico(grupoKey: string, idEstante: number, prateleira: number, posicao: number): LocalizacaoModel | undefined {
+        return this.locaisBanco.find(l => l.statusL === 'A' && l.grupoKey === grupoKey && l.idEstante === idEstante &&
+            l.prateleira === prateleira && l.posicaoInterna === posicao);
+    }
+
+    garantirLocal(grupoKey: string, idEstante: number, prateleira: number, posicao: number) {
+        return this.api!.post<{idLocalizacao: number}>('Planta/posicao', { grupoKey,idEstante,prateleira,posicao });
+    }
 
     /** O inventário congela a geometria para preservar as posições selecionadas. */
     private inventarioEmAndamento(): boolean {
+        if (this.modoApi) return !this.prontoBanco || this.salvandoBanco || this.idsInventario.size > 0;
         let ativo = false;
-        this.banco.ler(d => (d.inventarios ?? []).some(i => i.status === 'em_andamento'))
+        this.banco!.ler(d => (d.inventarios ?? []).some(i => i.status === 'em_andamento'))
             .subscribe({ next: valor => ativo = valor });
         return ativo;
     }
@@ -82,9 +175,8 @@ export class PlantaService {
     avisoPersistencia = '';
 
     constructor() {
-        this.state = this.load() ?? this.createInitial();
-        this.removeDemoData();
-        this.refreshStock();
+        this.state = this.modoApi ? this.createInitial() : this.load() ?? this.createInitial();
+        if (!this.modoApi) { this.removeDemoData(); this.refreshStock(); }
         try {
             document.body.classList.toggle('dark', localStorage.getItem('pqn-angular-tema') === 'dark');
         } catch { /* O tema padrão permanece disponível. */ }
@@ -168,7 +260,8 @@ export class PlantaService {
      * Localizações antigas sem vínculo explícito não são atribuídas a estantes por suposição.
      */
     refreshStock(): void {
-        this.banco.ler(d => ({ itens: d.itens, categorias: d.categorias, locais: d.localizacoes })).subscribe({
+        if (this.modoApi) return; // As rotas consultam o banco antes de abrir a tela.
+        this.banco!.ler(d => ({ itens: d.itens, categorias: d.categorias, locais: d.localizacoes })).subscribe({
             next: d => {
                 this.materials.splice(0, this.materials.length, ...d.itens.map(item => ({
                     code: 'ITEM-' + item.idItem,
@@ -209,6 +302,7 @@ export class PlantaService {
     }
 
     private persist(): void {
+        if (this.modoApi) return; // Geometria real é persistida explicitamente pela API.
         try {
             localStorage.setItem(this.storageKey, JSON.stringify(this.state));
             this.avisoPersistencia = '';
@@ -250,7 +344,12 @@ export class PlantaService {
     }
 
     situacao(slot: Posicao): Situacao {
-        if (!slot.blocked && this.banco.estanteEmInventario(slot.idlocalizacao)) return 'review';
+        if (this.modoApi) {
+            if (!slot.blocked && this.locaisBanco.some(l => l.idEstante === slot.idlocalizacao && this.idsInventario.has(l.idLocalizacao))) return 'review';
+            if (this.estantesBaixas.has(slot.idlocalizacao)) return 'low';
+            return slot.contents.some(p => p.qty > 0) ? 'good' : 'empty';
+        }
+        if (!slot.blocked && this.banco!.estanteEmInventario(slot.idlocalizacao)) return 'review';
         if (slot.contents.some(p => p.qty > 0 && (this.material(p.itemCode)?.stock ?? 0) < (this.material(p.itemCode)?.min ?? 0))) return 'low';
         return slot.contents.some(p => p.qty > 0) ? 'good' : 'empty';
     }

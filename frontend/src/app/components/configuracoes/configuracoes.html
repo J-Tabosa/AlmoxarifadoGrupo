@@ -1,4 +1,4 @@
-<!-- Configurações administrativas. Apenas planta, prateleiras e tema têm persistência local. -->
+<!-- Editor visual da planta; no modo API, geometria e localizações são persistidas no MySQL. -->
 <section class="view section-settings">
     <div class="path">Sistema / <em>Configurações</em></div>
     <div class="heading">
@@ -15,7 +15,9 @@
         }
     </div>
 
-    <div class="panel"><div class="panel-pad">
+    @if (planta.erroBanco) { <div class="note" role="alert">{{ planta.erroBanco }}</div> }
+    @if (planta.salvandoBanco) { <div class="note" role="status">Salvando planta e gerando localizações...</div> }
+    <div class="panel" [attr.inert]="planta.salvandoBanco || (planta.modoApi && !planta.prontoBanco) ? '' : null"><div class="panel-pad">
         @switch (tab) {
             @case ('enderecamento') {
                 <div class="location-settings">
@@ -24,7 +26,7 @@
                             <h3>Grupos de localização</h3>
                             <p>Organize os ambientes físicos do almoxarifado. Cada grupo possui uma planta independente.</p>
                         </div>
-                        <span class="tag neutral">GESTOR · SIMULAÇÃO</span>
+                        <span class="tag neutral">{{ planta.modoApi ? 'GESTOR · MYSQL' : 'GESTOR · SIMULAÇÃO' }}</span>
                     </div>
 
                     <!-- Lista de ambientes e editor independente da seleção. -->
@@ -54,7 +56,7 @@
                                         <div class="field"><label for="newGroupName">Nome do novo grupo</label>
                                             <input id="newGroupName" name="newGroupName" maxlength="45" [(ngModel)]="newName" placeholder="Ex.: Depósito de ferramentas">
                                         </div>
-                                        <small class="hint">A planta inicial será de 8 × 8.</small>
+                                        <small class="hint">A planta inicial será de 8 × 8; os endereços são gerados ao salvar.</small>
                                         @if (createError) { <p class="group-error" role="alert">{{ createError }}</p> }
                                         <div class="manager-actions"><button type="submit" class="btn primary">Criar grupo</button><button type="button" class="btn" (click)="cancelCreate()">Cancelar</button></div>
                                     </form>
@@ -65,9 +67,10 @@
                         <section class="group-editor">
                             <div class="panel-head group-editor-head">
                                 <div><div class="panel-title">Editar grupo · {{ group.name }}</div><p>Altere a identificação e desenhe a planta física.</p></div>
-                                <span class="editor-state" [class.unsaved]="dirty">{{ dirty ? 'Alterações não salvas' : 'Salvo' }}</span>
+                                <span class="editor-state" [class.unsaved]="dirty">{{ dirty ? 'Alterações não salvas' : planta.plantaGerada ? 'Salvo' : 'Prévia inicial' }}</span>
                             </div>
                             <div class="group-editor-body">
+                                @if (planta.modoApi) { <div class="note">Defina linhas, colunas e prateleiras padrão. Ao salvar, as estantes recebem IDs estáveis e o MySQL gera a primeira posição de cada prateleira.</div> }
                                 <div class="group-fields">
                                     <div class="field">
                                         <label for="groupName">Nome do grupo</label>
@@ -192,7 +195,7 @@
                                 <div class="manager-actions">
                                     <button class="btn" type="button" [disabled]="dirty || creating" (click)="viewPlant()">Ver no Painel</button>
                                     <button class="btn" type="button" [disabled]="!dirty" (click)="cancelEdit()">Descartar</button>
-                                    <button class="btn primary" type="button" [disabled]="!dirty || !validSize || !name.trim()" (click)="save()">Salvar alterações</button>
+                                    <button class="btn primary" type="button" [disabled]="(!dirty && planta.plantaGerada) || !validSize || !name.trim()" (click)="save()">{{ planta.plantaGerada ? 'Salvar alterações' : 'Gerar planta e localizações' }}</button>
                                 </div>
                             </div>
                             @if (confirmDelete) {
@@ -228,15 +231,15 @@
                         </div>
                         <div class="segmented" role="group" aria-label="Visualização da planta">
                             <button type="button" [class.active]="planta.showBlocked" [attr.aria-pressed]="planta.showBlocked"
-                                    (click)="planta.setShowBlocked(true)">Mostrar desativadas</button>
+                                    (click)="alterarExibicao(true)">Mostrar desativadas</button>
                             <button type="button" [class.active]="!planta.showBlocked" [attr.aria-pressed]="!planta.showBlocked"
-                                    (click)="planta.setShowBlocked(false)">Deixar em branco</button>
+                                    (click)="alterarExibicao(false)">Deixar em branco</button>
                         </div>
                     </div>
                     <div class="map-view-examples">
                         @for (show of [true, false]; track show) {
                             <button type="button" class="map-view-option" [class.selected]="planta.showBlocked === show"
-                                    [attr.aria-pressed]="planta.showBlocked === show" (click)="planta.setShowBlocked(show)">
+                                    [attr.aria-pressed]="planta.showBlocked === show" (click)="alterarExibicao(show)">
                                 <span class="map-mini-grid" aria-hidden="true">
                                     @for (i of [1, 2, 3, 4, 5, 6, 7, 8, 9]; track i) {
                                         <i [class.active-cell]="i !== 2 && i !== 5 && i !== 8"
@@ -248,7 +251,7 @@
                             </button>
                         }
                     </div>
-                    <p class="hint" role="status">{{ planta.avisoPersistencia || 'Preferência salva automaticamente neste navegador.' }}</p>
+                    <p class="hint" role="status">{{ planta.avisoPersistencia || 'Preferência de exibição.' }}</p>
                 </div>
                 <div class="settings-block">
                      <div class="setting-line"><div>
@@ -258,15 +261,15 @@
                      <div class="tile-appearance">
                          <div class="tile-appearance-options" role="group" aria-label="Informações das estantes">
                              <label class="tile-appearance-check">
-                                 <input type="checkbox" [ngModel]="planta.camposEstante.nome" (ngModelChange)="planta.setCampoEstante('nome', $event)">
+                                 <input type="checkbox" [ngModel]="planta.camposEstante.nome" (ngModelChange)="alterarAparencia('nome', $event)">
                                  <span><strong>Nome da estante</strong><small>Descrição cadastrada ou coordenadas.</small></span>
                              </label>
                              <label class="tile-appearance-check">
-                                 <input type="checkbox" [ngModel]="planta.camposEstante.id" (ngModelChange)="planta.setCampoEstante('id', $event)">
+                                 <input type="checkbox" [ngModel]="planta.camposEstante.id" (ngModelChange)="alterarAparencia('id', $event)">
                                  <span><strong>ID da estante</strong><small>Identificador permanente, como #128.</small></span>
                              </label>
                              <label class="tile-appearance-check">
-                                 <input type="checkbox" [ngModel]="planta.camposEstante.quantidade" (ngModelChange)="planta.setCampoEstante('quantidade', $event)">
+                                 <input type="checkbox" [ngModel]="planta.camposEstante.quantidade" (ngModelChange)="alterarAparencia('quantidade', $event)">
                                  <span><strong>Quantidade de itens</strong><small>Quantidade de registros de materiais na estante.</small></span>
                              </label>
                          </div>
@@ -287,13 +290,13 @@
                          </div>
                      </div>
                      <p class="hint">Sem nenhuma opção marcada, as estantes ativas recebem números visuais de 1 em diante (→ e depois ↓), pulando os corredores. Os IDs e nomes cadastrados não mudam.</p>
-                     <p class="hint" role="status">{{ planta.avisoPersistencia || 'Preferências salvas automaticamente neste navegador.' }}</p>
+                     <p class="hint" role="status">{{ planta.avisoPersistencia || 'Preferências de exibição.' }}</p>
                  </div>
                 <div class="settings-block"><div class="setting-line"><div><strong>Tema de visualização</strong><p>Escolha entre o tema claro original e o tema escuro.</p></div><div class="segmented"><button [class.active]="!dark" (click)="setTheme(false)">Claro</button><button [class.active]="dark" (click)="setTheme(true)">Escuro</button></div></div></div>
                 <div class="settings-block"><div class="setting-line"><div><strong>Layout da aplicação</strong><p>Janela centralizada, botões retos e menu horizontal.</p></div><span class="tag ok">Ativo</span></div></div>
             }
             @case ('usuarios') {
-                <div class="note">Usuários e perfis — em construção. A gestão real dependerá dos controllers e das permissões do back-end.</div>
+                @if (planta.modoApi) { <div class="note">Cadastre setores e funcionários do banco real.</div><button class="btn primary" routerLink="/cadastros-banco">Gerenciar funcionários e setores</button> } @else { <div class="note">Usuários e perfis — em construção.</div> }
             }
             @case ('seguranca') {
                 <div class="settings-block"><div class="setting-line"><div><strong>Identificação obrigatória nas movimentações</strong><p>Material, quantidade, data e responsável em cada entrada ou saída.</p></div><span class="tag neutral">Previsto</span></div></div>

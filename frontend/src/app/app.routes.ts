@@ -1,3 +1,4 @@
+import { PlantaService } from './services/planta';
 import { inject } from '@angular/core';
 import { MODO_API } from './core/modo-api';
 import { DialogoService } from './core/dialogo.service';
@@ -19,19 +20,19 @@ function apenasDemo() {
   inject(DialogoService).erro('Esta tela ainda não foi integrada ao banco real. Para usar o protótipo, abra a demonstração no rodapé.', 'Integração pendente');
   return inject(Router).createUrlTree(['/item']);
 }
+function carregarPlanta() { return inject(MODO_API) ? inject(PlantaService).carregarBanco() : true; }
 function bancoReal() { return inject(MODO_API); }
 function inicio() { return 'painel'; }
 // Cada rota renderiza uma página independente no router-outlet principal.
 export const routes: Routes = [
   { path: '', redirectTo: inicio, pathMatch: 'full' },
-  { path: 'painel', component: BancoOperacional, canMatch: [bancoReal], data: { tela: 'painel' } },
-  { path: 'painel', component: Painel, canActivate: [apenasDemo] },
+  { path: 'painel', component: Painel, canActivate: [carregarPlanta], canDeactivate: [(component: Painel) => !component.planta.salvandoBanco] },
   { path: 'item', component: Item },
   { path: 'fornecedor', component: Fornecedor },
   // Compatibilidade com links antigos: as páginas antigas apontam para suas novas telas.
   { path: 'consulta', redirectTo: 'item', pathMatch: 'full' },
   { path: 'fornecedores', redirectTo: 'fornecedor', pathMatch: 'full' },
-  { path: 'entradas', component: Entradas },
+  { path: 'entradas', component: Entradas, canActivate: [carregarPlanta] },
   { path: 'saidas', component: Saidas },
   { path: 'historico', component: Historico },
   { path: 'conferencia', component: BancoOperacional, canMatch: [bancoReal], data: { tela: 'conferencia' } },
@@ -39,7 +40,7 @@ export const routes: Routes = [
   { path: 'divergencias', component: Divergencias },
   { path: 'relatorios', component: BancoOperacional, canMatch: [bancoReal], data: { tela: 'relatorios' } },
   { path: 'relatorios', component: Relatorios, canActivate: [apenasDemo] },
-  { path: 'configuracoes', component: BancoOperacional, canMatch: [bancoReal], data: { tela: 'configuracoes' } },
-  { path: 'configuracoes', component: Configuracoes, canActivate: [apenasDemo], canDeactivate: [(component: Configuracoes) => component.canLeave()] },
+  { path: 'configuracoes', component: Configuracoes, canActivate: [carregarPlanta], canDeactivate: [(component: Configuracoes) => component.canLeave()] },
+  { path: 'cadastros-banco', component: BancoOperacional, canMatch: [bancoReal], data: { tela: 'configuracoes' } },
   { path: '**', redirectTo: inicio },
 ];

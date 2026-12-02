@@ -61,6 +61,7 @@ if (app.Environment.IsDevelopment())
     {
         var esperado = new Dictionary<string, string[]>
         {
+            ["planta_config"] = new[] { "id", "revisao", "dados" },
             ["localizacao"] = new[] { "idlocalizacao", "sala", "andar", "posicao", "status_l", "descricao_l" },
             ["inventario"] = new[] { "idinventario", "idlocalizacao", "idfuncionario", "datahora_inicio", "datahora_fim", "status_i" },
             ["inventario_divergencia"] = new[] { "idinventario", "id_divergencia" },

@@ -43,9 +43,10 @@ export class BancoOperacional implements OnInit {
   idFuncionario: number | null = null; idLocalizacao: number | null = null;
   contagens: Contagem[] = [];
   ngOnInit() { this.carregar(); }
-  get titulo() { return ({ painel: 'Painel de localizações', configuracoes: 'Configurações · banco real', conferencia: 'Inventário físico',
+  get titulo() { return ({ painel: 'Painel de localizações', configuracoes: 'Funcionários e setores', conferencia: 'Inventário físico',
     divergencias: 'Central de alertas', relatorios: 'Relatório de estoque' } as Record<string,string>)[this.tela] ?? 'Estoque'; }
   get ativo() { return this.inventarios.find(i => !i.dataFim); }
+  get locaisLegados() { return this.locais.filter(l => !l.grupoKey); }
   get salas() { return [...new Set(this.locais.map(l => l.sala))].sort(); }
   get filtrados() {
     const q = this.pesquisa.trim().toLocaleLowerCase('pt-BR');
@@ -57,7 +58,7 @@ export class BancoOperacional implements OnInit {
     .filter(e => e.item.statusIt === 'A' && e.eMinimo > 0 && e.saldo < e.eMinimo).map(e => ({ ...e, local: l }))); }
   get divergencias() { return this.inventarios.filter(i => i.status === 'F').flatMap(i => i.divergencias.map(d => ({ ...d, inventario: i.idInventario }))); }
   get estoqueRelatorio() { return this.locais.flatMap(l => this.estoques(l.idLocalizacao).map(e => ({ ...e, local: l }))); }
-  label(l: LocalizacaoModel) { return l.sala + ' / ' + l.andar + ' / ' + l.posicao + (l.descricaoL ? ' · ' + l.descricaoL : '') + ' · #' + l.idLocalizacao; }
+  label(l: LocalizacaoModel) { return (l.descricaoL || l.sala + ' / ' + l.andar + ' / ' + l.posicao) + ' · #' + l.idLocalizacao; }
   nomeLocal(id: number) { const l = this.locais.find(x => x.idLocalizacao === id); return l ? this.label(l) : '#' + id; }
   nomeItem(id: number) { return this.itens.find(x => x.idItem === id)?.descricaoItem ?? '#' + id; }
   nomeFuncionario(id: number) { return this.funcionarios.find(x => x.idFuncionario === id)?.nomeFu ?? '#' + id; }

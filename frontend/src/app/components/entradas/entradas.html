@@ -51,16 +51,19 @@
     </div>
 
     <div class="entry-step"><b>02</b><h3>Endereço de armazenamento</h3></div>
-    @if (modoApi) {
+    @if (modoApi && (!planta.plantaGerada || planta.erroBanco)) {
+      <p class="note">{{ planta.erroBanco || 'Gere a planta em Configurações para selecionar uma estante.' }} <a routerLink="/configuracoes">Configurar planta</a></p>
+    }
+    @if (modoApi && locaisLegados.length) {
       <div class="field">
-        <label for="localEntradaBanco">Localização cadastrada *</label>
-        <select id="localEntradaBanco" name="localBanco" required [ngModel]="idLocalizacaoBanco" (ngModelChange)="trocarLocalBanco($event)">
-          <option [ngValue]="null">Selecione sala / andar / posição</option>
-          @for (l of locaisBanco; track l.idLocalizacao) { <option [ngValue]="l.idLocalizacao">{{ labelLocal(l) }}</option> }
+        <label for="localEntradaBanco">Endereços antigos (fora do mapa, opcional)</label>
+        <select id="localEntradaBanco" name="localBanco" [ngModel]="idLocalizacaoBanco" (ngModelChange)="trocarLocalBanco($event)">
+          <option [ngValue]="null">Usar o mapa</option>
+          @for (l of locaisLegados; track l.idLocalizacao) { <option [ngValue]="l.idLocalizacao">{{ labelLocal(l) }}</option> }
         </select>
-        @if (!locaisBanco.length) { <small><a routerLink="/configuracoes">Cadastrar localização</a></small> }
       </div>
-    } @else {
+    }
+    @if (!modoApi || (idLocalizacaoBanco === null && planta.plantaGerada && !planta.erroBanco)) {
     <div class="entry-address">
       <div class="field"><label for="grupoEntrada">Grupo <span class="req">*</span></label>
         <select id="grupoEntrada" name="grupo" required [ngModel]="grupoKey" (ngModelChange)="trocarGrupo($event)">
@@ -81,7 +84,7 @@
         </select>
       </div>
       <div class="field"><label for="posicaoEntrada">Posição <span class="req">*</span></label>
-        <input id="posicaoEntrada" name="posicao" type="number" min="1" step="1" required [disabled]="!prateleira" [ngModel]="posicao" (ngModelChange)="escolherPosicao($event)" placeholder="Ex.: 1">
+        <input id="posicaoEntrada" name="posicao" type="number" min="1" [attr.max]="modoApi ? 1295 : null" step="1" required [disabled]="!prateleira" [ngModel]="posicao" (ngModelChange)="escolherPosicao($event)" placeholder="Ex.: 1">
       </div>
     </div>
     @if (prateleira) {
@@ -94,11 +97,11 @@
             </button>
           } @empty { <span class="hint">Nenhuma posição ocupada. Informe uma posição livre.</span> }
         </div>
-        <small class="hint">Não há quantidade máxima fixa de posições. Uma posição com saldo só recebe o mesmo material.</small>
+        <small class="hint">{{ modoApi ? 'Posições 1 a 1295, geradas automaticamente quando usadas.' : 'Não há quantidade máxima fixa de posições.' }} Uma posição com saldo só recebe o mesmo material.</small>
       </div>
     }
     }
-    @if (!modoApi && conflito) { <p class="entry-error" role="alert">Esta posição já contém outro material. Escolha outra.</p> }
+    @if (conflito) { <p class="entry-error" role="alert">Esta posição já contém outro material. Escolha outra.</p> }
     @if (novaConfiguracao) {
       <div class="entry-step"><b>03</b><h3>Configuração inicial de estoque</h3></div>
       <div class="entry-stock-config">

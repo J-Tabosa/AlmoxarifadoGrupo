@@ -48,7 +48,7 @@ export class FichaItem {
 
   endereco(e: EstoqueModel): string {
     const l = e.localizacao;
-    return l ? [l.sala, l.andar, l.posicao].filter(Boolean).join(' · ') : 'Localização #' + e.idLocalizacao;
+    return l ? l.descricaoL || [l.sala, l.andar, l.posicao].filter(Boolean).join(' · ') : 'Localização #' + e.idLocalizacao;
   }
 
   get origemEstoque(): EstoqueModel | undefined {
@@ -60,7 +60,7 @@ export class FichaItem {
   }
 
   get entradaParams() {
-    return { item: this.item().idItem, grupo: this.grupoKey(), estante: this.idEstante(),
+    return { item: this.item().idItem, localizacao: this.origemEstoque?.idLocalizacao, grupo: this.grupoKey(), estante: this.idEstante(),
       prateleira: this.prateleira(), posicao: this.posicao() };
   }
 }

@@ -1,3 +1,5 @@
+import { ChangeDetectorRef } from '@angular/core';
+import { of, switchMap } from 'rxjs';
 import { MODO_API } from '../../core/modo-api';
 import { ApiService } from '../../core/api.service';
 import { FuncionariosService } from '../../services/funcionarios.service';
@@ -25,7 +27,8 @@ import { PlantaService, Posicao } from '../../services/planta';
 })
 export class Entradas implements OnInit {
   readonly modoApi = inject(MODO_API);
-  readonly planta = this.modoApi ? null! : inject(PlantaService);
+  readonly planta = inject(PlantaService);
+  private readonly cdr = inject(ChangeDetectorRef);
   private readonly api = this.modoApi ? null : inject(EntradasService);
   private readonly remoto = this.modoApi ? inject(ApiService) : null;
   private readonly funcionariosApi = this.modoApi ? inject(FuncionariosService) : null;
@@ -64,7 +67,20 @@ export class Entradas implements OnInit {
   pesquisaFornecedorModal = '';
 
   ngOnInit(): void {
-    if (this.modoApi) { this.carregar(); return; }
+    if (this.modoApi) {
+      this.carregar();
+      const params = this.route.snapshot.queryParamMap;
+      const grupo = params.get('grupo');
+      if (grupo && this.planta.groups.some(g => g.key === grupo)) {
+        this.grupoKey = grupo;
+        const rack = this.grupo?.slots.find(s => !s.blocked && s.idlocalizacao === Number(params.get('estante')));
+        const nivel = Number(params.get('prateleira')), pos = Number(params.get('posicao'));
+        if (rack && Number.isInteger(nivel) && nivel >= 1 && nivel <= this.planta.shelfCount(rack) && Number.isSafeInteger(pos) && pos >= 1 && pos <= 1295) {
+          this.idEstante = rack.idlocalizacao; this.prateleira = nivel; this.posicao = pos;
+        } else if (this.planta.plantaGerada) this.abrirMapa();
+      }
+      return;
+    }
     this.planta.refreshStock();
     this.carregar();
     const params = this.route.snapshot.queryParamMap;
@@ -104,7 +120,15 @@ export class Entradas implements OnInit {
         this.locaisBanco = d.filter(l => l.statusL === 'A');
         if (this.idLocalizacaoBanco === null) {
           const id = Number(this.route.snapshot.queryParamMap.get('localizacao'));
-          if (this.locaisBanco.some(l => l.idLocalizacao === id)) this.idLocalizacaoBanco = id;
+          const l = this.locaisBanco.find(l => l.idLocalizacao === id);
+          if (l) {
+            const g = this.planta.groups.find(g => g.key === l.grupoKey);
+            const s = g?.slots.find(s => !s.blocked && s.idlocalizacao === l.idEstante);
+            if (this.planta.plantaGerada && g && s && l.prateleira && l.posicaoInterna && l.prateleira <= this.planta.shelfCount(s)) {
+              this.grupoKey = g.key; this.idEstante = s.idlocalizacao;
+              this.prateleira = l.prateleira; this.posicao = l.posicaoInterna; this.fecharMapa();
+            } else if (!l.grupoKey) this.idLocalizacaoBanco = id;
+          }
         }
       }, error: e => this.erro = mensagemErro(e) });
       this.funcionariosApi!.listar().subscribe({ next: d => this.funcionarios = d.filter(f => f.statusFu === 'A'), error: e => this.erro = mensagemErro(e) });
@@ -134,11 +158,26 @@ export class Entradas implements OnInit {
     return !!this.ocupante && this.ocupante.itemCode !== 'ITEM-' + this.idItem;
   }
   // Um estoque zerado continua sendo um vínculo existente, com seus limites originais.
-  get localBanco() { return this.locaisBanco.find(l => l.idLocalizacao === this.idLocalizacaoBanco); }
-  labelLocal(l: LocalizacaoModel): string { return [l.sala, l.andar, l.posicao, l.descricaoL].filter(Boolean).join(' / ') + ' · #' + l.idLocalizacao; }
-  trocarLocalBanco(id: number | null): void { this.idLocalizacaoBanco = id; this.limparLimites(); }
+  get locaisLegados() { return this.locaisBanco.filter(l => !l.grupoKey); }
+  get localBanco() {
+    if (this.idLocalizacaoBanco !== null) return this.locaisLegados.find(l => l.idLocalizacao === this.idLocalizacaoBanco);
+    return this.locaisBanco.find(l => l.grupoKey === this.grupoKey && l.idEstante === this.idEstante &&
+      l.prateleira === this.prateleira && l.posicaoInterna === this.posicao);
+  }
+  get enderecoValidoBanco(): boolean {
+    if (this.idLocalizacaoBanco !== null) return !!this.localBanco;
+    return this.planta.prontoBanco && this.planta.plantaGerada && !!this.estante &&
+      this.prateleira !== null && this.niveis.includes(this.prateleira) && this.posicao !== null &&
+      Number.isSafeInteger(this.posicao) && this.posicao >= 1 && this.posicao <= 1295 && !this.conflito;
+  }
+  labelLocal(l: LocalizacaoModel): string { return (l.descricaoL || [l.sala, l.andar, l.posicao].filter(Boolean).join(' / ')) + ' · #' + l.idLocalizacao; }
+  trocarLocalBanco(id: number | null): void {
+    this.idLocalizacaoBanco = id;
+    if (id !== null) { this.grupoKey = ''; this.idEstante = this.prateleira = this.posicao = null; this.fecharMapa(); }
+    this.limparLimites();
+  }
   get estoqueDestino() {
-    if (this.modoApi) return this.item?.estoques?.find(e => e.idLocalizacao === this.idLocalizacaoBanco);
+    if (this.modoApi) return this.item?.estoques?.find(e => e.idLocalizacao === this.localBanco?.idLocalizacao);
     return this.item?.estoques?.find(e => {
       const l = e.localizacao;
       return l?.grupoKey === this.grupoKey && l.idEstante === this.idEstante &&
@@ -147,7 +186,7 @@ export class Entradas implements OnInit {
   }
 
   get novaConfiguracao(): boolean {
-    if (this.modoApi) return !!this.item && !!this.localBanco && !this.estoqueDestino;
+    if (this.modoApi) return !!this.item && this.enderecoValidoBanco && !this.estoqueDestino;
     return !!this.item && !!this.estante && this.prateleira !== null &&
       this.niveis.includes(this.prateleira) && this.posicao !== null &&
       Number.isSafeInteger(this.posicao) && this.posicao > 0 && !this.conflito && !this.estoqueDestino;
@@ -256,7 +295,7 @@ export class Entradas implements OnInit {
   }
 
   get endereco(): string {
-    if (this.modoApi) return this.localBanco ? this.labelLocal(this.localBanco) : '';
+    if (this.modoApi && this.idLocalizacaoBanco !== null) return this.localBanco ? this.labelLocal(this.localBanco) : '';
     return this.grupo && this.estante && this.prateleira && this.posicao
       ? this.grupo.name + ' / ' + this.nomeEstante(this.estante) + ' / P' + this.prateleira + ' / Pos. ' + this.posicao
       : '';
@@ -266,6 +305,7 @@ export class Entradas implements OnInit {
   }
   trocarGrupo(key: string): void {
     this.grupoKey = key;
+    this.idLocalizacaoBanco = null;
     this.idEstante = this.prateleira = this.posicao = null;
     this.limparLimites();
     if (this.grupo) this.abrirMapa();
@@ -293,7 +333,7 @@ export class Entradas implements OnInit {
     this.limparLimites();
   }
   get podeSalvar(): boolean {
-    if (this.modoApi) return !!this.item && !!this.localBanco && !!this.fornecedor &&
+    if (this.modoApi) return !!this.item && this.enderecoValidoBanco && !!this.fornecedor &&
       this.funcionarios.some(f => f.idFuncionario === this.idFuncionario) && !!this.lote.trim() &&
       !!this.tipoE.trim() && !!this.dataHoraE && this.quantidade !== null && Number.isSafeInteger(this.quantidade) &&
       this.quantidade > 0 && !this.salvando && (!this.novaConfiguracao || this.limitesValidos) && !this.ultrapassaMaximo;
@@ -328,14 +368,25 @@ export class Entradas implements OnInit {
   private salvarBanco(): void {
     if (!this.podeSalvar || !this.remoto) return;
     this.salvando = true; this.erro = '';
-    this.remoto.post<{idEntrada: number}>('Movimentacoes/entradas', {
+    const payload = {
       idItem: this.idItem, idFuncionario: this.idFuncionario, idFornecedor: this.idFornecedor,
-      idLocalizacao: this.idLocalizacaoBanco, quantidade: this.quantidade, dataHoraE: this.dataHoraE,
-      lote: this.lote.trim(), tipoE: this.tipoE.trim(), validade: this.validade || null,
+      quantidade: this.quantidade, dataHoraE: this.dataHoraE, lote: this.lote.trim(),
+      tipoE: this.tipoE.trim(), validade: this.validade || null,
       ...(this.novaConfiguracao ? { eMinimo: this.eMinimo, eMaximo: this.eMaximo } : {})
-    }).subscribe({
-      next: e => { this.salvando = false; this.limpar(); this.carregar(); this.dialogo.sucesso('Entrada #' + e.idEntrada + ' registrada no banco.'); },
-      error: e => { this.salvando = false; this.erro = mensagemErro(e); }
+    };
+    const destino = this.idLocalizacaoBanco !== null
+      ? of({ idLocalizacao: this.idLocalizacaoBanco })
+      : this.planta.garantirLocal(this.grupoKey, this.idEstante!, this.prateleira!, this.posicao!);
+    destino.pipe(switchMap(l => this.remoto!.post<{idEntrada: number}>('Movimentacoes/entradas',
+      { ...payload, idLocalizacao: l.idLocalizacao }))).subscribe({
+      next: e => {
+        this.salvando = false; this.limpar(); this.carregar();
+        this.dialogo.sucesso('Entrada #' + e.idEntrada + ' registrada no banco.');
+        // Atualiza as quantidades e a geometria antes da próxima seleção.
+        this.planta.carregarBanco().subscribe(() => this.cdr.markForCheck());
+        this.cdr.markForCheck();
+      },
+      error: e => { this.salvando = false; this.erro = mensagemErro(e); this.cdr.markForCheck(); }
     });
   }
   limpar(): void {

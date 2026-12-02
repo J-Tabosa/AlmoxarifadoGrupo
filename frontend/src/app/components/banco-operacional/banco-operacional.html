@@ -43,18 +43,11 @@
       }
     }
     @case ('configuracoes') {
-      <form class="panel-pad banco-form" (ngSubmit)="salvarLocal()">
-        <h3>{{ localForm.idLocalizacao ? 'Editar localização #' + localForm.idLocalizacao : 'Nova localização' }}</h3>
-        <div class="banco-filtros">
-          <div class="field"><label>Sala *</label><input name="sala" maxlength="4" required [(ngModel)]="localForm.sala"></div>
-          <div class="field"><label>Andar *</label><input name="andar" maxlength="4" required [(ngModel)]="localForm.andar"></div>
-          <div class="field"><label>Posição *</label><input name="posicao" maxlength="4" required [(ngModel)]="localForm.posicao"></div>
-          <div class="field"><label>Descrição</label><input name="descricao" maxlength="45" [(ngModel)]="localForm.descricaoL"></div>
-          <div class="field"><label>Situação</label><select name="status" [(ngModel)]="localForm.statusL"><option value="A">Ativa</option><option value="I">Inativa</option></select></div>
-        </div>
-        <div><button type="submit" class="btn primary" [disabled]="salvando || !!ativo">Salvar localização</button> <button class="btn" type="button" (click)="localForm = novoLocal()">Novo</button></div>
-      </form>
-      <div class="table-scroller"><table class="table"><thead><tr><th>Endereço</th><th>Status</th><th>Ação</th></tr></thead><tbody>@for (l of locais; track l.idLocalizacao) { <tr><td>{{ label(l) }}</td><td>{{ l.statusL }}</td><td><button class="btn small" (click)="editar(l)">Editar</button></td></tr> } @empty { <tr><td colspan="3">Nenhuma localização.</td></tr> }</tbody></table></div>
+      <div class="panel-pad"><p>As localizações do mapa são geradas automaticamente em Configurações.</p><button class="btn primary" routerLink="/configuracoes">Voltar à planta visual</button></div>
+      @if (locaisLegados.length) {
+        <div class="panel-pad"><h3>Endereços anteriores fora do mapa</h3><p class="hint">Estes endereços não foram associados automaticamente a uma estante.</p></div>
+        <div class="table-scroller"><table class="table"><thead><tr><th>Endereço</th><th>Status</th></tr></thead><tbody>@for (l of locaisLegados; track l.idLocalizacao) { <tr><td>{{ label(l) }}</td><td>{{ l.statusL }}</td></tr> }</tbody></table></div>
+      }
       <div class="panel-pad"><h3>Setores</h3><form class="banco-filtros" (ngSubmit)="criarSetor()"><div class="field"><label>Novo setor</label><input name="setor" maxlength="45" required [(ngModel)]="nomeSetor"></div><button type="submit" class="btn primary" [disabled]="salvando || !nomeSetor.trim()">Cadastrar setor</button></form>
         @for (s of setores; track s.idSetor) { <p>#{{ s.idSetor }} · {{ s.nomeSetor }}</p> }
         <h3>{{ funcionarioEditando ? 'Editar funcionário' : 'Cadastrar funcionário' }}</h3>
