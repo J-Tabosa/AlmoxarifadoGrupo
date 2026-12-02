@@ -1,8 +1,8 @@
-import { Component, OnInit, inject } from '@angular/core';
+import { ChangeDetectorRef, Component, OnInit, inject } from '@angular/core';
 import { DatePipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, RouterLink } from '@angular/router';
-import { forkJoin, map } from 'rxjs';
+import { finalize, forkJoin, map, timeout } from 'rxjs';
 import { ApiService } from '../../core/api.service';
 import { mensagemErro } from '../../core/app-error';
 import { DialogoService } from '../../core/dialogo.service';
@@ -22,6 +22,8 @@ interface Contagem { idItem: number; nome: string; saldo: number; saldoFisico: n
   templateUrl: './banco-operacional.html', styleUrl: './banco-operacional.css' })
 export class BancoOperacional implements OnInit {
   private api = inject(ApiService);
+  private readonly cdr = inject(ChangeDetectorRef);
+  falhaConsulta = false;
   private itensApi = inject(ItensService);
   private funcionariosApi = inject(FuncionariosService);
   private setoresApi = inject(SetoresService);
@@ -68,10 +70,15 @@ export class BancoOperacional implements OnInit {
     return e.some(x => x.saldo > 0) ? 'good' : 'empty';
   }
   carregar() {
-    this.carregando = true; this.erro = '';
+    if (this.carregando) return;
+    this.carregando = true; this.erro = ''; this.falhaConsulta = false;
+    this.cdr.markForCheck();
     forkJoin({ locais: this.itensApi.listarLocalizacoes(), itens: this.itensApi.listar(),
       funcionarios: this.funcionariosApi.listar(), setores: this.setoresApi.listar(),
-      inventarios: this.api.get<InventarioBanco[]>('Inventario') }).subscribe({
+      inventarios: this.api.get<InventarioBanco[]>('Inventario') }).pipe(
+      timeout(15000),
+      finalize(() => { this.carregando = false; this.cdr.markForCheck(); })
+    ).subscribe({
       next: d => {
         this.locais = d.locais; this.itens = d.itens; this.funcionarios = d.funcionarios; this.setores = d.setores; this.inventarios = d.inventarios;
         const inv = this.ativo;
@@ -79,9 +86,8 @@ export class BancoOperacional implements OnInit {
           const anterior = inv.divergencias.find(x => x.idItem === e.idItem);
           return { idItem: e.idItem, nome: e.item.descricaoItem, saldo: e.saldo, saldoFisico: anterior?.saldoFisico ?? null, observacao: anterior?.observacao ?? '' };
         }) : [];
-        this.carregando = false;
       },
-      error: e => { this.erro = mensagemErro(e); this.carregando = false; }
+      error: (e: unknown) => { this.erro = mensagemErro(e); this.falhaConsulta = true; }
     });
   }
   novoLocal(): LocalizacaoModel { return { idLocalizacao: 0, sala: '', andar: '', posicao: '', descricaoL: '', statusL: 'A' }; }
@@ -147,5 +153,5 @@ export class BancoOperacional implements OnInit {
     this.salvando = true;
     this.api.post<void>('Inventario/' + inv.idInventario + '/cancelar', {}).subscribe({next: () => { this.salvando = false; this.carregar(); }, error: e => this.falha(e)});
   }
-  falha(e: unknown) { this.salvando = false; this.erro = mensagemErro(e); }
+  falha(e: unknown) { this.salvando = false; this.erro = mensagemErro(e); this.cdr.markForCheck(); }
 }

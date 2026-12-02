@@ -31,3 +31,7 @@ O MWB não contém triggers de saldo. Antes de ativar, execute SHOW TRIGGERS FRO
 - Requisições anteriores sem origem são somente leitura; não afirmar que não deram baixa.
 - Não há sistema de autenticação/autorização nem importação de LocalStorage; uso em ambiente de desenvolvimento, não expor a API publicamente.
 - Compilação .NET/Angular e validação contra MySQL real precisam ser executadas no ambiente da equipe.
+
+## Diagnóstico de HTTP 500
+
+Com o back-end atualizado e em execução no perfil http (desenvolvimento), abra http://localhost:5253/api/diagnostico/esquema. A consulta é somente leitura: informa o banco conectado, tabelas e colunas ausentes e comprimento da senha. Não altera a base nem valida todas as restrições. `localizacao.descricao_l` faz parte do MWB v2, enquanto `divergencia.saldo_sistema` exige o script 01. Se faltarem colunas originais do MWB, confirme primeiro se o MySQL está usando o esquema v2 correto. Se faltar apenas parte de uma migração, não reaplique o script inteiro sem conferir as colunas e as FKs já existentes. Consulte o terminal do .NET para o erro completo. O painel encerra o carregamento em caso de falha ou timeout; não substitui o resultado por dados locais.

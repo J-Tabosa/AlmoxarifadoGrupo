@@ -3,6 +3,12 @@
   <div class="panel-head"><div><h2 class="panel-title">{{ titulo }}</h2><p>Dados do banco bd_almoxarifado · endereçamento por sala, andar e posição.</p></div><button class="btn" type="button" (click)="carregar()" [disabled]="carregando || salvando">Atualizar</button></div>
   @if (erro) { <div class="panel-pad banco-erro" role="alert">{{ erro }}</div> }
   @if (carregando) { <p class="panel-pad">Consultando API...</p> }
+  @else if (falhaConsulta) {
+    <div class="panel-pad">
+      <p>Não foi possível consultar o banco. Nenhum dado fictício será exibido.</p>
+      <p class="hint">No ambiente de desenvolvimento, <a href="/api/diagnostico/esquema" target="_blank" rel="noopener">verifique o esquema do MySQL</a> para identificar tabelas e colunas ausentes. Depois, clique em Atualizar.</p>
+    </div>
+  }
   @else {
   @switch (tela) {
     @case ('painel') {
