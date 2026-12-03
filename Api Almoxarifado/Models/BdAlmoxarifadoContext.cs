@@ -477,10 +477,20 @@ public partial class BdAlmoxarifadoContext : DbContext
             entity.Property(e => e.IdAlerta).HasColumnName("id_alerta");
             entity.Property(e => e.Descricao).HasColumnName("descricao").HasMaxLength(600);
             entity.Property(e => e.Responsavel).HasColumnName("responsavel").HasMaxLength(100);
-            entity.Property(e => e.Prazo).HasColumnName("prazo");
-            entity.Property(e => e.Situacao).HasColumnName("situacao").HasMaxLength(10);
+            entity.Property(e => e.Tipo).HasColumnName("tipo").HasMaxLength(10);
             entity.Property(e => e.RegistradaEm).HasColumnName("registrada_em");
+            entity.HasOne(e => e.Movimento).WithOne(m => m.Contramedida)
+                .HasForeignKey<ContramedidaMovimento>(m => m.IdContramedida).OnDelete(DeleteBehavior.Restrict);
+        });
 
+        modelBuilder.Entity<ContramedidaMovimento>(entity =>
+        {
+            entity.ToTable("contramedida_movimento");
+            entity.HasKey(m => m.IdContramedida);
+            entity.Property(m => m.IdContramedida).HasColumnName("id_contramedida").ValueGeneratedNever();
+            entity.Property(m => m.ChaveOperacao).HasColumnName("chave_operacao").HasMaxLength(36).IsFixedLength();
+            entity.Property(m => m.Quantidade).HasColumnName("quantidade");
+            entity.HasIndex(m => m.ChaveOperacao).IsUnique();
         });
 
         modelBuilder.Entity<PlantaConfig>(e =>

@@ -23,7 +23,7 @@ describe('Histórico de movimentações', () => {
   let api: { get: ReturnType<typeof vi.fn> };
 
   beforeEach(async () => {
-    api = { get: vi.fn(() => of(entradas)) };
+    api = { get: vi.fn((rota: string) => of(rota === 'Movimentacoes/entradas' ? entradas : [])) };
     await TestBed.configureTestingModule({
       imports: [Historico],
       providers: [
@@ -75,8 +75,23 @@ describe('Histórico de movimentações', () => {
     expect(linhas()).toHaveLength(2);
   });
 
+  it('mostra ajuste de inventário como movimentação somente para consulta', async () => {
+    api.get.mockImplementation((rota: string) => of(rota === 'Movimentacoes/entradas' ? entradas : [{
+      idContramedida: 7, idInventario: 3, idItem: 42, descricaoItem: 'Chave de pressão',
+      idLocalizacao: 1, endereco: 'Grupo 1', tipo: 'saida', quantidade: 1,
+      dataRegistro: '2026-12-03T12:00:00', responsavel: 'Auditoria',
+    }]));
+    fixture.detectChanges();
+    await fixture.whenStable();
+    expect(linhas()).toHaveLength(3);
+    expect(linhas()[0].textContent).toContain('Ajuste de inventário');
+    expect(linhas()[0].textContent).toContain('Inventário #3');
+    expect(linhas()[0].querySelectorAll('button')).toHaveLength(0);
+  });
+
   it('avisa quando as entradas falham sem esconder as saídas carregadas', async () => {
-    api.get.mockReturnValueOnce(throwError(() => new Error('Indisponível')));
+    api.get.mockImplementation((rota: string) => rota === 'Movimentacoes/entradas'
+      ? throwError(() => new Error('Indisponível')) : of([]));
     fixture.detectChanges();
     await fixture.whenStable();
     expect(fixture.nativeElement.querySelector('[role=alert]').textContent).toContain('histórico pode estar incompleto');

@@ -27,14 +27,12 @@ export class AlertasService {
       const descricao = dados.descricao.trim(), responsavel = dados.responsavel.trim();
       if (!descricao || descricao.length > 600 || !responsavel || responsavel.length > 100)
         throw new Error('Informe a contramedida e o responsável, respeitando os limites dos campos.');
-      if (dados.situacao !== 'planejada' && dados.situacao !== 'executada')
-        throw new Error('Selecione uma situação válida para a contramedida.');
-      if (dados.prazo && (!/^\d{4}-\d{2}-\d{2}$/.test(dados.prazo) || Number.isNaN(Date.parse(dados.prazo))))
-        throw new Error('Informe um prazo válido.');
+      if (dados.tipo !== 'entrada' && dados.tipo !== 'saida')
+        throw new Error('Selecione um tipo válido para a contramedida.');
       alerta.contramedidas.push({
         id: Math.max(0, ...alerta.contramedidas.map(c => c.id)) + 1,
-        descricao, responsavel, prazo: dados.prazo || null, situacao: dados.situacao,
-        registradaEm: new Date().toISOString()
+        idAlerta: alerta.id, descricao, responsavel, tipo: dados.tipo,
+        dataRegistro: new Date().toISOString()
       });
       return alertas;
     }, true);
@@ -47,8 +45,8 @@ export class AlertasService {
       const a = alertas.find(a => a.id === id);
       if (!a || a.tipo !== 'divergencia_inventario' || a.estado !== 'aberto')
         throw new Error('Selecione uma divergência de inventário aberta.');
-      if (!a.contramedidas.some(m => m.situacao === 'executada'))
-        throw new Error('Registre uma contramedida executada antes de encerrar.');
+      if (!a.contramedidas.some(m => m.tipo === 'entrada' || m.tipo === 'saida'))
+        throw new Error('Registre uma contramedida antes de encerrar.');
       const texto = motivo.trim();
       if (!texto || texto.length > 600) throw new Error('Informe o resultado da conferência (até 600 caracteres).');
       a.estado = 'resolvido';

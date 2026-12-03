@@ -48,3 +48,16 @@
   .alert-detail-grid { grid-template-columns: minmax(0, 1fr); }
   .alert-body { padding: 12px; }
 }
+
+.alert-inventarios { display: grid; gap: 10px; }
+.alert-inventarios h3 { margin: 0; }
+.inventario-alertas { border: 1px solid var(--line, #c9c8bc); border-radius: 6px; }
+.inventario-alertas summary { cursor: pointer; padding: 12px; }
+.inventario-alertas summary > span { margin-inline-start: 8px; color: var(--muted, #5d6670); }
+.inventario-ocorrencias, .contramedidas-lista { list-style: none; padding: 0; margin: 0; }
+.inventario-ocorrencias > li { padding: 12px; border-top: 1px solid var(--line, #c9c8bc); }
+.inventario-ocorrencia { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; }
+.inventario-ocorrencia > div:last-child { display: flex; align-items: center; gap: 8px; }
+.contramedidas-lista { padding-inline-start: 12px; margin-top: 8px; border-inline-start: 2px solid var(--line, #c9c8bc); }
+.contramedidas-lista li { padding: 5px 0; }
+.contramedidas-lista p { margin: 2px 0; }

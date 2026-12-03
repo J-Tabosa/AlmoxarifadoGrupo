@@ -1,0 +1,31 @@
+@import "../crud-shared.css";
+
+.inv-filtros, .inv-acoes, .inv-abas { display: flex; gap: 8px; flex-wrap: wrap; }
+.inv-filtros { align-items: end; }
+.inv-filtros .field { margin: 0; min-width: min(200px, 100%); }
+.inv-filtros .field button { width: 100%; }
+.inv-label { display: block; }
+.inv-bloqueio { border-inline-start: 3px solid #b38a26; }
+.inv-error { border-inline-start: 3px solid var(--danger, #bd202c); }
+.inv-acoes, .inv-abas { margin-block: 12px; }
+.inv-seletor-grupo { max-width: 420px; }
+.inv-contagem input { width: 100%; min-width: 150px; }
+.inv-contagem .inv-saldo { min-width: 84px; }
+.inv-diferenca { background: color-mix(in srgb, #d99517 12%, transparent); }
+.inv-mapa { width: min(96vw, 1000px); max-height: 90dvh; padding: 0; border: 1px solid var(--line); color: var(--ink); background: var(--paper, #fff); }
+.inv-mapa::backdrop { background: rgb(0 0 0 / .48); }
+.inv-mapa[open] { display: flex; flex-direction: column; }
+.inv-mapa .dialog-body { min-height: 0; overflow: auto; }
+.inv-mapa .dialog-actions { flex-wrap: wrap; }
+.inv-mapa .dialog-actions span { margin-inline-end: auto; }
+.inv-mapa-viewport { overflow: auto; padding: 12px; border: 1px solid var(--line); max-height: min(58dvh, 540px);
+  background: radial-gradient(circle, color-mix(in srgb, currentColor 28%, transparent) .8px, transparent .9px) 0 0 / 12px 12px; }
+.inv-grid { display: grid; gap: 6px; width: max-content; margin-inline: auto; }
+.inv-tile { width: 90px; height: 60px; min-width: 0; display: flex; gap: 2px; padding: 4px; box-sizing: border-box;
+  flex-direction: column; align-items: center; justify-content: center; }
+.inv-tile .tile-position { overflow: hidden; text-overflow: ellipsis; max-width: 100%; white-space: nowrap; }
+.inv-tile.low { background: linear-gradient(180deg, #f1a95f, #c67023); color: #2e190a; }
+.inv-tile.critical { background: linear-gradient(180deg, #ba4b55, #973039); }
+.inv-tile.chosen { outline: 2px solid currentColor; outline-offset: -4px; }
+.inv-tile:disabled { cursor: not-allowed; }
+@media (max-width: 700px) { .inv-filtros > * { flex: 1 1 100%; } }

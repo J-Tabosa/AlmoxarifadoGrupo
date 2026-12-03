@@ -2,13 +2,18 @@ export type TipoAlerta = 'estoque_minimo' | 'divergencia_entrada' | 'divergencia
 export type GravidadeAlerta = 'critico' | 'atencao';
 export type EstadoAlerta = 'aberto' | 'resolvido';
 
+export type TipoContramedida = 'entrada' | 'saida';
+
 export interface ContramedidaAlerta {
   id: number;
   descricao: string;
   responsavel: string;
-  prazo: string | null;
-  situacao: 'planejada' | 'executada';
-  registradaEm: string;
+  idAlerta: number;
+  tipo?: TipoContramedida | null;
+  dataRegistro?: string;
+  // Dados da demonstração gravados por versões anteriores.
+  registradaEm?: string;
+  quantidade?: number | null;
 }
 
 export interface AlertaModel {
@@ -39,7 +44,17 @@ export interface AlertaModel {
   quantidadeContada?: number;
   diferenca?: number;
   observacaoInventario?: string;
+  ajusteDisponivel?: boolean;
+  quantidadePendente?: number | null;
+  responsavelSugerido?: string | null;
+  estanteBloqueada?: boolean;
   contramedidas: ContramedidaAlerta[];
 }
 
-export type ContramedidaPayload = Omit<ContramedidaAlerta, 'id' | 'registradaEm'>;
+export interface ContramedidaPayload {
+  descricao: string;
+  responsavel: string;
+  tipo: TipoContramedida;
+  quantidade?: number | null;
+  chaveOperacao?: string;
+}

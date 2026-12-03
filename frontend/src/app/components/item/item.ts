@@ -46,6 +46,8 @@ export class Item implements OnInit {
   descricaoItem = '';
   unidade: UnidadeItem = 'UN';
   statusIt = 'A';
+  iMinimo: number | null = 0;
+  iMaximo: number | null = 0;
   estoques: EstoqueLinhaForm[] = [];
   carregando = false;
   salvando = false;
@@ -157,6 +159,8 @@ export class Item implements OnInit {
       ? (item.unidade as UnidadeItem)
       : 'UN';
     this.statusIt = item.statusIt;
+    this.iMinimo = item.iMinimo ?? 0;
+    this.iMaximo = item.iMaximo ?? 0;
     this.estoques = (item.estoques || []).map((estoque: EstoqueModel) => ({
       idLocalizacao: estoque.idLocalizacao,
       eMinimo: estoque.eMinimo,
@@ -187,6 +191,13 @@ export class Item implements OnInit {
   salvar(): void {
     if (this.salvando || this.criandoCategoria || this.idCategoria === null) return;
 
+    const iMinimo = this.iMinimo ?? 0;
+    const iMaximo = this.iMaximo ?? 0;
+    if (![iMinimo, iMaximo].every(x => Number.isInteger(x) && x >= 0 && x <= 2147483647) ||
+        (iMaximo > 0 && iMaximo < iMinimo)) {
+      this.dialogo.erro('Informe limites totais inteiros e não negativos. Se definido, o máximo deve ser pelo menos o mínimo.', 'Limites totais inválidos');
+      return;
+    }
     const usados = this.estoques.filter((x) => x.idLocalizacao !== null);
     const ids = usados.map((x) => Number(x.idLocalizacao));
     if (new Set(ids).size !== ids.length) {
@@ -215,6 +226,8 @@ export class Item implements OnInit {
       descricaoItem: this.descricaoItem.trim(),
       unidade: this.unidade,
       statusIt: this.statusIt,
+      iMinimo,
+      iMaximo,
       estoques: configuracoes,
     };
 
@@ -273,6 +286,8 @@ export class Item implements OnInit {
     this.descricaoItem = '';
     this.unidade = 'UN';
     this.statusIt = 'A';
+    this.iMinimo = 0;
+    this.iMaximo = 0;
     this.estoques = [];
   }
 }

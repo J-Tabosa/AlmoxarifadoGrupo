@@ -15,7 +15,7 @@ public class AlertasController : ControllerBase
 
     private async Task<List<AlertaBanco>> Sincronizar()
     {
-        var alertas = await db.Alertas.Include(a => a.Contramedidas).ToListAsync();
+        var alertas = await db.Alertas.Include(a => a.Contramedidas).ThenInclude(c => c.Movimento).ToListAsync();
         var estoques = await db.Estoques.AsNoTracking().Include(e => e.Item).Include(e => e.Localizacao).ToListAsync();
         var baixos = estoques.Where(e => e.Item.StatusIt == "A" && e.Localizacao.StatusL == "A" && e.EMinimo > 0 && e.Saldo < e.EMinimo).ToList();
         var chaves = new HashSet<string>();
@@ -64,8 +64,53 @@ public class AlertasController : ControllerBase
         }
         return alertas;
     }
-    private static IEnumerable<AlertaBanco> Ordenar(List<AlertaBanco> a) =>
-        a.OrderByDescending(x => x.Estado == "aberto").ThenByDescending(x => x.Gravidade == "critico").ThenByDescending(x => x.Id);
+    private async Task<IActionResult> Resposta(List<AlertaBanco> alertas)
+    {
+        var ids = alertas.Where(a => a.IdInventario.HasValue).Select(a => a.IdInventario!.Value).Distinct().ToArray();
+        var inventarios = await db.Inventarios.AsNoTracking().Where(i => ids.Contains(i.Idinventario))
+            .ToDictionaryAsync(i => i.Idinventario);
+        var idsFuncionarios = inventarios.Values.Select(i => i.Idfuncionario).Distinct().ToArray();
+        var funcionarios = (await db.Funcionarios.AsNoTracking().Where(f => idsFuncionarios.Contains(f.Idfuncionario))
+            .Select(f => new { f.Idfuncionario, f.NomeFu }).ToListAsync()).ToLookup(f => f.Idfuncionario, f => f.NomeFu);
+        return Ok(alertas.OrderByDescending(x => x.Estado == "aberto").ThenByDescending(x => x.Gravidade == "critico")
+            .ThenByDescending(x => x.Id).Select(a =>
+            {
+                var inv = a.IdInventario.HasValue ? inventarios.GetValueOrDefault(a.IdInventario.Value) : null;
+                var ajusteDisponivel = a.Estado == "aberto" && inv?.StatusI == "P" && inv.DatahoraFim == null
+                    && a.Diferenca.HasValue && a.Diferenca.Value != 0;
+                long? quantidadePendente = ajusteDisponivel
+                    ? Math.Abs(a.Diferenca!.Value) - a.Contramedidas.Sum(c => (long)(c.Movimento?.Quantidade ?? 0))
+                    : null;
+                return new {
+                    a.Id, a.Chave, a.Tipo, a.Gravidade, a.Estado, a.DetectadoEm, a.ResolvidoEm, a.MotivoEncerramento,
+                    a.Titulo, a.Descricao, a.IdItem, a.IdLocalizacao, a.Endereco, a.Unidade, a.Saldo, a.Minimo, a.Maximo,
+                    a.IdInventario, a.IdDivergencia, a.SaldoSistema, a.QuantidadeContada, a.Diferenca, a.ObservacaoInventario,
+                    ajusteDisponivel, quantidadePendente,
+                    responsavelSugerido = inv == null ? null : funcionarios[inv.Idfuncionario].FirstOrDefault(),
+                    estanteBloqueada = inv?.StatusI == "P" && inv.DatahoraFim == null,
+                    contramedidas = a.Contramedidas.OrderByDescending(c => c.Id).Select(c => new {
+                       c.Id, c.IdAlerta, c.Descricao, c.Responsavel, c.Tipo, dataRegistro = c.RegistradaEm,
+                       quantidade = c.Movimento?.Quantidade
+                    })
+                };
+            }).ToList());
+    }
+
+    [HttpGet("movimentos-inventario")]
+    public async Task<IActionResult> MovimentosInventario()
+    {
+        var rows = await (from m in db.Set<ContramedidaMovimento>().AsNoTracking()
+            join c in db.Contramedidas.AsNoTracking() on m.IdContramedida equals c.Id
+            join a in db.Alertas.AsNoTracking() on c.IdAlerta equals a.Id
+            join i in db.Items.AsNoTracking() on a.IdItem equals i.Iditem
+            orderby c.RegistradaEm descending, c.Id descending
+            select new {
+                idContramedida = c.Id, idAlerta = a.Id, idInventario = a.IdInventario, a.IdItem,
+                descricaoItem = i.DescricaoItem, a.IdLocalizacao, a.Endereco, c.Tipo, m.Quantidade, a.Unidade,
+                dataRegistro = c.RegistradaEm, c.Responsavel, c.Descricao
+            }).ToListAsync();
+        return Ok(rows);
+    }
 
     [HttpPost("sincronizar")]
     public async Task<IActionResult> Listar()
@@ -73,35 +118,108 @@ public class AlertasController : ControllerBase
         await using var tx = await db.Database.BeginTransactionAsync(IsolationLevel.Serializable);
         var a = await Sincronizar();
         await db.SaveChangesAsync(); await tx.CommitAsync();
-        return Ok(Ordenar(a));
+        return await Resposta(a);
     }
     [HttpPost("{id}/contramedidas")]
     public async Task<IActionResult> Contramedida(int id, AcaoAlerta dto)
     {
         if (string.IsNullOrWhiteSpace(dto.Descricao) || dto.Descricao.Length > 600 ||
-            string.IsNullOrWhiteSpace(dto.Responsavel) || dto.Responsavel.Length > 100 || dto.Situacao is not ("planejada" or "executada"))
-            return BadRequest("Informe ação, responsável e situação válidos.");
+            string.IsNullOrWhiteSpace(dto.Responsavel) || dto.Responsavel.Length > 100 ||
+            dto.Tipo is not ("entrada" or "saida"))
+            return BadRequest("Informe a descrição, o responsável e o tipo da contramedida.");
+
         await using var tx = await db.Database.BeginTransactionAsync(IsolationLevel.Serializable);
-        var a = await Sincronizar();
-        var alerta = a.FirstOrDefault(x => x.Id == id && x.Estado == "aberto");
-        if (alerta == null) return Conflict("Alerta não está mais aberto.");
-        alerta.Contramedidas.Add(new ContramedidaBanco { Descricao = dto.Descricao.Trim(), Responsavel = dto.Responsavel.Trim(),
-            Prazo = dto.Prazo, Situacao = dto.Situacao, RegistradaEm = DateTime.Now });
-        await db.SaveChangesAsync(); await tx.CommitAsync();
-        return Ok(Ordenar(a));
+        var alertas = await Sincronizar();
+        var alerta = alertas.FirstOrDefault(x => x.Id == id);
+        if (alerta == null) return NotFound("Alerta não encontrado.");
+        var descricao = dto.Descricao.Trim();
+        var responsavel = dto.Responsavel.Trim();
+        var chave = dto.ChaveOperacao.HasValue && dto.ChaveOperacao.Value != Guid.Empty ? dto.ChaveOperacao.Value.ToString("D") : null;
+
+        if (chave != null)
+        {
+            var anterior = await db.Set<ContramedidaMovimento>().AsNoTracking().Include(m => m.Contramedida)
+                .SingleOrDefaultAsync(m => m.ChaveOperacao == chave);
+            if (anterior != null)
+            {
+                var medida = anterior.Contramedida;
+                if (medida.IdAlerta != id || medida.Tipo != dto.Tipo || medida.Responsavel != responsavel ||
+                    medida.Descricao != descricao || anterior.Quantidade != dto.Quantidade)
+                    return Conflict("Este código já foi usado com outros dados. Atualize o alerta.");
+                await db.SaveChangesAsync(); await tx.CommitAsync();
+                return await Resposta(alertas);
+            }
+        }
+
+        if (alerta.Estado != "aberto") return Conflict("Alerta não está mais aberto.");
+        var inventario = alerta.IdInventario.HasValue ? await db.Inventarios.FindAsync(alerta.IdInventario.Value) : null;
+        var pendente = alerta.Tipo == "divergencia_inventario" && inventario?.StatusI == "P" && inventario.DatahoraFim == null;
+        var contramedida = new ContramedidaBanco { Descricao = descricao, Responsavel = responsavel,
+            Tipo = dto.Tipo, RegistradaEm = DateTime.Now };
+        if (pendente)
+        {
+            if (await db.Database.SqlQueryRaw<long>(
+                "SELECT COUNT(*) AS Value FROM information_schema.TRIGGERS WHERE TRIGGER_SCHEMA = DATABASE() AND EVENT_OBJECT_TABLE = 'estoque'").SingleAsync() > 0)
+                return Conflict("Há triggers no estoque. Alinhe a atualização do saldo antes de registrar o ajuste.");
+            if (chave == null || !dto.Quantidade.HasValue || dto.Quantidade.Value <= 0)
+                return BadRequest("Informe uma quantidade inteira positiva para o ajuste.");
+            if (!alerta.Diferenca.HasValue || alerta.Diferenca.Value == 0 || !alerta.SaldoSistema.HasValue ||
+                !alerta.QuantidadeContada.HasValue)
+                return Conflict("A divergência não tem referência de estoque suficiente para ajuste.");
+            var tipoEsperado = alerta.Diferenca.Value > 0 ? "entrada" : "saida";
+            if (dto.Tipo != tipoEsperado) return BadRequest("O tipo da correção deve acompanhar a diferença apurada.");
+            var estoque = await db.Estoques.SingleOrDefaultAsync(e => e.Iditem == alerta.IdItem && e.Idlocalizacao == alerta.IdLocalizacao);
+            if (estoque == null) return Conflict("O vínculo de estoque auditado não foi encontrado.");
+            var aplicado = alerta.Contramedidas.Sum(c => (long)(c.Movimento?.Quantidade ?? 0));
+            var sinal = tipoEsperado == "entrada" ? 1 : -1;
+            var alvo = (long)alerta.QuantidadeContada.Value;
+            var saldo = (long)estoque.Saldo;
+            if (saldo != (long)alerta.SaldoSistema.Value + sinal * aplicado)
+                return Conflict("O saldo mudou fora deste inventário. Não foi aplicado outro ajuste.");
+            var restante = sinal * (alvo - saldo);
+            if (restante <= 0 || dto.Quantidade.Value > restante)
+                return BadRequest("A quantidade ultrapassa a diferença pendente.");
+            estoque.Saldo = checked((uint)(saldo + sinal * (long)dto.Quantidade.Value));
+            contramedida.Movimento = new ContramedidaMovimento { ChaveOperacao = chave, Quantidade = dto.Quantidade.Value };
+            if (estoque.Saldo == alvo)
+            {
+                alerta.Estado = "resolvido"; alerta.ResolvidoEm = DateTime.Now;
+                alerta.MotivoEncerramento = "Saldo reconciliado pelas contramedidas do inventário.";
+            }
+        }
+        else if (dto.Quantidade != null || chave != null)
+            return Conflict("Este alerta não autoriza movimentar saldo pelo inventário.");
+
+        alerta.Contramedidas.Add(contramedida);
+        try
+        {
+            await db.SaveChangesAsync();
+            if (pendente && alerta.Estado == "resolvido")
+            {
+                await InventarioController.FinalizarSeRegularizado(db, inventario!.Idinventario);
+                await db.SaveChangesAsync();
+            }
+            await tx.CommitAsync();
+        }
+        catch (DbUpdateException) { return Conflict("O ajuste não foi gravado. Atualize o alerta antes de tentar novamente."); }
+        return await Resposta(alertas);
     }
+
     [HttpPost("{id}/encerrar")]
     public async Task<IActionResult> Encerrar(int id, EncerrarAlerta dto)
     {
         if (string.IsNullOrWhiteSpace(dto.Motivo) || dto.Motivo.Length > 600) return BadRequest("Informe o resultado da conferência.");
         await using var tx = await db.Database.BeginTransactionAsync(IsolationLevel.Serializable);
-        var a = await Sincronizar();
-        var alerta = a.FirstOrDefault(x => x.Id == id && x.Estado == "aberto" && x.Tipo == "divergencia_inventario");
-        if (alerta == null || !alerta.Contramedidas.Any(c => c.Situacao == "executada")) return Conflict("Registre contramedida executada antes de encerrar.");
+        var alertas = await Sincronizar();
+        var alerta = alertas.FirstOrDefault(x => x.Id == id && x.Estado == "aberto" && x.Tipo == "divergencia_inventario");
+        if (alerta == null || !alerta.Contramedidas.Any(c => c.Tipo is "entrada" or "saida"))
+            return Conflict("Registre uma contramedida antes de encerrar.");
+        if (alerta.IdInventario.HasValue && await db.Inventarios.AnyAsync(i => i.Idinventario == alerta.IdInventario.Value && i.DatahoraFim == null))
+            return Conflict("Uma divergência de inventário em andamento precisa ser regularizada pelo ajuste de estoque.");
         alerta.Estado = "resolvido"; alerta.ResolvidoEm = DateTime.Now; alerta.MotivoEncerramento = dto.Motivo.Trim();
         await db.SaveChangesAsync(); await tx.CommitAsync();
-        return Ok(Ordenar(a));
+        return await Resposta(alertas);
     }
 }
-public record AcaoAlerta(string Descricao, string Responsavel, DateOnly? Prazo, string Situacao);
+public record AcaoAlerta(string Descricao, string Responsavel, string Tipo, int? Quantidade, Guid? ChaveOperacao);
 public record EncerrarAlerta(string Motivo);

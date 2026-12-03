@@ -327,11 +327,11 @@ export class Painel implements OnDestroy {
     }
 
     status(slot: Posicao): string {
-        return { good: 'Em dia', low: 'Requer atenção', empty: 'Sem saldo / vazia', review: 'Em inventário' }[this.planta.situacao(slot)];
+        return { good: 'Em dia', low: 'Abaixo do mínimo local', critical: 'Abaixo do mínimo total', empty: 'Sem saldo / vazia', review: 'Em inventário' }[this.planta.situacao(slot)];
     }
 
     tag(slot: Posicao): string {
-        return { good: 'ok', low: 'bad', empty: 'neutral', review: 'warn' }[this.planta.situacao(slot)];
+        return { good: 'ok', low: 'warn', critical: 'bad', empty: 'neutral', review: 'warn' }[this.planta.situacao(slot)];
     }
 
     // Selecionar uma estante não abre a ficha: apenas atualiza os dados ao lado.
@@ -465,11 +465,13 @@ export class Painel implements OnDestroy {
             }
         }
     }
-    entryLabel(qty: number, stock: number, min: number): string {
-        return qty === 0 ? 'Zerado' : stock < min ? 'Abaixo do mínimo' : 'Regular';
+    entryStatus(p: Conteudo, rack: Posicao) {
+        return this.planta.situacaoConteudo(p, rack);
     }
-    entryTag(qty: number, stock: number, min: number): string {
-        return qty === 0 ? 'neutral' : stock < min ? 'warn' : 'ok';
+
+    entryLabel(p: Conteudo, rack: Posicao): string {
+        return { good: 'Regular', low: 'Abaixo do mínimo local', critical: 'Abaixo do mínimo total',
+            empty: 'Zerado', review: 'Em inventário' }[this.entryStatus(p, rack)];
     }
 
     applyRackCount(reset = false): void {

@@ -94,13 +94,14 @@
                             <button type="button" class="address-tile has-estante"
                                     [class.good]="planta.situacao(slot) === 'good'"
                                     [class.low]="planta.situacao(slot) === 'low'"
+                                    [class.critical]="planta.situacao(slot) === 'critical'"
                                     [class.empty]="planta.situacao(slot) === 'empty'"
                                     [class.review]="planta.situacao(slot) === 'review'"
                                     [class.chosen]="slot.idlocalizacao === selected?.idlocalizacao"
                                     [class.search-match]="match(slot)"
                                     [attr.data-rack-id]="slot.idlocalizacao"
                                     [style.grid-row]="slot.r" [style.grid-column]="slot.c"
-                                    [attr.aria-label]="'Estante ' + displayName(slot) + ', ' + rackName(slot) + ', ID ' + slot.idlocalizacao"
+                                    [attr.aria-label]="'Estante ' + displayName(slot) + ', ' + rackName(slot) + ', ID ' + slot.idlocalizacao + ', ' + status(slot)"
                                     [title]="displayName(slot) + ' · ' + rackName(slot) + ' · #' + slot.idlocalizacao + ' · ' + status(slot)"
                                     [attr.aria-pressed]="slot.idlocalizacao === selected?.idlocalizacao"
                                     (click)="selectPosition(slot)">
@@ -113,7 +114,7 @@
                                         <span class="rack-mini-count">{{ slot.contents.length }} {{ slot.contents.length === 1 ? 'item' : 'itens' }}</span>
                                     }
                                 }
-                                <span class="mini-corner">{{ planta.situacao(slot) === 'low' ? '!' : planta.situacao(slot) === 'review' ? '~' : '' }}</span>
+                                <span class="mini-corner">{{ planta.situacao(slot) === 'critical' || planta.situacao(slot) === 'low' ? '!' : planta.situacao(slot) === 'review' ? '~' : '' }}</span>
                             </button>
                         } @else if (planta.showBlocked) {
                             <div class="address-tile has-estante masked"
@@ -128,7 +129,8 @@
                 </div>
                 </div>
                 <div class="storage-legend">
-                    <span><i class="led good"></i> Com saldo</span><span><i class="led low"></i> Abaixo do mínimo</span>
+                    <span><i class="led good"></i> Com saldo</span><span><i class="led low"></i> Abaixo do mínimo local</span>
+                    <span><i class="led critical"></i> Abaixo do mínimo total</span>
                     <span><i class="led empty"></i> Sem saldo / vazio</span><span><i class="led review"></i> Em inventário</span>
                     <span><i class="map-legend-mask"></i> Sem posição (corredor / parede)</span>
                 </div>
@@ -159,7 +161,7 @@
                     <div class="console-field"><label>Situação</label><span class="tag" [ngClass]="tag(current)">{{ status(current) }}</span></div>
                 </div>
                 <div class="console-actions"><button class="btn primary" (click)="openRack(current)">Ficha da estante</button>
-                    <button class="btn" type="button" routerLink="/entradas" [queryParams]="{ grupo: group.key, estante: current.idlocalizacao }">Adicionar entrada</button></div>
+                    <button class="btn" type="button" routerLink="/entradas" [disabled]="planta.estanteEmInventario(current)" [queryParams]="{ grupo: group.key, estante: current.idlocalizacao }">Adicionar entrada</button></div>
             } @else {
                 <div class="console-head teal-head"><strong>POSIÇÃO SELECIONADA</strong></div>
                 <div class="console-body">
@@ -264,8 +266,8 @@
                             } @else if (rackView === 'grid') {
                                 <div class="position-grid">
                                     @for (p of entries; track entryKey(p)) {
-                                        <div class="position-box" [class.rack-keyboard-selected]="isFocusedEntry(p)">
-                                            <div class="position-head"><strong>Posição {{ pad(p.position) }}</strong><span class="tag" [ngClass]="entryTag(p.qty, p.minimoLocal !== undefined ? p.qty : p.item.stock, p.minimoLocal ?? p.item.min)">{{ entryLabel(p.qty, p.minimoLocal !== undefined ? p.qty : p.item.stock, p.minimoLocal ?? p.item.min) }}</span></div>
+                                        <div class="position-box" [ngClass]="'entry-' + entryStatus(p, sl)" [class.rack-keyboard-selected]="isFocusedEntry(p)">
+                                            <div class="position-head"><strong>Posição {{ pad(p.position) }}</strong><span class="tag" [ngClass]="'entry-' + entryStatus(p, sl)">{{ entryLabel(p, sl) }}</span></div>
                                             <div class="mini">Prateleira {{ p.level }} · {{ rackName(sl) }}</div>
                                             <div class="material-name">{{ p.item.name }}</div><div class="qty">{{ p.qty }} {{ p.item.unit }}</div>
                                             <div class="rack-card-footer"><span class="statusline">{{ p.item.code }} · {{ p.item.category }}</span>
@@ -279,7 +281,7 @@
                                     <thead><tr><th>Prat.</th><th>Pos.</th><th>ID</th><th>Material</th><th>Tipo</th><th>Saldo local</th><th>Situação</th><th>Ficha</th></tr></thead>
                                     <tbody>
                                         @for (p of entries; track entryKey(p)) {
-                                            <tr [class.rack-keyboard-selected]="isFocusedEntry(p)"><td>{{ p.level }}</td><td>{{ p.position }}</td><td class="code">{{ p.item.code }}</td><td><strong>{{ p.item.name }}</strong></td><td>{{ p.item.category }}</td><td>{{ p.qty }} {{ p.item.unit }}</td><td><span class="tag" [ngClass]="entryTag(p.qty, p.minimoLocal !== undefined ? p.qty : p.item.stock, p.minimoLocal ?? p.item.min)">{{ entryLabel(p.qty, p.minimoLocal !== undefined ? p.qty : p.item.stock, p.minimoLocal ?? p.item.min) }}</span></td><td><button class="btn small" type="button" [attr.data-rack-entry]="entryKey(p)" (click)="abrirFichaItem(p)">Ficha</button></td></tr>
+                                            <tr [class.rack-keyboard-selected]="isFocusedEntry(p)"><td>{{ p.level }}</td><td>{{ p.position }}</td><td class="code">{{ p.item.code }}</td><td><strong>{{ p.item.name }}</strong></td><td>{{ p.item.category }}</td><td>{{ p.qty }} {{ p.item.unit }}</td><td><span class="tag" [ngClass]="'entry-' + entryStatus(p, sl)">{{ entryLabel(p, sl) }}</span></td><td><button class="btn small" type="button" [attr.data-rack-entry]="entryKey(p)" (click)="abrirFichaItem(p)">Ficha</button></td></tr>
                                         }
                                     </tbody>
                                 </table></div>
@@ -301,7 +303,7 @@
                         <small class="hint">{{ sl.shelfCount == null ? 'Segue o padrão geral' : 'Configuração individual' }} · gestor {{ planta.modoApi ? '(MySQL)' : '(simulação)' }}</small>
                     </div>
                 </div>
-                <button class="btn primary" type="button" routerLink="/entradas" [queryParams]="{ grupo: group.key, estante: sl.idlocalizacao, prateleira: level }">Adicionar entrada</button>
+                <button class="btn primary" type="button" routerLink="/entradas" [disabled]="planta.estanteEmInventario(sl)" [queryParams]="{ grupo: group.key, estante: sl.idlocalizacao, prateleira: level }">Adicionar entrada</button>
                 <button class="btn" (click)="closeRack()">Fechar</button>
             </div>
         </div>
@@ -312,5 +314,6 @@
 @if (fichaItem && fichaOrigem && rack) {
     <app-ficha-item [item]="fichaItem" [grupoKey]="group.key" [idEstante]="rack.idlocalizacao"
                     [prateleira]="fichaOrigem.level" [posicao]="fichaOrigem.position" [idLocalizacao]="fichaOrigem.idLocalizacao"
+                    [bloqueadoInventario]="planta.localEmInventario(fichaOrigem.idLocalizacao, rack)"
                     (fechar)="fecharFichaItem()"/>
 }

@@ -1,5 +1,6 @@
 ﻿using System;
 using System.Collections.Generic;
+using System.ComponentModel.DataAnnotations.Schema;
 
 namespace Api_Almoxarifado.Models;
 
@@ -17,6 +18,12 @@ public partial class Item
     public string Unidade { get; set; } = null!;
 
     public string StatusIt { get; set; } = null!;
+
+    [Column("i_minimo")]
+    public int IMinimo { get; set; }
+
+    [Column("i_maximo")]
+    public int IMaximo { get; set; }
 
     public virtual ICollection<Entradum> Entrada { get; set; } = new List<Entradum>();
 

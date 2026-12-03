@@ -99,7 +99,7 @@ public class PlantaController : ControllerBase
     public async Task<IActionResult> Get()
     {
         var config = await db.Plantas.AsNoTracking().SingleOrDefaultAsync(p => p.Id == 1);
-        var inventarios = await db.Inventarios.AsNoTracking().Where(i => i.DatahoraFim == null).Select(i => i.Idlocalizacao).ToListAsync();
+        var inventarios = await db.LocalizacoesBloqueadas().OrderBy(id => id).ToListAsync();
         var planta = Ler(config);
         return Ok(new { revisao = config?.Revisao ?? 0, planta, inventarios });
     }

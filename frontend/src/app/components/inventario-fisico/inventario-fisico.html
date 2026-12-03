@@ -1,0 +1,193 @@
+<div class="path">Sistema /
+  @if (emConsulta) { <a routerLink="/conferencia">Inventário Físico</a> / <em>Contagem</em> }
+  @else { <em>Inventário Físico</em> }
+</div>
+
+@if (erro) { <p class="note inv-error" role="alert">{{ erro }}</p> }
+@if (aviso) { <p class="note" role="status">{{ aviso }}</p> }
+@if (carregando) { <p class="note" role="status">Consultando inventário…</p> }
+
+@if (!emConsulta) {
+  <section class="panel">
+    <div class="panel-head">
+      <div>
+        <h1 class="panel-title">Inventário físico</h1>
+        <p>Selecione no mapa as estantes que passarão pela auditoria.</p>
+      </div>
+      <button class="btn small" type="button" (click)="recarregar()" [disabled]="carregando || salvando">Atualizar</button>
+    </div>
+    <div class="panel-pad">
+      @if (planta.erroBanco) { <p class="note">{{ planta.erroBanco }}</p> }
+      @else if (!planta.plantaGerada) { <p class="note">Gere o layout no Painel antes de escolher as estantes.</p> }
+      <div class="inv-filtros">
+        <div class="field">
+          <label for="responsavelInventario">Responsável pela contagem</label>
+          <select id="responsavelInventario" class="select" [(ngModel)]="idFuncionario" [disabled]="carregando || salvando">
+            <option [ngValue]="null">Selecione</option>
+            @for (f of funcionarios; track f.idFuncionario + ':' + f.idSetor) {
+              @if (f.statusFu === 'A') { <option [ngValue]="f.idFuncionario">{{ f.nomeFu }} · #{{ f.idFuncionario }}</option> }
+            }
+          </select>
+        </div>
+        <div class="field">
+          <span class="inv-label">Estantes a auditar</span>
+          <button type="button" class="btn" (click)="abrirMapa()" [disabled]="carregando || salvando || !planta.plantaGerada">
+            {{ selecionadas.size ? selecionadas.size + ' selecionada(s) · Editar' : 'Selecionar no mapa' }}
+          </button>
+        </div>
+        <button type="button" class="btn primary" (click)="iniciar()"
+                [disabled]="carregando || salvando || !idFuncionario || !selecionadas.size || !planta.plantaGerada">Iniciar contagem</button>
+      </div>
+    </div>
+    <div class="table-scroller">
+      <table class="table">
+        <thead><tr><th>ID</th><th>Escopo</th><th>Responsável</th><th>Início</th><th>Fim</th><th>Status</th><th>Divergências</th><th>Ações</th></tr></thead>
+        <tbody>
+          @for (i of inventarios; track i.idInventario) {
+            <tr>
+              <td class="code">#{{ i.idInventario }}</td>
+              <td>{{ quantidadeEstantes(i) ? quantidadeEstantes(i) + ' estante(s) / endereço(s)' : 'Localização #' + i.idLocalizacao }}</td>
+              <td>{{ nomeFuncionario(i.idFuncionario) }}</td>
+              <td>{{ i.dataInicio | date:'dd/MM/yyyy HH:mm' }}</td>
+              <td>{{ i.dataFim ? (i.dataFim | date:'dd/MM/yyyy HH:mm') : '—' }}</td>
+              <td>{{ nomeStatus(i.status) }}</td>
+              <td>{{ i.divergencias.length }}</td>
+              <td><a class="btn small" [routerLink]="['/conferencia','contagem',i.idInventario]">
+                {{ i.status === 'A' ? 'Retomar' : 'Ver contagem' }}
+              </a></td>
+            </tr>
+          } @empty {
+            @if (!carregando && !erro) { <tr><td colspan="8" class="empty-state">Nenhum inventário registrado.</td></tr> }
+          }
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <dialog #mapa class="inv-mapa" aria-labelledby="mapaInventarioTitulo" (close)="aoFecharMapa()">
+    <header class="dialog-head"><span id="mapaInventarioTitulo">Selecionar estantes para o inventário</span>
+      <button type="button" aria-label="Fechar mapa" (click)="fecharMapa(false)">×</button>
+    </header>
+    <div class="dialog-body">
+      <p class="hint">Selecione uma ou mais estantes. Estantes em auditoria aparecem em amarelo e não podem ser selecionadas.</p>
+      <div class="field inv-seletor-grupo">
+        <label for="grupoInventario">Grupo do mapa</label>
+        <select class="select" id="grupoInventario" [(ngModel)]="grupoKey">
+          @for (g of planta.groups; track g.key) { <option [value]="g.key">{{ g.name }}</option> }
+        </select>
+      </div>
+      @if (grupo; as g) {
+        <div class="inv-mapa-viewport">
+          <div class="inv-grid" [style.grid-template-columns]="'repeat(' + g.cols + ', 90px)'"
+               [style.grid-template-rows]="'repeat(' + g.rows + ', 60px)'">
+            @for (e of g.slots; track e.idlocalizacao) {
+              @if (!e.blocked) {
+                <button type="button" [class]="'address-tile inv-tile ' + (bloqueada(g, e) ? 'review' : planta.situacao(e))"
+                        [class.chosen]="selecionada(g, e)" [disabled]="!elegivel(g, e)"
+                        [style.grid-row]="e.r" [style.grid-column]="e.c"
+                        [attr.aria-pressed]="selecionada(g, e)"
+                        [attr.aria-label]="'Estante ' + nomeEstante(e) + ', ID ' + e.idlocalizacao + (bloqueada(g, e) ? ', em inventário' : '')"
+                        [title]="nomeEstante(e) + ' · #' + e.idlocalizacao"
+                        (click)="alternar(g, e)">
+                  <span class="tile-position">{{ planta.numeracaoEstantes ? planta.numeroVisual(g, e) : nomeEstante(e) }}</span>
+                  <small>{{ selecionada(g, e) ? '✓ Selecionada' : '#' + e.idlocalizacao }}</small>
+                </button>
+              } @else if (planta.showBlocked) {
+                <div class="address-tile masked inv-tile" [style.grid-row]="e.r" [style.grid-column]="e.c">Vazio</div>
+              }
+            }
+          </div>
+        </div>
+      }
+    </div>
+    <footer class="dialog-actions">
+      <span aria-live="polite">{{ selecionadas.size }} estante(s) selecionada(s)</span>
+      <button type="button" class="btn" (click)="fecharMapa(false)">Cancelar</button>
+      <button type="button" class="btn primary" (click)="fecharMapa(true)">Confirmar seleção</button>
+    </footer>
+  </dialog>
+} @else if (inventario; as i) {
+  <section class="panel">
+    <div class="panel-head">
+      <div><h1 class="panel-title">Contagem #{{ i.idInventario }}</h1><p>{{ nomeStatus(i.status) }}</p></div>
+      <a class="btn small" routerLink="/conferencia">Voltar ao inventário</a>
+    </div>
+    <div class="panel-pad inv-contagem">
+      @if (i.status === 'P') {
+        <p class="note inv-bloqueio">As estantes continuam bloqueadas. Registre todas as contramedidas do inventário em <a routerLink="/divergencias">Alertas</a>.</p>
+        <button type="button" class="btn small" (click)="recarregar()" [disabled]="carregando">Atualizar situação</button>
+      } @else if (editavel) {
+        <p class="note inv-bloqueio">As estantes estão bloqueadas para entrada e saída. Informe a quantidade física de cada item, inclusive zero se não houver saldo físico.</p>
+      }
+      @if (!editavel && !i.contagens?.length && i.divergencias.length) {
+        <p class="note">Inventário antigo: só as divergências foram armazenadas. Não há fotografia completa da contagem.</p>
+        <div class="table-scroller">
+          <table class="table">
+            <thead><tr><th>ID do item</th><th>Localização</th><th>Saldo na posição</th><th>Contagem física</th><th>Observação</th></tr></thead>
+            <tbody>
+              @for (d of i.divergencias; track d.id) {
+                <tr><td class="code">#{{ d.idItem }}</td><td>#{{ d.idLocalizacao }}</td><td>{{ d.saldoSistema ?? '—' }}</td>
+                  <td>{{ d.saldoFisico }}</td><td>{{ d.observacao || '—' }}</td></tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      } @else if (estantesContagem.length) {
+        <div class="field inv-seletor-grupo">
+          <label for="estanteContagem">Estante da contagem</label>
+          <select class="select" id="estanteContagem" [ngModel]="estanteAtiva"
+                  (ngModelChange)="selecionarEstante($event)">
+            @for (e of estantesContagem; track e.chave) { <option [value]="e.chave">{{ e.nome }}</option> }
+          </select>
+        </div>
+        <div class="inv-abas" role="tablist" aria-label="Prateleiras" (keydown)="navegarAbas($event)">
+          @for (andar of andares; track andar; let idx = $index) {
+            <button class="btn small" [class.primary]="andarAtivo === andar" type="button" role="tab"
+                    [id]="'prateleira-aba-' + idx" [tabIndex]="andarAtivo === andar ? 0 : -1"
+                    [attr.aria-selected]="andarAtivo === andar" aria-controls="prateleira-painel"
+                    (click)="andarAtivo = andar">Prateleira {{ andar }}</button>
+          }
+        </div>
+        <div class="table-scroller" role="tabpanel" id="prateleira-painel"
+             [attr.aria-labelledby]="'prateleira-aba-' + andares.indexOf(andarAtivo)">
+          <table class="table">
+            <thead><tr><th>ID do item</th><th>Material</th><th>Área</th><th>Saldo na posição</th><th>Saldo total no sistema</th><th>Contagem física</th><th>Observação</th></tr></thead>
+            <tbody>
+              @for (linha of linhas; track linha.idLocalizacao + ':' + linha.idItem) {
+                <tr [class.inv-diferenca]="linha.saldoFisico !== null && linha.saldoFisico !== linha.saldoSistema">
+                  <td class="code">#{{ linha.idItem }}</td>
+                  <td>{{ linha.descricaoItem }}</td>
+                  <td>Prateleira {{ andarAtivo }} / Posição {{ linha.posicao }}</td>
+                  <td>{{ linha.saldoSistema }}</td>
+                  <td>{{ linha.saldoTotal }}</td>
+                  <td>
+                    @if (editavel) {
+                      <input class="inv-saldo" type="number" min="0" max="2147483647" step="1" [(ngModel)]="linha.saldoFisico"
+                             (ngModelChange)="sujo = true" [disabled]="salvando"
+                             [attr.aria-label]="'Contagem física de ' + linha.descricaoItem + ', posição ' + linha.posicao" />
+                    } @else { {{ linha.saldoFisico ?? '—' }} }
+                  </td>
+                  <td>
+                    @if (editavel) {
+                      <input type="text" maxlength="500" [(ngModel)]="linha.observacao" (ngModelChange)="sujo = true"
+                             [disabled]="salvando" [attr.aria-label]="'Observação de ' + linha.descricaoItem + ', posição ' + linha.posicao" />
+                    } @else { {{ linha.observacao || '—' }} }
+                  </td>
+                </tr>
+              } @empty { <tr><td colspan="7" class="empty-state">Nenhum material registrado nesta prateleira.</td></tr> }
+            </tbody>
+          </table>
+        </div>
+      } @else {
+        <p class="empty-state">Não há linhas de contagem disponíveis para este registro.</p>
+      }
+      @if (editavel) {
+        <div class="inv-acoes">
+          <button type="button" class="btn" (click)="salvar(false)" [disabled]="salvando">Salvar rascunho</button>
+          <button type="button" class="btn primary" (click)="salvar(true)" [disabled]="salvando">Concluir contagem</button>
+          <button type="button" class="btn danger" (click)="cancelar()" [disabled]="salvando">Cancelar inventário</button>
+        </div>
+      }
+    </div>
+  </section>
+}

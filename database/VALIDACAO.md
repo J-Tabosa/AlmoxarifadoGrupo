@@ -22,3 +22,8 @@ Não use produção. Faça backup, aplique os scripts na ordem e confira a estru
 
 ## Regressão: catálogo e entrada pelo Painel
 Cadastre um item ativo sem localização. Confirme que GET /api/Item inclui o registro com estoque vazio e que Item e o modal de entrada o exibem sem clicar para forçar atualização. Clique Nova entrada, depois teste Adicionar entrada da estante e da prateleira: os campos devem ser preenchidos de acordo com o atalho. Complete funcionário, fornecedor, lote, quantidade e posição. Confira a gravação no MySQL. Após registrar, o formulário não deve reintroduzir o item/posição do atalho anterior. Confirme o saldo e a ficha da estante ao retornar ao Painel. Nenhuma alteração SQL é necessária para esta correção além das migrações já previstas.
+
+## Inventário físico (07)
+
+- Instalação nova e atualização a partir do esquema 06 validada em MySQL 8.4.13. A migração foi reaplicada sobre a base de teste; conservou saldo, ID, rascunho de inventário aberto e o registro antigo de contramedida.
+- Para validar o fluxo de API e banco juntos, use a base **descartável** da sua máquina (não a base de trabalho). O script `python database/testar_inventario_fisico.py --help` descreve os argumentos. Cobre bloqueio de endereços, movimentações fora da auditoria, ajustes parciais, idempotência e liberação.

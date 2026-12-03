@@ -28,6 +28,8 @@ namespace Api_Almoxarifado.Controllers
                     descricaoItem = i.DescricaoItem,
                     Unidade = i.Unidade,
                     statusIt = i.StatusIt,
+                    IMinimo = i.IMinimo,
+                    IMaximo = i.IMaximo,
 
                     Categoria = i.Categoria != null ? i.Categoria.Tipo : null,
 
@@ -62,6 +64,8 @@ namespace Api_Almoxarifado.Controllers
                     descricaoItem = i.DescricaoItem,
                     Unidade = i.Unidade,
                     statusIt = i.StatusIt,
+                    IMinimo = i.IMinimo,
+                    IMaximo = i.IMaximo,
                     Categoria = i.Categoria != null ? i.Categoria.Tipo : null,
                     Estoque = i.Estoques.Select(e => new ItemEstoqueLeituraDTO
                     {
@@ -101,7 +105,9 @@ namespace Api_Almoxarifado.Controllers
                 Idcategoria = dto.idCategoria,
                 DescricaoItem = dto.descricaoItem.Trim(),
                 Unidade = dto.Unidade,
-                StatusIt = dto.statusIt
+                StatusIt = dto.statusIt,
+                IMinimo = dto.IMinimo ?? 0,
+                IMaximo = dto.IMaximo ?? 0
             };
             foreach (var config in dto.Estoques ?? new List<ItemEstoqueConfigDTO>())
                 item.Estoques.Add(new Estoque { Idlocalizacao = config.IdLocalizacao, Saldo = 0,
@@ -122,6 +128,8 @@ namespace Api_Almoxarifado.Controllers
                 .FirstOrDefaultAsync(i => i.Iditem == id);
             if (item == null) return NotFound("Item não encontrado.");
             if (dto.idItem != 0 && dto.idItem != id) return BadRequest("O ID não pode ser alterado.");
+            dto.IMinimo ??= item.IMinimo;
+            dto.IMaximo ??= item.IMaximo;
             var erro = await ValidarCadastro(dto);
             if (erro != null) return BadRequest(erro);
             if (dto.Estoques != null)
@@ -148,6 +156,8 @@ namespace Api_Almoxarifado.Controllers
             item.DescricaoItem = dto.descricaoItem.Trim();
             item.Unidade = dto.Unidade;
             item.StatusIt = dto.statusIt;
+            item.IMinimo = dto.IMinimo.Value;
+            item.IMaximo = dto.IMaximo.Value;
             try { await _context.SaveChangesAsync(); await tx.CommitAsync(); }
             catch (DbUpdateException) { return Conflict("Não foi possível atualizar o item. Confira os vínculos do banco."); }
             return NoContent();
@@ -161,6 +171,10 @@ namespace Api_Almoxarifado.Controllers
                 return "Informe descrição, unidade e situação válidas.";
             if (!await _context.Categoria.AnyAsync(c => c.Idcategoria == dto.idCategoria))
                 return "Selecione uma categoria existente no banco.";
+            var minimoTotal = dto.IMinimo ?? 0;
+            var maximoTotal = dto.IMaximo ?? 0;
+            if (minimoTotal < 0 || maximoTotal < 0 || (maximoTotal != 0 && maximoTotal < minimoTotal))
+                return "Informe limites totais não negativos. Se definido, o máximo deve ser pelo menos o mínimo.";
             if (dto.Estoques == null) return null;
             if (dto.Estoques.Any(e => e.IdLocalizacao <= 0 || e.EMinimo < 0 || e.EMaximo < e.EMinimo) ||
                 dto.Estoques.Select(e => e.IdLocalizacao).Distinct().Count() != dto.Estoques.Count)

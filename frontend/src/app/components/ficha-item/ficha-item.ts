@@ -36,6 +36,7 @@ export class FichaItem {
   readonly prateleira = input.required<number>();
   readonly posicao = input.required<number>();
   readonly idLocalizacao = input<number>();
+  readonly bloqueadoInventario = input(false);
   readonly fechar = output<void>();
 
   get saldoTotal(): number {
