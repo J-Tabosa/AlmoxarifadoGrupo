@@ -1,11 +1,11 @@
 import { LocalizacaoModel } from '../models/localizacao.model';
 
-// Coordenadas numéricas são a fonte oficial da API. O decodificador legado
+// Sala, andar e posição são a fonte oficial da API. O decodificador legado
 // só existe para leitura de respostas antigas e não cria novos códigos.
 export function decodificarLocal(l: LocalizacaoModel): LocalizacaoModel {
   l = { ...l, statusL: l.statusL?.trim().toUpperCase() };
-  if ([l.grupoNumero, l.idEstante, l.andarNumero, l.posicaoNumero].every(n => Number.isSafeInteger(n) && n! > 0)) {
-    return { ...l, prateleira: l.andarNumero!, posicaoInterna: l.posicaoNumero! };
+  if (l.idEstante != null && l.idEstante > 0 && [l.sala, l.andar, l.posicao].every(c => /^[1-9][0-9]*$/.test(c))) {
+    return { ...l, prateleira: Number(l.andar), posicaoInterna: Number(l.posicao) };
   }
   if (!/^@[0-9A-Z]{3}$/.test(l.sala) || !/^[0-9A-Z]{4}$/.test(l.andar) ||
       !/^\d{2}[0-9A-Z]{2}$/.test(l.posicao)) return l;
@@ -18,8 +18,8 @@ export function decodificarLocal(l: LocalizacaoModel): LocalizacaoModel {
 
 export function rotuloLocal(l: LocalizacaoModel): string {
   const id = 'ID ' + l.idLocalizacao;
-  if (l.grupoNumero != null && l.idEstante != null && l.prateleira != null && l.posicaoInterna != null)
-    return id + ' · Grupo ' + l.grupoNumero + ' / Estante ' + l.idEstante +
+  if (l.grupoKey == null && l.idEstante != null && l.prateleira != null && l.posicaoInterna != null)
+    return id + ' · Grupo ' + l.sala + ' / Estante ' + l.idEstante +
       ' / Andar ' + l.prateleira + ' / Posição ' + l.posicaoInterna;
   const endereco = l.descricaoL || [l.sala, l.andar, l.posicao].filter(Boolean).join(' / ');
   return endereco ? id + ' · ' + endereco : id;

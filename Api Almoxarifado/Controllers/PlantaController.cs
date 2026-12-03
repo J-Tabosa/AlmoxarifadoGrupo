@@ -1,4 +1,5 @@
 using System.Data;
+using System.Globalization;
 using System.Text.Json;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -27,6 +28,7 @@ public class PlantaController : ControllerBase
         return p with { Groups = grupos, NextGroupNumber = p.NextGroupNumber ?? grupos.Max(g => g.Numero!.Value) + 1 };
     }
 
+    private static string Codigo(int numero) => numero.ToString(CultureInfo.InvariantCulture);
     private static int Niveis(PlantaDados p, EstantePlanta s) => s.ShelfCount ?? p.DefaultShelfCount;
     private static int Posicoes(PlantaDados p) => p.DefaultPositionCount ?? 5;
     private static IEnumerable<(GrupoPlanta G, EstantePlanta S)> Estantes(PlantaDados p) =>
@@ -114,16 +116,17 @@ public class PlantaController : ControllerBase
         var anterior = Ler(config);
         if (Validar(p, anterior) is string erro) return BadRequest(erro);
 
-        if (await db.Localizacaos.AnyAsync(l => l.GrupoNumero == null && l.StatusL == "A" && l.Sala.StartsWith("@")))
-            return Conflict("Há endereços antigos de planta sem migração numérica. Execute database/05_localizacoes_numericas.sql.");
-        var locais = await db.Localizacaos.Where(l => l.GrupoNumero != null).ToListAsync();
+        if (await db.Localizacaos.AnyAsync(l => l.IdEstante == null && l.StatusL == "A" && l.Sala.StartsWith("@")))
+            return Conflict("Há endereços antigos de planta sem migração numérica. Confira as migrações 05 e 06 em database/README.md.");
+        var locais = await db.Localizacaos.Where(l => l.IdEstante != null).ToListAsync();
         if (anterior == null && locais.Count > 0)
             return Conflict("Há endereços de planta no banco sem configuração vinculada. Eles não serão reaproveitados.");
         var ativas = Estantes(p).Where(x => !x.S.Blocked).OrderBy(x => x.G.Numero).ThenBy(x => x.S.R).ThenBy(x => x.S.C)
-            .ToDictionary(x => (x.G.Numero!.Value, x.S.Idlocalizacao));
-        var porChave = locais.ToDictionary(l => (l.GrupoNumero!.Value, l.IdEstante!.Value, l.AndarNumero!.Value, l.PosicaoNumero!.Value));
-        var remover = locais.Where(l => !ativas.TryGetValue((l.GrupoNumero!.Value, l.IdEstante!.Value), out var s) ||
-            l.AndarNumero > Niveis(p, s.S) || l.PosicaoNumero > Posicoes(p)).ToList();
+            .ToDictionary(x => (Codigo(x.G.Numero!.Value), x.S.Idlocalizacao));
+        var porChave = locais.ToDictionary(l => (l.Sala, l.IdEstante!.Value, l.Andar, l.Posicao));
+        var remover = locais.Where(l => !ativas.TryGetValue((l.Sala, l.IdEstante!.Value), out var s) ||
+            !int.TryParse(l.Andar, NumberStyles.None, CultureInfo.InvariantCulture, out var andar) || andar < 1 || andar > Niveis(p, s.S) ||
+            !int.TryParse(l.Posicao, NumberStyles.None, CultureInfo.InvariantCulture, out var posicao) || posicao < 1 || posicao > Posicoes(p)).ToList();
         var idsRemover = remover.Where(l => l.StatusL == "A").Select(l => l.Idlocalizacao).ToList();
         if (idsRemover.Count > 0 && (await db.Estoques.AnyAsync(e => idsRemover.Contains(e.Idlocalizacao)) ||
             await db.Entrada.AnyAsync(e => e.Idlocalizacao.HasValue && idsRemover.Contains(e.Idlocalizacao.Value)) ||
@@ -137,11 +140,11 @@ public class PlantaController : ControllerBase
         for (int nivel = 1; nivel <= Niveis(p, s); nivel++)
         for (int posicao = 1; posicao <= Posicoes(p); posicao++)
         {
-            if (!porChave.TryGetValue((g.Numero!.Value, s.Idlocalizacao, nivel, posicao), out var l))
+            var chave = (Sala: Codigo(g.Numero!.Value), IdEstante: s.Idlocalizacao, Andar: Codigo(nivel), Posicao: Codigo(posicao));
+            if (!porChave.TryGetValue(chave, out var l))
             {
-                l = new Localizacao { GrupoNumero = g.Numero.Value, IdEstante = s.Idlocalizacao,
-                    AndarNumero = nivel, PosicaoNumero = posicao,
-                    Sala = g.Numero.Value.ToString(), Andar = nivel.ToString(), Posicao = posicao.ToString() };
+                l = new Localizacao { Sala = chave.Sala, IdEstante = chave.IdEstante,
+                    Andar = chave.Andar, Posicao = chave.Posicao };
                 db.Localizacaos.Add(l);
             }
             l.StatusL = "A";
@@ -166,8 +169,11 @@ public class PlantaController : ControllerBase
         var s = g?.Slots.Find(s => s.Idlocalizacao == dto.IdEstante && !s.Blocked);
         if (p == null || g == null || s == null || dto.Prateleira > Niveis(p, s) || dto.Posicao > Posicoes(p))
             return Conflict("O endereço não faz parte da planta ativa.");
-        var l = await db.Localizacaos.AsNoTracking().SingleOrDefaultAsync(l => l.GrupoNumero == g.Numero &&
-            l.IdEstante == dto.IdEstante && l.AndarNumero == dto.Prateleira && l.PosicaoNumero == dto.Posicao && l.StatusL == "A");
+        var sala = Codigo(g.Numero!.Value);
+        var andar = Codigo(dto.Prateleira);
+        var posicao = Codigo(dto.Posicao);
+        var l = await db.Localizacaos.AsNoTracking().SingleOrDefaultAsync(l => l.Sala == sala &&
+            l.IdEstante == dto.IdEstante && l.Andar == andar && l.Posicao == posicao && l.StatusL == "A");
         return l == null ? Conflict("Localização não gerada. Salve a planta em Configurações.") : Ok(new { idLocalizacao = l.Idlocalizacao });
     }
 }

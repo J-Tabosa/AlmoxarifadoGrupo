@@ -61,18 +61,10 @@ CREATE TABLE `localizacao` (
   `status_l` CHAR(1) NOT NULL,
   `posicao` CHAR(4) NOT NULL,
   `descricao_l` VARCHAR(45) NULL,
-  `grupo_numero` INT NULL,
-  `id_estante` INT NULL,
-  `andar_numero` INT NULL,
-  `posicao_numero` INT NULL,
-  PRIMARY KEY (`idlocalizacao`),
-  UNIQUE KEY uq_localizacao_coordenadas (grupo_numero, id_estante, andar_numero, posicao_numero),
-  CONSTRAINT ck_localizacao_coordenadas CHECK (
-    (grupo_numero IS NULL AND id_estante IS NULL AND andar_numero IS NULL AND posicao_numero IS NULL)
-    OR (grupo_numero IS NOT NULL AND id_estante IS NOT NULL AND andar_numero IS NOT NULL AND posicao_numero IS NOT NULL
-      AND grupo_numero BETWEEN 1 AND 9999 AND id_estante BETWEEN 1 AND 46655
-      AND andar_numero BETWEEN 1 AND 30 AND posicao_numero BETWEEN 1 AND 1295)
-  )
+  -- NULL para os endereços manuais anteriores ao editor da planta.
+  id_estante INT NULL,
+  PRIMARY KEY (idlocalizacao),
+  UNIQUE KEY uq_localizacao_coordenadas (sala, id_estante, andar, posicao)
 ) ENGINE=InnoDB;
 
 CREATE TABLE `endereco` (
@@ -243,12 +235,12 @@ CREATE PROCEDURE sp_localizar_item(IN p_iditem INT)
 READS SQL DATA SQL SECURITY INVOKER
 BEGIN
   SELECT i.iditem, i.descricao_item, i.unidade, e.saldo, l.idlocalizacao,
-         l.grupo_numero, l.id_estante, l.andar_numero, l.posicao_numero,
+         l.sala, l.id_estante, l.andar, l.posicao,
          l.descricao_l, l.status_l
     FROM item AS i
     JOIN estoque AS e ON e.iditem = i.iditem
     JOIN localizacao AS l ON l.idlocalizacao = e.idlocalizacao
    WHERE i.iditem = p_iditem
-   ORDER BY l.grupo_numero, l.id_estante, l.andar_numero, l.posicao_numero, l.idlocalizacao;
+   ORDER BY l.sala, l.id_estante, l.andar, l.posicao, l.idlocalizacao;
 END$$
 DELIMITER ;

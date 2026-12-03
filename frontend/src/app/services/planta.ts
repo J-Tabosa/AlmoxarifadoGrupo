@@ -165,9 +165,9 @@ export class PlantaService {
     }
 
     grupoDoLocal(l: LocalizacaoModel): Grupo | undefined {
-        return l.grupoNumero == null
+        return l.grupoKey != null
             ? this.groups.find(g => g.key === l.grupoKey)
-            : this.groups.find(g => g.numero === l.grupoNumero);
+            : l.idEstante != null ? this.groups.find(g => g.numero === Number(l.sala)) : undefined;
     }
 
     localFisico(grupoKey: string, idEstante: number, prateleira: number, posicao: number): LocalizacaoModel | undefined {
@@ -205,7 +205,7 @@ export class PlantaService {
     get groups(): Grupo[] { return this.state.groups; }
     get defaultShelfCount(): number { return this.state.defaultShelfCount; }
     get defaultPositionCount(): number { return this.state.defaultPositionCount ??
-        this.locaisBanco.reduce((maior,l) => l.statusL === 'A' && l.grupoNumero != null
+        this.locaisBanco.reduce((maior,l) => l.statusL === 'A' && l.idEstante != null && l.grupoKey == null
             ? Math.max(maior,l.posicaoInterna ?? 0) : maior, 5); }
     get precisaGerarPosicoes(): boolean { return this.modoApi && this.state.defaultPositionCount == null; }
 

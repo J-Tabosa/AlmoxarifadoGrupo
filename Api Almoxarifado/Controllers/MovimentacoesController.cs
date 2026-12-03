@@ -18,10 +18,10 @@ public class MovimentacoesController : ControllerBase
     private async Task<bool> InventarioAberto() => await db.Inventarios.AnyAsync(i => i.DatahoraFim == null);
     private async Task<bool> FuncionarioAtivo(int id) => await db.Funcionarios.CountAsync(f => f.Idfuncionario == id) == 1 && await db.Funcionarios.AnyAsync(f => f.Idfuncionario == id && f.StatusFu == "A");
     private static object? Coordenadas(Localizacao? l) => l == null ? null : new {
-        idLocalizacao = l.Idlocalizacao, l.GrupoNumero, l.IdEstante, l.AndarNumero, l.PosicaoNumero
+        idLocalizacao = l.Idlocalizacao, l.Sala, l.IdEstante, l.Andar, l.Posicao
     };
     private static string Endereco(Localizacao? l) => l == null ? "Origem/destino não registrado" :
-        l.GrupoNumero.HasValue ? $"ID {l.Idlocalizacao} · Grupo {l.GrupoNumero} / Estante {l.IdEstante} / Andar {l.AndarNumero} / Posição {l.PosicaoNumero}" :
+        l.IdEstante.HasValue ? $"ID {l.Idlocalizacao} · Grupo {l.Sala} / Estante {l.IdEstante} / Andar {l.Andar} / Posição {l.Posicao}" :
         l.DescricaoL ?? $"{l.Sala} / {l.Andar} / {l.Posicao}";
 
     [HttpGet("entradas")]

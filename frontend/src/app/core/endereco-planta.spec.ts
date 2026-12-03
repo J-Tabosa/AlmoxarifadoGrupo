@@ -1,8 +1,8 @@
 import { decodificarLocal, rotuloLocal } from './endereco-planta';
 describe('Endereços gerados da planta', () => {
-  it('prioriza os atributos numéricos sem confundir andar, estante ou ID do endereço', () => {
+  it('usa sala, andar e posição da API sem confundir andar, estante ou ID do endereço', () => {
     const l = decodificarLocal({ idLocalizacao: 90, sala: '2', andar: '6', posicao: '5',
-      statusL: 'a', grupoNumero: 2, idEstante: 3, andarNumero: 6, posicaoNumero: 5 });
+      statusL: 'a', idEstante: 3 });
     expect(l.statusL).toBe('A');
     expect(l.prateleira).toBe(6);
     expect(l.posicaoInterna).toBe(5);
@@ -25,7 +25,7 @@ describe('Endereços gerados da planta', () => {
     expect(l.posicaoInterna).toBe(35);
   });
   it('não atribui endereços legados a estantes', () => {
-    const l = { idLocalizacao: 3, sala: 'A', andar: '01', posicao: '002', statusL: 'A' };
+    const l = { idLocalizacao: 3, sala: '2', andar: '1', posicao: '2', statusL: 'A', idEstante: null };
     expect(decodificarLocal(l)).toEqual(l);
   });
 });
