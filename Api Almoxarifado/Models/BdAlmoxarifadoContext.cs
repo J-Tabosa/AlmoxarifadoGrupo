@@ -275,11 +275,8 @@ public partial class BdAlmoxarifadoContext : DbContext
             entity.HasKey(e => e.Idlocalizacao).HasName("PRIMARY");
 
             entity.ToTable("localizacao");
-            entity.Property(e => e.GrupoNumero).HasColumnName("grupo_numero");
             entity.Property(e => e.IdEstante).HasColumnName("id_estante");
-            entity.Property(e => e.AndarNumero).HasColumnName("andar_numero");
-            entity.Property(e => e.PosicaoNumero).HasColumnName("posicao_numero");
-            entity.HasIndex(e => new { e.GrupoNumero, e.IdEstante, e.AndarNumero, e.PosicaoNumero },
+            entity.HasIndex(e => new { e.Sala, e.IdEstante, e.Andar, e.Posicao },
                 "uq_localizacao_coordenadas").IsUnique();
 
             entity.Property(e => e.Idlocalizacao).HasColumnName("idlocalizacao");

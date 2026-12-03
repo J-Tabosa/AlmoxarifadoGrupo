@@ -29,7 +29,7 @@ describe('Entrada pelo painel no modo MySQL', () => {
     http.expectOne('/api/Fornecedor').flush([{ idFornecedor: 2, nomeFo: 'Fornecedor', statusFo: 'A' }]);
     http.expectOne('/api/Localizacao').flush([{
       idLocalizacao: 320, sala: '1', andar: '2', posicao: '1', statusL: 'A',
-      grupoNumero: 1, idEstante: 1, andarNumero: 2, posicaoNumero: 1
+      idEstante: 1
     }]);
     http.expectOne('/api/Funcionario').flush([{ idFuncionario: 3, idSetor: 1, nomeFu: 'Responsável', cargo: 'Almoxarife', statusFu: 'A' }]);
     http.expectOne('/api/Movimentacoes/entradas').flush([]);

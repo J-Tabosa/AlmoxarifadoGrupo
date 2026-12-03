@@ -53,7 +53,7 @@ describe('Atalhos da ficha do item', () => {
         { idItem: 1, idLocalizacao: 3, saldo: 20, eMinimo: 0, eMaximo: 30 },
         { idItem: 1, idLocalizacao: 90, saldo: 10, eMinimo: 0, eMaximo: 30,
           localizacao: { idLocalizacao: 90, sala: '2', andar: '6', posicao: '5', statusL: 'A',
-            grupoNumero: 2, idEstante: 3, prateleira: 6, posicaoInterna: 5 } },
+            idEstante: 3, prateleira: 6, posicaoInterna: 5 } },
       ],
     });
     fixture.detectChanges();

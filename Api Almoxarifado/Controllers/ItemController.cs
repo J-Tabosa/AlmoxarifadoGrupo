@@ -41,9 +41,7 @@ namespace Api_Almoxarifado.Controllers
                         Localizacao = e.Localizacao == null ? null : new LocalizacaoDTO
                         {
                             idLocalizacao = e.Idlocalizacao, Sala = e.Localizacao.Sala, Andar = e.Localizacao.Andar,
-                            Posicao = e.Localizacao.Posicao, GrupoNumero = e.Localizacao.GrupoNumero,
-                            IdEstante = e.Localizacao.IdEstante, AndarNumero = e.Localizacao.AndarNumero,
-                            PosicaoNumero = e.Localizacao.PosicaoNumero, statusL = e.Localizacao.StatusL, descricaoL = e.Localizacao.DescricaoL
+                            Posicao = e.Localizacao.Posicao, IdEstante = e.Localizacao.IdEstante, statusL = e.Localizacao.StatusL, descricaoL = e.Localizacao.DescricaoL
                         }
                     }).ToList()
 
@@ -75,9 +73,7 @@ namespace Api_Almoxarifado.Controllers
                         Localizacao = e.Localizacao == null ? null : new LocalizacaoDTO
                         {
                             idLocalizacao = e.Idlocalizacao, Sala = e.Localizacao.Sala, Andar = e.Localizacao.Andar,
-                            Posicao = e.Localizacao.Posicao, GrupoNumero = e.Localizacao.GrupoNumero,
-                            IdEstante = e.Localizacao.IdEstante, AndarNumero = e.Localizacao.AndarNumero,
-                            PosicaoNumero = e.Localizacao.PosicaoNumero, statusL = e.Localizacao.StatusL, descricaoL = e.Localizacao.DescricaoL
+                            Posicao = e.Localizacao.Posicao, IdEstante = e.Localizacao.IdEstante, statusL = e.Localizacao.StatusL, descricaoL = e.Localizacao.DescricaoL
                         }
                     }).ToList()
                 })

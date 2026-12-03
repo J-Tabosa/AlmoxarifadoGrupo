@@ -85,7 +85,7 @@ export class AlertasService {
           titulo: estoque.saldo <= 0 ? 'Estoque zerado' : 'Estoque abaixo do mínimo',
           descricao: item.descricaoItem + ': saldo ' + estoque.saldo + ' ' + item.unidade + ' abaixo do mínimo de ' + estoque.eMinimo + '.',
           idItem: item.idItem, idLocalizacao: local.idLocalizacao, grupoKey: grupo?.key,
-          idEstante: local.idEstante, prateleira: local.prateleira, posicao: local.posicaoInterna,
+          idEstante: local.idEstante ?? undefined, prateleira: local.prateleira, posicao: local.posicaoInterna,
           endereco, unidade: item.unidade, saldo: estoque.saldo, minimo: estoque.eMinimo, maximo: estoque.eMaximo
         };
         const existente = alertas.find(a => a.chave === chave && a.estado === 'aberto');

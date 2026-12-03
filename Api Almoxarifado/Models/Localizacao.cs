@@ -13,11 +13,8 @@ public partial class Localizacao
 
     public string Posicao { get; set; } = null!;
 
-    // Coordenadas numéricas geradas pela planta. Nulas para endereços manuais legados.
-    public int? GrupoNumero { get; set; }
+    // Identificador da estante na planta; nulo para endereços manuais/legados.
     public int? IdEstante { get; set; }
-    public int? AndarNumero { get; set; }
-    public int? PosicaoNumero { get; set; }
 
     public string StatusL { get; set; } = null!;
 

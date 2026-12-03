@@ -37,7 +37,8 @@ state = dict(groups=[
     nextId=4, nextGroupNumber=3, defaultShelfCount=6, defaultPositionCount=5, activeKey='central')
 rev = call('Planta', 'PUT', dict(revisao=0, planta=state))['revisao']
 rows = call('Localizacao')
-index = {(r['grupoNumero'], r['idEstante'], r['andarNumero'], r['posicaoNumero']): r['idLocalizacao'] for r in rows}
+assert all(not ({'grupoNumero', 'andarNumero', 'posicaoNumero'} & r.keys()) for r in rows)
+index = {(int(r['sala']), r['idEstante'], int(r['andar']), int(r['posicao'])): r['idLocalizacao'] for r in rows}
 assert len(index) == len(rows) == 90
 assert set(index) == {(g, s, a, p) for g,s in [(1,1),(1,2),(2,3)] for a in range(1,7) for p in range(1,6)}
 assert len(set(index.values())) == 90 and min(index.values()) > 0
@@ -57,7 +58,7 @@ sale = dict(idFuncionario=1,idAlmoxarife=1,dataHoraS='2026-12-03T12:00:00',justi
 call('Movimentacoes/saidas','POST',sale)
 e = call(f'Item/{item}')['estoque'][0]
 assert (e['saldo'], e['idLocalizacao']) == (7,where)
-assert tuple(e['localizacao'][k] for k in ('grupoNumero','idEstante','andarNumero','posicaoNumero')) == (2,3,6,5)
+assert tuple(e['localizacao'][k] for k in ('sala','idEstante','andar','posicao')) == ('2',3,'6','5')
 assert call('Movimentacoes/entradas')[0]['localizacao']['idLocalizacao'] == where
 assert call('Movimentacoes/saidas')[0]['itens'][0]['localizacao']['idLocalizacao'] == where
 state['defaultPositionCount'] = 4
