@@ -1,4 +1,4 @@
-import { Component, HostListener, OnInit, inject } from '@angular/core';
+import { ChangeDetectorRef, Component, HostListener, OnInit, inject } from '@angular/core';
 import { DatePipe, NgTemplateOutlet } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { mensagemErro } from '../../core/app-error';
@@ -10,6 +10,7 @@ import { FuncionariosService } from '../../services/funcionarios.service';
 import { InventariosService } from '../../services/inventarios.service';
 import { ItensService } from '../../services/itens.service';
 import { Grupo, PlantaService, Posicao } from '../../services/planta';
+import { finalize } from 'rxjs';
 
 interface PrateleiraOpcao {
   chave: string;
@@ -44,6 +45,7 @@ export class Conferencia implements OnInit {
   private readonly funcionariosApi = inject(FuncionariosService);
   private readonly itensApi = inject(ItensService);
   private readonly dialogo = inject(DialogoService);
+  private cdr = inject(ChangeDetectorRef);
 
   inventarios: InventarioModel[] = [];
   funcionarios: FuncionarioModel[] = [];
@@ -99,17 +101,17 @@ export class Conferencia implements OnInit {
     }
     if (this.modalInicioAberto && !this.salvando) this.fecharInicio();
   }
-
+//this.itensApi.listar().pipe(finalize(() => { this.carregandoItens = false; this.cdr.markForCheck(); }))
   carregar(): void {
-    this.inventariosApi.listar().subscribe({
+    this.inventariosApi.listar().pipe(finalize(() => this.cdr.markForCheck())).subscribe({
       next: dados => this.inventarios = dados,
       error: e => this.dialogo.erro(mensagemErro(e), 'Erro ao carregar inventários'),
     });
-    this.funcionariosApi.listar().subscribe({
+    this.funcionariosApi.listar().pipe(finalize(() => this.cdr.markForCheck())).subscribe({
       next: dados => this.funcionarios = dados.filter(f => f.statusFu === 'A'),
       error: e => this.dialogo.erro(mensagemErro(e), 'Erro ao carregar funcionários'),
     });
-    this.itensApi.listar().subscribe({
+    this.itensApi.listar().pipe(finalize(() => this.cdr.markForCheck())).subscribe({
       next: dados => this.itens = dados,
       error: e => this.dialogo.erro(mensagemErro(e), 'Erro ao carregar materiais'),
     });
@@ -451,10 +453,12 @@ export class Conferencia implements OnInit {
           'Inventário iniciado',
         );
         this.carregar();
+        this.cdr.markForCheck();
       },
       error: e => {
         this.salvando = false;
         this.dialogo.erro(mensagemErro(e), 'Não foi possível iniciar o inventário');
+        this.cdr.markForCheck();
       },
     });
   }
@@ -506,10 +510,12 @@ export class Conferencia implements OnInit {
           'Inventário cancelado',
         );
         this.carregar();
+        this.cdr.markForCheck();
       },
       error: e => {
         this.salvando = false;
         this.dialogo.erro(mensagemErro(e), 'Não foi possível cancelar o inventário');
+        this.cdr.markForCheck();
       },
     });
   }
@@ -615,10 +621,12 @@ export class Conferencia implements OnInit {
         this.ocorrenciasSalvas = JSON.stringify(this.divergenciasForm);
         this.carregar();
         this.dialogo.sucesso('Ocorrências salvas. O inventário continua em andamento e o estoque permanece bloqueado.');
+        this.cdr.markForCheck();
       },
       error: e => {
         this.salvando = false;
         this.dialogo.erro(mensagemErro(e), 'Não foi possível salvar as ocorrências');
+        this.cdr.markForCheck();
       },
     });
   }
@@ -643,10 +651,12 @@ export class Conferencia implements OnInit {
           'Inventário finalizado',
         );
         this.carregar();
+        this.cdr.markForCheck();
       },
       error: e => {
         this.salvando = false;
         this.dialogo.erro(mensagemErro(e), 'Não foi possível finalizar o inventário');
+        this.cdr.markForCheck();
       },
     });
   }

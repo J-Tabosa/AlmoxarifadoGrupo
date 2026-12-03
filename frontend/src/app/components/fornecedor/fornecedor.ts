@@ -84,10 +84,12 @@ export class Fornecedor implements OnInit, OnDestroy {
       next: (dados) => {
         this.fornecedores = dados;
         this.carregandoFornecedores = false;
+        this.cdr.markForCheck();
       },
       error: (e) => {
         this.dialogo.erro(mensagemErro(e), 'Erro ao carregar fornecedores');
         this.carregandoFornecedores = false;
+        this.cdr.markForCheck();
       },
     });
   }
@@ -272,10 +274,12 @@ export class Fornecedor implements OnInit, OnDestroy {
           estavaEditando ? 'Fornecedor atualizado' : 'Fornecedor cadastrado',
         );
         this.carregarFornecedores();
+        this.cdr.markForCheck();
       },
       error: (e) => {
         this.dialogo.erro(mensagemErro(e), 'Erro ao salvar fornecedor');
         this.salvandoFornecedor = false;
+        this.cdr.markForCheck();
       },
     });
   }
@@ -292,8 +296,10 @@ export class Fornecedor implements OnInit, OnDestroy {
         this.dialogo.sucesso('Fornecedor excluído com sucesso.', 'Fornecedor excluído');
         if (this.idFornecedorEditando === fornecedor.idFornecedor) this.fecharModalFornecedor();
         this.carregarFornecedores();
+        this.cdr.markForCheck();
       },
-      error: (e) => this.dialogo.erro(mensagemErro(e), 'Erro ao excluir fornecedor'),
+      error: (e) => {this.dialogo.erro(mensagemErro(e), 'Erro ao excluir fornecedor');
+      this.cdr.markForCheck();},
     });
   }
 

@@ -127,8 +127,10 @@ export class Saidas implements OnInit {
         const funcionarioPadrao = this.funcionarios[0]?.idFuncionario ?? null;
         this.idSolicitanteForm ??= funcionarioPadrao;
         this.idAlmoxarifeForm ??= funcionarioPadrao;
+        this.cdr.markForCheck();
       },
-      error: e => this.dialogo.erro(mensagemErro(e), 'Erro ao carregar funcionários'),
+      error: e => {this.dialogo.erro(mensagemErro(e), 'Erro ao carregar funcionários');
+      this.cdr.markForCheck();},
     });
   }
 
@@ -368,10 +370,12 @@ export class Saidas implements OnInit {
           queryParams: { editar: null, item: null, localizacao: null },
           queryParamsHandling: 'merge',
         });
+        this.cdr.markForCheck();
       },
       error: e => {
         this.dialogo.erro(mensagemErro(e), 'Erro ao salvar requisição');
         this.salvando = false;
+        this.cdr.markForCheck();
       },
     });
   }

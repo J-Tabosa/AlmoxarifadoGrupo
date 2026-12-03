@@ -86,9 +86,10 @@ export class BancoOperacional implements OnInit {
         this.contagens = inv ? this.estoques(inv.idLocalizacao).map(e => {
           const anterior = inv.divergencias.find(x => x.idItem === e.idItem);
           return { idItem: e.idItem, nome: e.item.descricaoItem, saldo: e.saldo, saldoFisico: anterior?.saldoFisico ?? null, observacao: anterior?.observacao ?? '' };
-        }) : [];
+        }) : []; 
+        this.cdr.markForCheck();
       },
-      error: (e: unknown) => { this.erro = mensagemErro(e); this.falhaConsulta = true; }
+      error: (e: unknown) => { this.erro = mensagemErro(e); this.falhaConsulta = true; this.cdr.markForCheck(); }
     });
   }
   novoLocal(): LocalizacaoModel { return { idLocalizacao: 0, sala: '', andar: '', posicao: '', descricaoL: '', statusL: 'A' }; }
@@ -104,14 +105,14 @@ export class BancoOperacional implements OnInit {
       ? this.api.put<void>('Localizacao/' + f.idLocalizacao, f)
       : this.api.post<LocalizacaoModel>('Localizacao', f).pipe(map((): void => {}));
     req.subscribe({
-      next: () => { this.salvando = false; this.localForm = this.novoLocal(); this.carregar(); },
-      error: (e: unknown) => this.falha(e)
+      next: () => { this.salvando = false; this.localForm = this.novoLocal(); this.carregar(); this.cdr.markForCheck(); },
+      error: (e: unknown) => {this.falha(e); this.cdr.markForCheck();}
     });
   }
   criarSetor() {
     if (!this.nomeSetor.trim() || this.salvando) return;
     this.salvando = true;
-    this.setoresApi.criar({ nomeSetor: this.nomeSetor.trim() }).subscribe({next: () => { this.salvando = false; this.nomeSetor = ''; this.carregar(); }, error: e => this.falha(e)});
+    this.setoresApi.criar({ nomeSetor: this.nomeSetor.trim() }).subscribe({next: () => { this.salvando = false; this.nomeSetor = ''; this.carregar(); this.cdr.markForCheck(); }, error: e => {this.falha(e); this.cdr.markForCheck();}});
   }
   novoFuncionario(): FuncionarioPayload { return { idSetor: 0, nomeFu: '', cargo: '', statusFu: 'A', senha: '' }; }
   limparFuncionario() { this.funcionarioEditando = null; this.funcionarioForm = this.novoFuncionario(); }
@@ -127,7 +128,7 @@ export class BancoOperacional implements OnInit {
     this.salvando = true;
     const f = this.funcionarioEditando;
     const req = f ? this.funcionariosApi.atualizarChave(f.idFuncionario, f.idSetor, p) : this.funcionariosApi.criar(p);
-    req.subscribe({next: () => { this.salvando = false; this.limparFuncionario(); this.carregar(); }, error: e => this.falha(e)});
+    req.subscribe({next: () => { this.salvando = false; this.limparFuncionario(); this.carregar(); this.cdr.markForCheck(); }, error: e => {this.falha(e); this.cdr.markForCheck();}});
   }
   iniciar() {
     if (this.salvando || this.ativo || !this.idFuncionario || !this.idLocalizacao) return;
@@ -145,14 +146,14 @@ export class BancoOperacional implements OnInit {
     if (contagens.some(c => !Number.isSafeInteger(c.saldoFisico) || c.saldoFisico! < 0)) { this.erro = 'Informe quantidades inteiras e não negativas.'; return; }
     this.salvando = true;
     this.api.post<InventarioBanco>('Inventario/' + inv.idInventario + '/ocorrencias', { concluir, contagens }).subscribe({
-      next: () => { this.salvando = false; this.carregar(); }, error: e => this.falha(e)
+      next: () => { this.salvando = false; this.carregar(); this.cdr.markForCheck(); }, error: e => {this.falha(e); this.cdr.markForCheck();}
     });
   }
   async cancelar() {
     const inv = this.ativo;
     if (!inv || this.salvando || !await this.dialogo.confirmar('Cancelar a contagem e liberar o estoque?', 'Cancelar inventário', 'Cancelar contagem')) return;
     this.salvando = true;
-    this.api.post<void>('Inventario/' + inv.idInventario + '/cancelar', {}).subscribe({next: () => { this.salvando = false; this.carregar(); }, error: e => this.falha(e)});
+    this.api.post<void>('Inventario/' + inv.idInventario + '/cancelar', {}).subscribe({next: () => { this.salvando = false; this.carregar(); this.cdr.markForCheck(); }, error: e => {this.falha(e); this.cdr.markForCheck();}});
   }
   falha(e: unknown) { this.salvando = false; this.erro = mensagemErro(e); this.cdr.markForCheck(); }
 }

@@ -1,4 +1,4 @@
-import { Component, HostListener, OnInit, inject } from '@angular/core';
+import { ChangeDetectorRef, Component, HostListener, Inject, OnInit, inject } from '@angular/core';
 import { DatePipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
@@ -14,6 +14,7 @@ import { AlertasService } from '../../services/alertas.service';
 })
 export class Divergencias implements OnInit {
   private readonly api = inject(AlertasService);
+  private readonly cdr = inject(ChangeDetectorRef);
   alertas: AlertaModel[] = [];
   pesquisa = '';
   filtroTipo: 'todos' | TipoAlerta = 'todos';
@@ -67,8 +68,10 @@ export class Divergencias implements OnInit {
         this.alertas = dados;
         this.carregando = false;
         if (this.selecionado) this.selecionado = dados.find(a => a.id === this.selecionado?.id) ?? null;
+        this.cdr.markForCheck();
       },
-      error: e => { this.erro = mensagemErro(e); this.carregando = false; }
+      error: e => { this.erro = mensagemErro(e); this.carregando = false;
+        this.cdr.markForCheck(); }
     });
   }
 
@@ -133,8 +136,10 @@ export class Divergencias implements OnInit {
         this.salvando = false;
         this.motivoDivergencia = '';
         this.mensagem = 'Divergência encerrada. O histórico do inventário foi preservado.';
+        this.cdr.markForCheck();
       },
-      error: e => { this.erro = mensagemErro(e); this.salvando = false; }
+      error: e => { this.erro = mensagemErro(e); this.salvando = false;
+        this.cdr.markForCheck(); }
     });
   }
 
@@ -156,8 +161,10 @@ export class Divergencias implements OnInit {
         this.salvando = false;
         this.editandoMedida = false;
         this.mensagem = 'Contramedida registrada. O alerta permanece aberto até a condição ser regularizada.';
+        this.cdr.markForCheck();
       },
-      error: e => { this.erro = mensagemErro(e); this.salvando = false; }
+      error: e => { this.erro = mensagemErro(e); this.salvando = false; 
+        this.cdr.markForCheck();}
     });
   }
 }

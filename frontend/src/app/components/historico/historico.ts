@@ -1,5 +1,5 @@
 import { MODO_API } from '../../core/modo-api';
-import { Component, OnInit, inject } from '@angular/core';
+import { ChangeDetectorRef, Component, OnInit, inject } from '@angular/core';
 import { DatePipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
@@ -25,6 +25,7 @@ export class Historico implements OnInit {
     private readonly requisicoesService: RequisicoesService,
     private readonly dialogo: DialogoService,
     private readonly router: Router,
+    private cdr: ChangeDetectorRef,
   ) {}
 
   ngOnInit(): void { this.carregar(); }
@@ -48,8 +49,10 @@ export class Historico implements OnInit {
   carregar(): void {
     this.carregando = true;
     this.requisicoesService.listar().subscribe({
-      next: dados => { this.requisicoes = dados; this.carregando = false; },
-      error: erro => { this.dialogo.erro(mensagemErro(erro), 'Erro ao carregar histórico'); this.carregando = false; },
+      next: dados => { this.requisicoes = dados; this.carregando = false;
+        this.cdr.markForCheck(); },
+      error: erro => { this.dialogo.erro(mensagemErro(erro), 'Erro ao carregar histórico'); this.carregando = false;
+      this.cdr.markForCheck(); },
     });
   }
 
@@ -64,8 +67,10 @@ export class Historico implements OnInit {
     );
     if (!confirmado) return;
     this.requisicoesService.excluir(requisicao.idRequisicao, requisicao.idFuncionario).subscribe({
-      next: () => { this.dialogo.sucesso('Requisição excluída.', 'Requisição excluída'); this.carregar(); },
-      error: erro => this.dialogo.erro(mensagemErro(erro), 'Erro ao excluir requisição'),
+      next: () => { this.dialogo.sucesso('Requisição excluída.', 'Requisição excluída'); this.carregar();
+      this.cdr.markForCheck(); },
+      error: erro => { this.dialogo.erro(mensagemErro(erro), 'Erro ao excluir requisição');
+      this.cdr.markForCheck();},
     });
   }
 }

@@ -1,4 +1,4 @@
-import { Component, OnInit } from '@angular/core';
+import { ChangeDetectorRef, Component, OnInit } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { mensagemErro } from '../../core/app-error';
 import { DialogoService } from '../../core/dialogo.service';
@@ -22,6 +22,7 @@ export class Categorias implements OnInit {
   constructor(
     private readonly api: CategoriasService,
     private readonly dialogo: DialogoService,
+    private cdr: ChangeDetectorRef,
   ) {}
 
   ngOnInit(): void { this.carregar(); }
@@ -29,8 +30,10 @@ export class Categorias implements OnInit {
   carregar(): void {
     this.carregando = true;
     this.api.listar().subscribe({
-      next: (dados) => { this.categorias = dados; this.carregando = false; },
-      error: (e) => { this.dialogo.erro(mensagemErro(e), 'Erro ao carregar categorias'); this.carregando = false; },
+      next: (dados) => { this.categorias = dados; this.carregando = false;
+        this.cdr.markForCheck(); },
+      error: (e) => { this.dialogo.erro(mensagemErro(e), 'Erro ao carregar categorias'); this.carregando = false;
+      this.cdr.markForCheck(); },
     });
   }
 
@@ -52,8 +55,10 @@ export class Categorias implements OnInit {
         this.salvando = false;
         this.limpar();
         this.carregar();
+        this.cdr.markForCheck();
       },
-      error: (e) => { this.dialogo.erro(mensagemErro(e), 'Erro ao salvar categoria'); this.salvando = false; },
+      error: (e) => { this.dialogo.erro(mensagemErro(e), 'Erro ao salvar categoria'); this.salvando = false;
+      this.cdr.markForCheck(); },
     });
   }
 
@@ -70,8 +75,10 @@ export class Categorias implements OnInit {
     if (!confirmado) return;
 
     this.api.excluir(categoria.idCategoria).subscribe({
-      next: () => { this.dialogo.sucesso('Categoria excluída.', 'Categoria excluída'); this.carregar(); },
-      error: (e) => this.dialogo.erro(mensagemErro(e), 'Erro ao excluir categoria'),
+      next: () => { this.dialogo.sucesso('Categoria excluída.', 'Categoria excluída'); this.carregar();
+      this.cdr.markForCheck(); },
+      error: (e) => {this.dialogo.erro(mensagemErro(e), 'Erro ao excluir categoria');
+      this.cdr.markForCheck();},
     });
   }
 
