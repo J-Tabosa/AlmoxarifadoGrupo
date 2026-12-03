@@ -21,10 +21,12 @@ interface LinhaRequisicaoForm {
   idLocalizacao?: number;
 }
 
+import { AjustesEstoque } from '../ajustes-estoque/ajustes-estoque';
+
 @Component({
   selector: 'app-saidas',
   standalone: true,
-  imports: [FormsModule],
+  imports: [FormsModule, AjustesEstoque],
   templateUrl: './saidas.html',
   styleUrl: './saidas.css',
 })

@@ -1,5 +1,7 @@
 import { ChangeDetectorRef, Component, HostListener, OnInit, inject } from '@angular/core';
-import { DatePipe } from '@angular/common';
+import { DatePipe, NgTemplateOutlet } from '@angular/common';
+import { HttpErrorResponse } from '@angular/common/http';
+import { TimeoutError, finalize, throwIfEmpty, timeout } from 'rxjs';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { mensagemErro } from '../../core/app-error';
@@ -7,7 +9,7 @@ import { AlertaModel, ContramedidaPayload, TipoAlerta, TipoContramedida } from '
 import { AlertasService } from '../../services/alertas.service';
 
 @Component({
-  imports: [FormsModule, DatePipe, RouterLink],
+  imports: [FormsModule, DatePipe, NgTemplateOutlet, RouterLink],
   selector: 'app-divergencias',
   styleUrl: './divergencias.css',
   templateUrl: './divergencias.html',
@@ -51,34 +53,41 @@ export class Divergencias implements OnInit {
     return v.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
   }
 
-  get filtrados(): AlertaModel[] {
-    const q = this.normalizar(this.pesquisa);
-    return this.alertas.filter(a =>
-      (this.filtroEstado === 'todos' || a.estado === this.filtroEstado) &&
-      (this.filtroTipo === 'todos' || a.tipo === this.filtroTipo) &&
+  private corresponde(a: AlertaModel, q: string): boolean {
+    return (this.filtroTipo === 'todos' || a.tipo === this.filtroTipo) &&
       (this.filtroGravidade === 'todas' || a.gravidade === this.filtroGravidade) &&
-      (!q || this.normalizar([a.id, a.idItem, a.idLocalizacao, a.idEstante, a.idInventario, a.titulo, a.descricao, a.endereco, this.tipoNome(a.tipo)].join(' ')).includes(q)));
+      (!q || this.normalizar([a.id, a.idItem, a.idLocalizacao, a.idEstante, a.idInventario, a.titulo,
+        a.descricao, a.endereco, this.tipoNome(a.tipo)].join(' ')).includes(q));
   }
 
   get alertasGerais(): AlertaModel[] {
-    return this.filtrados.filter(a => a.tipo !== 'divergencia_inventario');
+    const q = this.normalizar(this.pesquisa);
+    return this.alertas.filter(a => a.tipo !== 'divergencia_inventario' && this.corresponde(a, q) &&
+      (this.filtroEstado === 'todos' || a.estado === this.filtroEstado));
   }
 
-  get gruposInventario(): { id: number | null; alertas: AlertaModel[]; abertas: number; medidas: number }[] {
-    const grupos = new Map<number | null, { id: number | null; alertas: AlertaModel[]; abertas: number; medidas: number }>();
-    for (const a of this.filtrados) {
+  get gruposInventario(): { id: number | null; alertas: AlertaModel[]; abertas: number; medidas: number; encerrado: boolean }[] {
+    const grupos = new Map<number | null, AlertaModel[]>();
+    for (const a of this.alertas) {
       if (a.tipo !== 'divergencia_inventario') continue;
       const id = a.idInventario ?? null;
-      let grupo = grupos.get(id);
-      if (!grupo) {
-        grupo = { id, alertas: [], abertas: 0, medidas: 0 };
-        grupos.set(id, grupo);
-      }
-      grupo.alertas.push(a);
-      grupo.abertas += Number(a.estado === 'aberto');
-      grupo.medidas += a.contramedidas.length;
+      const alertas = grupos.get(id);
+      if (alertas) alertas.push(a);
+      else grupos.set(id, [a]);
     }
-    return [...grupos.values()].sort((a, b) => (b.id ?? 0) - (a.id ?? 0));
+
+    const q = this.normalizar(this.pesquisa);
+    return [...grupos.entries()].flatMap(([id, todas]) => {
+      const abertas = todas.filter(a => a.estado === 'aberto').length;
+      const encerrado = abertas === 0 && !todas.some(a => a.estanteBloqueada);
+      if (this.filtroEstado === 'aberto' && encerrado || this.filtroEstado === 'resolvido' && !encerrado) return [];
+      const alertas = todas.filter(a => this.corresponde(a, q));
+      return alertas.length ? [{ id, alertas, abertas, medidas: todas.reduce((n, a) => n + a.contramedidas.length, 0), encerrado }] : [];
+    }).sort((a, b) => (b.id ?? 0) - (a.id ?? 0));
+  }
+
+  get quantidadeExibida(): number {
+    return this.alertasGerais.length + this.gruposInventario.reduce((n, grupo) => n + grupo.alertas.length, 0);
   }
 
   carregar(): void {
@@ -173,11 +182,14 @@ export class Divergencias implements OnInit {
     return tipo === 'entrada' ? 'Entrada' : tipo === 'saida' ? 'Saída' : 'Não registrado (legado)';
   }
 
-  get medidaValida(): boolean {
-    if (!this.medida.descricao.trim() || !this.medida.responsavel.trim()) return false;
-    if (!this.selecionado?.ajusteDisponivel) return true;
+  private validarMedida(a: AlertaModel): string {
+    if (!this.medida.descricao.trim()) return 'Preencha a descrição da contramedida.';
+    if (!this.medida.responsavel.trim()) return 'Informe quem é responsável pela contramedida.';
+    if (!a.ajusteDisponivel) return '';
     const qtd = this.medida.quantidade ?? 0;
-    return Number.isSafeInteger(qtd) && qtd > 0 && qtd <= (this.selecionado.quantidadePendente ?? 0);
+    if (!Number.isSafeInteger(qtd) || qtd < 1 || qtd > Math.min(a.quantidadePendente ?? 0, 2_147_483_647))
+      return 'Informe uma quantidade inteira maior que zero e até o saldo pendente.';
+    return '';
   }
 
   private chaveOperacao(): string {
@@ -196,32 +208,65 @@ export class Divergencias implements OnInit {
       descricao: this.sugestao,
       responsavel: a.responsavelSugerido ?? '',
       tipo: (a.diferenca ?? 0) < 0 ? 'saida' : 'entrada',
-      ...(a.ajusteDisponivel ? { quantidade: Math.min(a.quantidadePendente ?? 0, 2_147_483_647), chaveOperacao: this.chaveOperacao() } : {}),
+      ...(a.ajusteDisponivel ? { quantidade: Math.min(a.quantidadePendente ?? 0, 2_147_483_647) } : {}),
     };
     this.editandoMedida = true;
     this.erro = '';
     this.mensagem = '';
   }
 
-  salvarMedida(): void {
-    if (!this.selecionado || this.salvando || !this.medidaValida) return;
-    const aplica = !!this.selecionado.ajusteDisponivel;
+  salvarMedida(evento?: Event): void {
+    evento?.preventDefault();
+    const alerta = this.selecionado;
+    if (!alerta || this.salvando) return;
+    this.mensagem = '';
+    this.erro = this.validarMedida(alerta);
+    if (this.erro) return;
+
+    const aplica = !!alerta.ajusteDisponivel;
+    if (aplica && !this.medida.chaveOperacao) {
+      try { this.medida.chaveOperacao = this.chaveOperacao(); }
+      catch { this.erro = 'Não foi possível preparar o ajuste neste navegador. Atualize a página e tente novamente.'; return; }
+    }
+    const enviada = { ...this.medida, descricao: this.medida.descricao.trim(), responsavel: this.medida.responsavel.trim() };
     this.salvando = true;
-    this.erro = '';
-    this.api.registrarContramedida(this.selecionado.id, this.medida).subscribe({
+    this.api.registrarContramedida(alerta.id, enviada).pipe(
+      timeout({ first: 20_000 }),
+      throwIfEmpty(() => new Error('A API não confirmou a gravação. Atualize os alertas antes de repetir o ajuste.')),
+      finalize(() => { this.salvando = false; this.cdr.markForCheck(); }),
+    ).subscribe({
       next: dados => {
+        if (!Array.isArray(dados)) {
+          this.erro = 'A API não retornou uma confirmação válida. Confira se o backend foi atualizado e veja o Histórico antes de repetir o ajuste.';
+          return;
+        }
         this.alertas = dados;
-        this.selecionado = dados.find(a => a.id === this.selecionado?.id) ?? null;
-        this.salvando = false;
+        const atualizado = dados.find(a => a.id === alerta.id);
+        if (!atualizado) {
+          this.erro = 'Não encontrei confirmação para este alerta. Atualize a lista antes de repetir o ajuste.';
+          return;
+        }
+        this.selecionado = atualizado;
         this.editandoMedida = false;
-        this.mensagem = !aplica ? 'Contramedida registrada, sem alteração no estoque.'
-          : this.selecionado?.estado !== 'resolvido' ? 'Ajuste parcial registrado. Ainda há diferença nesta posição.'
-          : this.selecionado.estanteBloqueada ? 'Diferença corrigida. O inventário ainda tem outras divergências.'
-          : 'Diferença corrigida. O inventário foi concluído e as estantes foram liberadas.';
-        this.cdr.markForCheck();
+        if (!aplica) {
+          this.mensagem = 'Contramedida registrada, sem alteração no estoque.';
+          return;
+        }
+        const movimento = this.tipoMedida(enviada.tipo) + ' de ajuste registrada no Histórico (' +
+          enviada.quantidade + ' ' + (atualizado.unidade || 'un.') + ').';
+        const liberado = atualizado.estado === 'resolvido' && !atualizado.estanteBloqueada &&
+          !dados.some(a => a.tipo === 'divergencia_inventario' && a.idInventario === atualizado.idInventario &&
+            (a.estado === 'aberto' || a.estanteBloqueada));
+        if (liberado && this.filtroEstado === 'aberto') this.filtroEstado = 'todos';
+        this.mensagem = atualizado.estado !== 'resolvido' ? 'Ajuste parcial. ' + movimento + ' Ainda há diferença nesta posição.'
+          : liberado ? movimento + ' Inventário encerrado. As estantes foram liberadas.'
+          : movimento + ' Diferença concluída. Outras divergências ainda mantêm o inventário bloqueado.';
       },
-      error: e => { this.erro = mensagemErro(e); this.salvando = false; 
-        this.cdr.markForCheck();}
+      error: e => {
+        this.erro = mensagemErro(e);
+        if (e instanceof TimeoutError || e instanceof HttpErrorResponse && (e.status === 0 || e.status >= 500))
+          this.erro += ' A gravação não foi confirmada. Confira o Histórico ou tente de novo sem alterar os dados.';
+      },
     });
   }
 }
