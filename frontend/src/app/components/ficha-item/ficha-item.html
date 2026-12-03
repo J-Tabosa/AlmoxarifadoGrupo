@@ -31,6 +31,7 @@
           </div>
         </div>
         <div class="record-divider">Estoque · localização e limites</div>
+        @if (bloqueadoInventario()) { <p class="hint item-stock-hint">Esta posição está em inventário. Entrada e saída estão bloqueadas.</p> }
         <p class="hint item-stock-hint">Dados somente para consulta. Utilize as movimentações para registrar entradas e saídas.</p>
         @for (e of item().estoques ?? []; track e.idLocalizacao) {
           <div class="stock-config-row" [class.ficha-origem]="origem(e)">
@@ -58,10 +59,10 @@
       <footer class="dialog-actions item-dialog-actions">
         <span class="hint">Consulta · somente leitura</span>
         <div class="actions">
-          <button class="btn primary ficha-entrada" type="button" [disabled]="item().statusIt !== 'A'"
+          <button class="btn primary ficha-entrada" type="button" [disabled]="bloqueadoInventario() || item().statusIt !== 'A'"
                   title="Realizar entrada (I)" aria-keyshortcuts="I"
                   routerLink="/entradas" [queryParams]="entradaParams">Realizar entrada (I)</button>
-          <button class="btn primary ficha-saida" type="button" [disabled]="item().statusIt !== 'A' || !origemEstoque || origemEstoque.localizacao?.statusL !== 'A' || origemEstoque.saldo <= 0"
+          <button class="btn primary ficha-saida" type="button" [disabled]="bloqueadoInventario() || item().statusIt !== 'A' || !origemEstoque || origemEstoque.localizacao?.statusL !== 'A' || origemEstoque.saldo <= 0"
                   title="Realizar saída (O)" aria-keyshortcuts="O"
                   routerLink="/saidas" [queryParams]="saidaParams">Realizar saída (O)</button>
           <button class="btn" type="button" (click)="fechar.emit()">Fechar</button>

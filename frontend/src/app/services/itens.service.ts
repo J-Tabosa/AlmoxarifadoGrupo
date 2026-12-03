@@ -37,6 +37,7 @@ export class ItensService {
       const registro: ItemModel = {
         idItem, idCategoria: payload.idCategoria, descricaoItem: payload.descricaoItem.trim(),
         unidade: payload.unidade, statusIt: payload.statusIt, estoques,
+        iMinimo: payload.iMinimo ?? 0, iMaximo: payload.iMaximo ?? 0,
         saldoTotal: estoques.reduce((s, e) => s + e.saldo, 0),
       };
       d.itens.push(registro);
@@ -60,6 +61,8 @@ export class ItensService {
       registro.descricaoItem = payload.descricaoItem.trim();
       registro.unidade = payload.unidade;
       registro.statusIt = payload.statusIt;
+      registro.iMinimo = payload.iMinimo ?? registro.iMinimo ?? 0;
+      registro.iMaximo = payload.iMaximo ?? registro.iMaximo ?? 0;
       registro.estoques = this.montarEstoques(payload.estoques, id, d.localizacoes, registro.estoques ?? []);
       registro.saldoTotal = registro.estoques.reduce((s, e) => s + e.saldo, 0);
       return registro;

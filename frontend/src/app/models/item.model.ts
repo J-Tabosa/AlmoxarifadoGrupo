@@ -9,6 +9,8 @@ export interface ItemModel {
   descricaoItem: string;
   unidade: string;
   statusIt: string;
+  iMinimo?: number;
+  iMaximo?: number;
   categoria?: CategoriaModel | null;
   estoques?: EstoqueModel[];
   saldoTotal?: number;
@@ -19,5 +21,7 @@ export interface ItemPayload {
   descricaoItem: string;
   unidade: UnidadeItem | string;
   statusIt: string;
+  iMinimo?: number;
+  iMaximo?: number;
   estoques: EstoqueConfiguracaoPayload[];
 }

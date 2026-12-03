@@ -8,7 +8,7 @@ import { Injectable, inject } from '@angular/core';
 import { BancoLocalService } from '../core/banco-local.service';
 
 export type Busca = 'all' | 'name' | 'id' | 'category';
-export type Situacao = 'good' | 'low' | 'empty' | 'review';
+export type Situacao = 'good' | 'low' | 'empty' | 'review' | 'critical';
 
 export interface Material {
     code: string;
@@ -17,6 +17,7 @@ export interface Material {
     unit: string;
     stock: number;
     min: number;
+    ativo?: boolean;
 }
 
 export interface Conteudo {
@@ -84,7 +85,7 @@ export class PlantaService {
     locaisBanco: LocalizacaoModel[] = [];
     locaisSemMapa: LocalizacaoModel[] = [];
     private idsInventario = new Set<number>();
-    private estantesBaixas = new Set<number>();
+    private estantesAuditadas = new Set<number>();
 
     get plantaGerada(): boolean { return !this.modoApi || this.revisaoBanco > 0; }
 
@@ -107,16 +108,16 @@ export class PlantaService {
             this.revisaoBanco = config.revisao;
             this.locaisBanco = locais;
             this.idsInventario = new Set(config.inventarios);
-            this.estantesBaixas.clear();
+            this.estantesAuditadas.clear();
             this.materials.splice(0,this.materials.length,...itens.map(item => ({
                 code: 'ITEM-' + item.idItem, name: item.descricaoItem, category: item.categoria?.tipo ?? '',
-                unit: item.unidade, stock: item.saldoTotal ?? 0, min: (item.estoques ?? []).reduce((n,e) => n + e.eMinimo,0)
+                unit: item.unidade, stock: item.saldoTotal ?? 0, min: item.iMinimo ?? 0, ativo: item.statusIt === 'A'
             })));
             const mapped = new Set<number>();
-            const saldosPorLocal = new Map<number, {item: typeof itens[number]; e: NonNullable<typeof itens[number]['estoques']>[number]}[]>();
+            const saldosPorLocal = new Map<number, NonNullable<typeof itens[number]['estoques']>>();
             for (const item of itens) for (const e of item.estoques ?? []) {
                 const saldos = saldosPorLocal.get(e.idLocalizacao) ?? [];
-                saldos.push({ item,e });
+                saldos.push(e);
                 saldosPorLocal.set(e.idLocalizacao,saldos);
             }
             for (const l of locais) {
@@ -125,10 +126,10 @@ export class PlantaService {
                 const s = g?.slots.find(s => s.idlocalizacao === l.idEstante && !s.blocked);
                 if (!s || !l.prateleira || !l.posicaoInterna || l.prateleira > this.shelfCount(s)) continue;
                 mapped.add(l.idLocalizacao);
-                for (const {item, e} of saldosPorLocal.get(l.idLocalizacao) ?? []) {
+                if (this.idsInventario.has(l.idLocalizacao)) this.estantesAuditadas.add(s.idlocalizacao);
+                for (const e of saldosPorLocal.get(l.idLocalizacao) ?? []) {
                     // Mesmo vínculo zerado protege a localização de remoção.
-                    s.contents.push({ level: l.prateleira, position: l.posicaoInterna, itemCode: 'ITEM-' + item.idItem, qty: e.saldo, minimoLocal: e.eMinimo, idLocalizacao: l.idLocalizacao });
-                    if (item.statusIt === 'A' && e.eMinimo > 0 && e.saldo < e.eMinimo) this.estantesBaixas.add(s.idlocalizacao);
+                    s.contents.push({ level: l.prateleira, position: l.posicaoInterna, itemCode: 'ITEM-' + e.idItem, qty: e.saldo, minimoLocal: e.eMinimo, idLocalizacao: l.idLocalizacao });
                 }
             }
             this.locaisSemMapa = locais.filter(l => l.statusL === 'A' && !mapped.has(l.idLocalizacao));
@@ -136,7 +137,7 @@ export class PlantaService {
             return true;
         }), catchError(e => {
             this.erroBanco = mensagemErro(e); this.revisaoBanco = 0; this.locaisBanco = []; this.locaisSemMapa = [];
-            this.materials.splice(0); this.idsInventario.clear(); this.estantesBaixas.clear();
+            this.materials.splice(0); this.idsInventario.clear(); this.estantesAuditadas.clear();
             this.state = this.createInitial();
             return of(true);
         }));
@@ -293,7 +294,7 @@ export class PlantaService {
                     category: d.categorias.find(c => c.idCategoria === item.idCategoria)?.tipo ?? '',
                     unit: item.unidade,
                     stock: (item.estoques ?? []).reduce((n, e) => n + e.saldo, 0),
-                    min: (item.estoques ?? []).reduce((n, e) => n + e.eMinimo, 0)
+                    min: item.iMinimo ?? 0, ativo: item.statusIt === 'A'
                 })));
                 for (const group of this.groups) {
                     for (const slot of [...group.slots, ...group.archived]) {
@@ -303,7 +304,7 @@ export class PlantaService {
                 }
                 for (const item of d.itens) {
                     for (const stock of item.estoques ?? []) {
-                        if (stock.saldo <= 0) continue;
+                        if (stock.saldo <= 0 && !(stock.eMinimo > 0) && !((item.iMinimo ?? 0) > 0)) continue;
                         const local = d.locais.find(l => l.idLocalizacao === stock.idLocalizacao);
                         if (!local || local.idEstante == null || !local.grupoKey ||
                             !local.prateleira || !local.posicaoInterna) continue;
@@ -311,7 +312,7 @@ export class PlantaService {
                         const slot = group && [...group.slots, ...group.archived].find(s => s.idlocalizacao === local.idEstante);
                         if (slot) slot.contents.push({
                             level: local.prateleira, position: local.posicaoInterna,
-                            itemCode: 'ITEM-' + item.idItem, qty: stock.saldo
+                            itemCode: 'ITEM-' + item.idItem, qty: stock.saldo, minimoLocal: stock.eMinimo, idLocalizacao: stock.idLocalizacao
                         });
                     }
                 }
@@ -367,15 +368,36 @@ export class PlantaService {
         return slot.shelfCount ?? this.defaultShelfCount;
     }
 
-    situacao(slot: Posicao): Situacao {
-        if (this.modoApi) {
-            if (!slot.blocked && this.locaisBanco.some(l => l.idEstante === slot.idlocalizacao && this.idsInventario.has(l.idLocalizacao))) return 'review';
-            if (this.estantesBaixas.has(slot.idlocalizacao)) return 'low';
-            return slot.contents.some(p => p.qty > 0) ? 'good' : 'empty';
+    estanteEmInventario(slot: Posicao): boolean {
+        return !slot.blocked && (this.modoApi
+            ? this.estantesAuditadas.has(slot.idlocalizacao)
+            : this.banco!.estanteEmInventario(slot.idlocalizacao));
+    }
+
+    localEmInventario(idLocalizacao: number | undefined, slot: Posicao): boolean {
+        if (this.modoApi && idLocalizacao != null) return this.idsInventario.has(idLocalizacao);
+        return this.estanteEmInventario(slot);
+    }
+
+    situacaoConteudo(p: Conteudo, slot: Posicao, item = this.material(p.itemCode)): Situacao {
+        if (this.localEmInventario(p.idLocalizacao, slot)) return 'review';
+        if (item?.ativo !== false) {
+            if (item && item.min > 0 && item.stock < item.min) return 'critical';
+            const minimoLocal = p.minimoLocal ?? 0;
+            if (minimoLocal > 0 && p.qty < minimoLocal) return 'low';
         }
-        if (!slot.blocked && this.banco!.estanteEmInventario(slot.idlocalizacao)) return 'review';
-        if (slot.contents.some(p => p.qty > 0 && (this.material(p.itemCode)?.stock ?? 0) < (this.material(p.itemCode)?.min ?? 0))) return 'low';
-        return slot.contents.some(p => p.qty > 0) ? 'good' : 'empty';
+        return p.qty > 0 ? 'good' : 'empty';
+    }
+
+    situacao(slot: Posicao): Situacao {
+        if (this.estanteEmInventario(slot)) return 'review';
+        let resultado: Situacao = 'empty';
+        for (const p of slot.contents) {
+            const situacao = this.situacaoConteudo(p, slot);
+            if (situacao === 'critical') return 'critical';
+            if (situacao === 'low' || (situacao === 'good' && resultado === 'empty')) resultado = situacao;
+        }
+        return resultado;
     }
 
     normalize(value: string): string {

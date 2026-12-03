@@ -14,6 +14,12 @@ namespace Api_Almoxarifado.DTO
 
         public string statusIt { get; set; }
 
+        public int IMinimo { get; set; }
+
+        public int IMaximo { get; set; }
+
+        public long SaldoTotal => Estoque.Sum(e => (long)e.Saldo);
+
         public List<ItemEstoqueLeituraDTO> Estoque { get; set; } = new();
 
         public string? Categoria { get; set; }

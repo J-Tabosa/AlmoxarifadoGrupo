@@ -438,3 +438,20 @@
 .rack-lookup-options { display: grid; gap: 6px; margin-top: 12px; max-height: 220px; overflow: auto; }
 .rack-lookup-options .rack-lookup-choice { display: flex; flex-direction: column; align-items: flex-start; height: auto; padding: 8px; text-align: left; white-space: normal; }
 .rack-lookup-choice small { color: var(--muted); }
+
+/* laranja: mínimo da posição; vermelho: mínimo total; amarelo: inventário. */
+#addressGrid .address-tile.low {
+    background: linear-gradient(180deg, #f69a42, #ce6116);
+    color: #2b1909;
+}
+#addressGrid .address-tile.critical { background: linear-gradient(180deg, #ba4b55, #973039); }
+.storage-legend .led.low { background: #e77f26; }
+.storage-legend .led.critical { background: #a73743; }
+.tag.entry-low { color: #542d0d; background: #f5bb84; }
+.tag.entry-critical { color: #6c1d23; background: #f5abb0; }
+.tag.entry-review { color: #514012; background: #efd67b; }
+.tag.entry-good { color: var(--ok); background: var(--ok-soft); }
+.tag.entry-empty { color: var(--muted); }
+.estante-modal .position-box.entry-low { border-color: #e77f26; box-shadow: inset 0 3px #e77f26; }
+.estante-modal .position-box.entry-critical { border-color: #a73743; box-shadow: inset 0 3px #a73743; }
+.estante-modal .position-box.entry-review { border-color: #d3a52e; box-shadow: inset 0 3px #d3a52e; }

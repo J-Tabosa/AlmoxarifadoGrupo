@@ -49,6 +49,9 @@ CREATE TABLE `item` (
   `descricao_item` VARCHAR(100) NOT NULL,
   `unidade` CHAR(2) NOT NULL,
   `status_it` CHAR(1) NOT NULL,
+  i_minimo INT NOT NULL DEFAULT 0,
+  i_maximo INT NOT NULL DEFAULT 0,
+  CONSTRAINT ck_item_limites_totais CHECK (i_minimo >= 0 AND i_maximo >= 0 AND (i_maximo = 0 OR i_maximo >= i_minimo)),
   PRIMARY KEY (`iditem`),
   KEY `fk_item_categoria1_idx` (`idcategoria`),
   CONSTRAINT `fk_item_categoria1` FOREIGN KEY (`idcategoria`) REFERENCES `categoria` (`idcategoria`)
@@ -157,6 +160,31 @@ CREATE TABLE `inventario` (
   CONSTRAINT `fk_inventario_funcionario1` FOREIGN KEY (`idfuncionario`) REFERENCES `funcionario` (`idfuncionario`)
 ) ENGINE=InnoDB;
 
+CREATE TABLE IF NOT EXISTS inventario_localizacao (
+  idinventario INT NOT NULL,
+  idlocalizacao INT NOT NULL,
+  PRIMARY KEY (idinventario, idlocalizacao),
+  INDEX idx_inventario_localizacao_local (idlocalizacao),
+  CONSTRAINT fk_inventario_escopo_inventario FOREIGN KEY (idinventario) REFERENCES inventario(idinventario),
+  CONSTRAINT fk_inventario_escopo_local FOREIGN KEY (idlocalizacao) REFERENCES localizacao(idlocalizacao)
+) ENGINE=InnoDB;
+
+CREATE TABLE IF NOT EXISTS inventario_contagem (
+  idinventario INT NOT NULL,
+  idlocalizacao INT NOT NULL,
+  iditem INT NOT NULL,
+  saldo_sistema BIGINT NOT NULL,
+  saldo_total BIGINT NOT NULL,
+  saldo_fisico INT NULL,
+  observacao VARCHAR(500) NULL,
+  PRIMARY KEY (idinventario, idlocalizacao, iditem),
+  CONSTRAINT fk_inventario_contagem_escopo FOREIGN KEY (idinventario,idlocalizacao)
+    REFERENCES inventario_localizacao(idinventario,idlocalizacao),
+  CONSTRAINT fk_inventario_contagem_item FOREIGN KEY (iditem) REFERENCES item(iditem),
+  CONSTRAINT ck_inventario_contagem_saldos CHECK (saldo_sistema >= 0 AND saldo_total >= saldo_sistema
+    AND (saldo_fisico IS NULL OR saldo_fisico >= 0))
+) ENGINE=InnoDB;
+
 CREATE TABLE `divergencia` (
   `id_divergencia` INT NOT NULL AUTO_INCREMENT,
   `iditem` INT NOT NULL,
@@ -214,13 +242,24 @@ CREATE TABLE contramedida (
   id_alerta INT NOT NULL,
   descricao VARCHAR(600) NOT NULL,
   responsavel VARCHAR(100) NOT NULL,
-  prazo DATE NULL,
-  situacao VARCHAR(10) NOT NULL,
+  tipo VARCHAR(10) NULL, -- NULL só para registros históricos sem movimento comprovado.
   registrada_em DATETIME NOT NULL,
   PRIMARY KEY (id),
   INDEX idx_contramedida_alerta (id_alerta),
+  CONSTRAINT ck_contramedida_tipo CHECK (tipo IS NULL OR tipo IN ('entrada', 'saida')),
   FOREIGN KEY (id_alerta) REFERENCES alerta(id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+-- O movimento de ajuste é registrado sem inventar fornecedor ou requisição.
+CREATE TABLE IF NOT EXISTS contramedida_movimento (
+  id_contramedida INT NOT NULL,
+  chave_operacao CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  quantidade INT NOT NULL,
+  PRIMARY KEY (id_contramedida),
+  UNIQUE KEY uq_contramedida_movimento_operacao (chave_operacao),
+  CONSTRAINT fk_contramedida_movimento FOREIGN KEY (id_contramedida) REFERENCES contramedida(id),
+  CONSTRAINT ck_contramedida_movimento_quantidade CHECK (quantidade > 0)
+) ENGINE=InnoDB;
 
 CREATE TABLE IF NOT EXISTS planta_config (
   id INT NOT NULL,

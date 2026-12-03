@@ -9,6 +9,7 @@ import { Fornecedor } from './components/fornecedor/fornecedor';
 import { Entradas } from './components/entradas/entradas';
 import { Saidas } from './components/saidas/saidas';
 import { Historico } from './components/historico/historico';
+import { InventarioFisico } from './components/inventario-fisico/inventario-fisico';
 import { Conferencia } from './components/conferencia/conferencia';
 import { Divergencias } from './components/divergencias/divergencias';
 import { Relatorios } from './components/relatorios/relatorios';
@@ -40,7 +41,9 @@ export const routes: Routes = [
   { path: 'entradas', component: Entradas, canActivate: [carregarPlantaEntrada] },
   { path: 'saidas', component: Saidas },
   { path: 'historico', component: Historico },
-  { path: 'conferencia', component: BancoOperacional, canMatch: [bancoReal], data: { tela: 'conferencia' } },
+  { path: 'conferencia/contagem/:id', component: InventarioFisico, canMatch: [bancoReal], canActivate: [carregarPlanta],
+    canDeactivate: [(component: InventarioFisico) => component.podeSair()] },
+  { path: 'conferencia', component: InventarioFisico, canMatch: [bancoReal], canActivate: [carregarPlanta] },
   { path: 'conferencia', component: Conferencia, canActivate: [apenasDemo] },
   { path: 'divergencias', component: Divergencias },
   { path: 'relatorios', component: Relatorios },

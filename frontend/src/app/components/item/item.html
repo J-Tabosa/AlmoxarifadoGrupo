@@ -57,7 +57,11 @@
                 <td>{{ item.categoria?.tipo || 'Categoria #' + item.idCategoria }}</td>
                 <td>{{ item.unidade }}</td>
                 <td>{{ localizacaoItem(item) }}</td>
-                <td class="numeric">{{ saldoItem(item) }}</td>
+                <td class="numeric">{{ saldoItem(item) }}
+                  @if (item.iMinimo || item.iMaximo) {
+                    <small class="table-subline">Mín.: {{ item.iMinimo || '—' }} · Máx.: {{ item.iMaximo || '—' }}</small>
+                  }
+                </td>
                 <td>
                   <span
                     class="tag"
@@ -176,10 +180,23 @@
             </div>
           </div>
 
-          <div class="record-divider">Estoque · localização e limites</div>
+          <div class="record-divider">Estoque total · todas as localizações</div>
+          <div class="form-grid">
+            <div class="field">
+              <label for="iMinimo">Estoque total mínimo (i-mínimo)</label>
+              <input id="iMinimo" name="iMinimo" type="number" min="0" max="2147483647" step="1" [(ngModel)]="iMinimo" />
+            </div>
+            <div class="field">
+              <label for="iMaximo">Estoque total máximo (i-máximo)</label>
+              <input id="iMaximo" name="iMaximo" type="number" min="0" max="2147483647" step="1" [(ngModel)]="iMaximo" />
+            </div>
+          </div>
+          <p class="hint item-stock-hint">Use 0 para não definir o limite. O i-mínimo avalia a soma do saldo em todo o depósito.</p>
+
+          <div class="record-divider">Estoque local · localização e limites</div>
           <p class="hint item-stock-hint">
             Adicione as posições onde o item será controlado. O saldo não pode ser alterado aqui: é
-            mantido pelas movimentações e triggers do banco.
+            mantido pelas movimentações registradas.
           </p>
 
           @for (linha of estoques; track $index; let i = $index) {

@@ -15,7 +15,13 @@ public class MovimentacoesController : ControllerBase
     // Nunca acumula duas rotinas de movimentação (triggers instalados e API).
     private async Task<bool> HaTriggersDeEstoque() =>
         await db.Database.SqlQueryRaw<long>("SELECT COUNT(*) AS Value FROM information_schema.TRIGGERS WHERE TRIGGER_SCHEMA = DATABASE() AND EVENT_OBJECT_TABLE IN ('entrada','requisicao','requisicao_item','estoque')").SingleAsync() > 0;
-    private async Task<bool> InventarioAberto() => await db.Inventarios.AnyAsync(i => i.DatahoraFim == null);
+    private Task<bool> LocalBloqueado(int id) => db.LocalizacoesBloqueadas().AnyAsync(l => l == id);
+    private Task<bool> AlgumLocalBloqueado(IEnumerable<int> ids)
+    {
+        var locais = ids.Distinct().ToArray();
+        return db.LocalizacoesBloqueadas().AnyAsync(l => locais.Contains(l));
+    }
+    private const string ErroLocalBloqueado = "Esta posição está em inventário e não pode receber entradas ou saídas até a liberação.";
     private async Task<bool> FuncionarioAtivo(int id) => await db.Funcionarios.CountAsync(f => f.Idfuncionario == id) == 1 && await db.Funcionarios.AnyAsync(f => f.Idfuncionario == id && f.StatusFu == "A");
     private static object? Coordenadas(Localizacao? l) => l == null ? null : new {
         idLocalizacao = l.Idlocalizacao, l.Sala, l.IdEstante, l.Andar, l.Posicao
@@ -47,7 +53,7 @@ public class MovimentacoesController : ControllerBase
             return BadRequest("Informe quantidade, lote, tipo, endereço e datas válidos.");
         await using var tx = await db.Database.BeginTransactionAsync(IsolationLevel.Serializable);
         if (await HaTriggersDeEstoque()) return Conflict("Há triggers nas tabelas de movimentação. Alinhe o cálculo de saldo com o responsável pelo banco antes de movimentar.");
-        if (await InventarioAberto()) return Conflict("Há inventário aberto. Conclua ou cancele a contagem.");
+        if (await LocalBloqueado(dto.IdLocalizacao)) return Conflict(ErroLocalBloqueado);
         if (!await FuncionarioAtivo(dto.IdFuncionario) || !await db.Fornecedors.AnyAsync(f => f.Idfornecedor == dto.IdFornecedor && f.StatusFo == "A"))
             return BadRequest("Selecione funcionário e fornecedor ativos.");
         if (!await db.Items.AnyAsync(i => i.Iditem == dto.IdItem && i.StatusIt == "A") ||
@@ -112,13 +118,14 @@ public class MovimentacoesController : ControllerBase
             dto.TipoS is not ("consumo" or "perda" or "avaria")) return BadRequest("Confira os dados e as quantidades da requisição.");
         await using var tx = await db.Database.BeginTransactionAsync(IsolationLevel.Serializable);
         if (await HaTriggersDeEstoque()) return Conflict("Há triggers nas tabelas de movimentação. Alinhe o cálculo de saldo com o responsável pelo banco antes de movimentar.");
-        if (await InventarioAberto()) return Conflict("Há inventário aberto.");
         if (!await FuncionarioAtivo(dto.IdFuncionario) || !await FuncionarioAtivo(dto.IdAlmoxarife)) return BadRequest("Funcionários ativos obrigatórios.");
         var req = id.HasValue ? await db.Requisicaos.Include(r => r.RequisicaoItems).FirstOrDefaultAsync(r => r.Idrequisicao == id.Value) : new Requisicao();
         if (req == null) return NotFound();
         if (id.HasValue && (!req.Idalmoxarife.HasValue || req.RequisicaoItems.Count == 0 || req.RequisicaoItems.Any(i => !i.Idlocalizacao.HasValue)))
             return Conflict("Requisição antiga sem origem comprovada: somente consulta.");
         if (id.HasValue && req.Idfuncionario != dto.IdFuncionario) return BadRequest("Não altere o solicitante desta requisição.");
+        if (await AlgumLocalBloqueado(req.RequisicaoItems.Select(i => i.Idlocalizacao!.Value).Concat(dto.Itens.Select(i => i.IdLocalizacao))))
+            return Conflict(ErroLocalBloqueado);
         var deltas = new Dictionary<(int Item, int Local), long>();
         foreach (var i in req.RequisicaoItems)
         {
@@ -172,11 +179,11 @@ public class MovimentacoesController : ControllerBase
     {
         await using var tx = await db.Database.BeginTransactionAsync(IsolationLevel.Serializable);
         if (await HaTriggersDeEstoque()) return Conflict("Há triggers nas tabelas de movimentação. Alinhe o cálculo de saldo com o responsável pelo banco antes de movimentar.");
-        if (await InventarioAberto()) return Conflict("Há inventário aberto.");
         var req = await db.Requisicaos.Include(r => r.RequisicaoItems).FirstOrDefaultAsync(r => r.Idrequisicao == id);
         if (req == null) return NotFound();
         if (!req.Idalmoxarife.HasValue || req.RequisicaoItems.Count == 0 || req.RequisicaoItems.Any(i => !i.Idlocalizacao.HasValue))
             return Conflict("Registro antigo sem origem comprovada: não é possível estornar.");
+        if (await AlgumLocalBloqueado(req.RequisicaoItems.Select(i => i.Idlocalizacao!.Value))) return Conflict(ErroLocalBloqueado);
         var erro = await AplicarDeltas(req.RequisicaoItems.ToDictionary(i => (i.Iditem, i.Idlocalizacao!.Value), i => (long)i.QuantidadeS));
         if (erro != null) return Conflict(erro);
         db.RequisicaoItems.RemoveRange(req.RequisicaoItems);

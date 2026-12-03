@@ -5,7 +5,7 @@ import { ApiService } from '../core/api.service';
 import { ItemModel, ItemPayload } from '../models/item.model';
 import { LocalizacaoModel } from '../models/localizacao.model';
 interface EstoqueApi { idItem?: number; idLocalizacao?: number; iditem?: number; idlocalizacao?: number; saldo: number; eMinimo: number; eMaximo: number; localizacao?: LocalizacaoModel | null; }
-interface ItemApi { idItem: number; idCategoria: number; descricaoItem: string; unidade: string; statusIt: string; categoria: string | null; estoque: EstoqueApi[]; }
+interface ItemApi { idItem: number; idCategoria: number; descricaoItem: string; unidade: string; statusIt: string; iMinimo?: number; iMaximo?: number; saldoTotal?: number; categoria: string | null; estoque: EstoqueApi[]; }
 @Injectable({ providedIn: 'root' })
 export class ItensApiService {
   private readonly api = inject(ApiService);
@@ -23,7 +23,8 @@ export class ItensApiService {
       return { idItem: i.idItem, idCategoria: i.idCategoria, descricaoItem: i.descricaoItem,
         unidade: i.unidade, statusIt: i.statusIt.trim().toUpperCase(),
         categoria: i.categoria ? { idCategoria: i.idCategoria, tipo: i.categoria } : null,
-        estoques, saldoTotal: estoques.reduce((n,e) => n + e.saldo, 0) };
+        iMinimo: i.iMinimo ?? 0, iMaximo: i.iMaximo ?? 0,
+        estoques, saldoTotal: i.saldoTotal ?? estoques.reduce((n,e) => n + e.saldo, 0) };
     })));
   }
   criar(payload: ItemPayload) {
@@ -31,7 +32,7 @@ export class ItensApiService {
       if (!Number.isSafeInteger(r?.idItem) || r.idItem <= 0)
         throw new Error('Resposta inesperada da API. Atualize a lista antes de repetir o cadastro.');
       return { idItem: r.idItem, idCategoria: payload.idCategoria, descricaoItem: payload.descricaoItem,
-        unidade: payload.unidade, statusIt: payload.statusIt } as ItemModel;
+        unidade: payload.unidade, statusIt: payload.statusIt, iMinimo: payload.iMinimo ?? 0, iMaximo: payload.iMaximo ?? 0 } as ItemModel;
     }));
   }
   atualizar(id: number, payload: ItemPayload) { return this.api.put<void>('Item/' + id, { ...payload, idItem: id }).pipe(map((): ItemModel => ({ ...payload, idItem: id, estoques: undefined }))); }

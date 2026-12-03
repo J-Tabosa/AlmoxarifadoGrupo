@@ -34,7 +34,16 @@ public class ContramedidaBanco
     public int IdAlerta { get; set; }
     public string Descricao { get; set; } = "";
     public string Responsavel { get; set; } = "";
-    public DateOnly? Prazo { get; set; }
-    public string Situacao { get; set; } = "";
+    public string? Tipo { get; set; }
+    public ContramedidaMovimento? Movimento { get; set; }
     public DateTime RegistradaEm { get; set; }
+}
+
+/// <summary>Movimento de acerto sem fornecedor fictício. O item e o endereço vêm do alerta.</summary>
+public class ContramedidaMovimento
+{
+    public int IdContramedida { get; set; }
+    public string ChaveOperacao { get; set; } = "";
+    public int Quantidade { get; set; }
+    public ContramedidaBanco Contramedida { get; set; } = null!;
 }

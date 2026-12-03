@@ -24,11 +24,12 @@
   </div>
   @if (erro && !selecionado) { <p class="alerts-error" role="alert">{{ erro }}</p> }
   @if (carregando) { <p class="empty-state">Verificando os saldos…</p> }
+  @if (filtroTipo !== 'divergencia_inventario' && (alertasGerais.length || !gruposInventario.length)) {
   <div class="table-scroller alert-table-scroll">
     <table class="table alert-table">
       <thead><tr><th>ID / data</th><th>Ocorrência</th><th>Localização</th><th>Saldo / referência</th><th>Gravidade</th><th>Situação</th><th>Contramedidas</th><th>Ações</th></tr></thead>
       <tbody>
-        @for (a of filtrados; track a.id) {
+        @for (a of alertasGerais; track a.id) {
           <tr>
             <td class="code">#{{ a.id }}<small class="alert-subline">{{ a.detectadoEm | date:'dd/MM/yyyy HH:mm' }}</small></td>
             <td><strong>{{ a.titulo }}</strong><small class="alert-subline">{{ a.descricao }}</small></td>
@@ -50,6 +51,51 @@
       </tbody>
     </table>
   </div>
+  }
+  @if (gruposInventario.length) {
+    <section class="panel-pad alert-inventarios" aria-label="Divergências por inventário">
+      <h3>Divergências de inventário</h3>
+      @for (grupo of gruposInventario; track grupo.id) {
+        <details class="inventario-alertas">
+          <summary>
+            <strong>{{ grupo.id == null ? 'Inventário não identificado' : 'Inventário #' + grupo.id }}</strong>
+            <span>{{ grupo.abertas }} pendente(s) · {{ grupo.medidas }} contramedida(s)</span>
+          </summary>
+          <ul class="inventario-ocorrencias">
+            @for (a of grupo.alertas; track a.id) {
+              <li>
+                <div class="inventario-ocorrencia">
+                  <div><strong>#{{ a.id }} · {{ a.titulo }}</strong>
+                    <small class="alert-subline">{{ a.descricao }} · {{ a.endereco }}</small>
+                    <small class="alert-subline">Físico: {{ a.quantidadeContada ?? '—' }} · Sistema: {{ a.saldoSistema ?? '—' }}
+                      @if (a.ajusteDisponivel) { · Restam {{ a.quantidadePendente }} {{ a.unidade }} }
+                    </small>
+                  </div>
+                  <div>
+                    <span class="tag" [class.ok]="a.estado === 'resolvido'" [class.warn]="a.estado === 'aberto'">{{ a.estado === 'aberto' ? 'Pendente' : 'Encerrada' }}</span>
+                    <button type="button" class="btn small" (click)="abrir(a)">{{ a.estado === 'aberto' ? 'Ver divergência' : 'Ver ficha' }}</button>
+                  </div>
+                </div>
+                @if (a.contramedidas.length) {
+                  <ul class="contramedidas-lista">
+                    @for (m of a.contramedidas; track m.id) {
+                      <li><strong>Contramedida #{{ m.id }} · {{ tipoMedida(m.tipo) }}</strong>
+                        @if (m.quantidade != null) { · {{ m.quantidade }} {{ a.unidade }} }
+                        <p>{{ m.descricao }}</p>
+                        <small class="alert-subline">Alerta #{{ m.idAlerta || a.id }} · {{ m.responsavel }} · {{ (m.dataRegistro || m.registradaEm) | date:'dd/MM/yyyy HH:mm' }}</small>
+                      </li>
+                    }
+                  </ul>
+                }
+              </li>
+            }
+          </ul>
+        </details>
+      }
+    </section>
+  } @else if (filtroTipo === 'divergencia_inventario' && !carregando) {
+    <p class="empty-state">Nenhuma divergência de inventário corresponde aos filtros.</p>
+  }
   <div class="table-foot alerts-foot"><span>{{ filtrados.length }} alerta(s) encontrado(s)</span><span>Detecção ao consultar ou atualizar esta tela.</span></div>
 </section>
 
@@ -83,16 +129,22 @@
         @if (a.estado === 'resolvido') {
           <div class="note">Encerrado em {{ a.resolvidoEm | date:'dd/MM/yyyy HH:mm' }}. {{ a.motivoEncerramento }}</div>
         } @else {
-          <div class="alert-suggestion"><strong>Contramedida sugerida</strong><p>{{ sugestao }}</p><small class="hint">Registrar uma ação não altera o saldo nem encerra o alerta automaticamente.</small></div>
+          <div class="alert-suggestion"><strong>Contramedida sugerida</strong><p>{{ sugestao }}</p><small class="hint">
+            @if (a.ajusteDisponivel) {
+              O ajuste altera o saldo desta posição. A estante só é liberada quando todas as divergências do inventário forem corrigidas.
+            } @else {
+              Este registro não altera o saldo.
+            }
+          </small></div>
         }
         <div class="alert-section-head"><h3>Histórico de contramedidas</h3>
-          @if (a.estado === 'aberto' && !editandoMedida) { <button type="button" class="btn primary" (click)="iniciarMedida()">Registrar contramedida</button> }
+          @if (a.estado === 'aberto' && !editandoMedida && (!a.estanteBloqueada || a.ajusteDisponivel)) { <button type="button" class="btn primary" (click)="iniciarMedida()">Registrar contramedida</button> }
         </div>
         @for (m of a.contramedidas; track m.id) {
           <div class="alert-action-record">
-            <div><strong>{{ m.responsavel }}</strong><span class="tag neutral">{{ m.situacao === 'executada' ? 'Executada' : 'Planejada' }}</span></div>
+            <div><strong>{{ m.responsavel }}</strong><span class="tag neutral">{{ tipoMedida(m.tipo) }}@if (m.quantidade != null) { · {{ m.quantidade }} {{ a.unidade }} }</span></div>
             <p>{{ m.descricao }}</p>
-            <small class="hint">Registrada em {{ m.registradaEm | date:'dd/MM/yyyy HH:mm' }} · Prazo: {{ m.prazo ? (m.prazo | date:'dd/MM/yyyy') : 'Não informado' }}</small>
+            <small class="hint">#{{ m.id }} · Alerta #{{ m.idAlerta || a.id }} · {{ (m.dataRegistro || m.registradaEm) | date:'dd/MM/yyyy HH:mm' }}</small>
           </div>
         } @empty { <p class="hint">Nenhuma contramedida registrada.</p> }
         @if (editandoMedida && a.estado === 'aberto') {
@@ -101,15 +153,19 @@
               <button type="button" class="link-btn" (click)="medida.descricao = sugestao">Usar sugestão</button></div>
             <div class="alert-form-grid">
               <div class="field"><label for="acaoResponsavel">Responsável *</label><input id="acaoResponsavel" name="responsavel" [(ngModel)]="medida.responsavel" maxlength="100" required></div>
-              <div class="field"><label for="acaoPrazo">Prazo</label><input id="acaoPrazo" name="prazo" type="date" [(ngModel)]="medida.prazo"></div>
-              <div class="field"><label for="acaoSituacao">Situação da ação</label><select id="acaoSituacao" name="situacao" [(ngModel)]="medida.situacao"><option value="planejada">Planejada</option><option value="executada">Executada</option></select></div>
+              @if (a.ajusteDisponivel) {
+                <div class="field"><label for="acaoTipoFixo">Tipo</label><input id="acaoTipoFixo" [value]="tipoMedida(medida.tipo)" readonly></div>
+                <div class="field"><label for="acaoQuantidade">Quantidade *</label><input id="acaoQuantidade" name="quantidade" type="number" min="1" [max]="a.quantidadePendente ?? 1" step="1" required [(ngModel)]="medida.quantidade"></div>
+              } @else {
+                <div class="field"><label for="acaoTipo">Tipo</label><select id="acaoTipo" name="tipo" [(ngModel)]="medida.tipo"><option value="entrada">Entrada</option><option value="saida">Saída</option></select></div>
+              }
             </div>
-            <div class="alert-form-actions"><button type="button" class="btn" (click)="editandoMedida = false" [disabled]="salvando">Cancelar</button><button type="submit" class="btn primary" [disabled]="salvando || !medida.descricao.trim() || !medida.responsavel.trim()">Salvar contramedida</button></div>
+            <div class="alert-form-actions"><button type="button" class="btn" (click)="editandoMedida = false" [disabled]="salvando">Cancelar</button><button type="submit" class="btn primary" [disabled]="salvando || !medidaValida">{{ a.ajusteDisponivel ? 'Registrar e aplicar ajuste' : 'Salvar contramedida' }}</button></div>
           </form>
         }
         @if (a.tipo === 'divergencia_inventario' && a.estado === 'aberto' && podeEncerrarDivergencia) {
           <form class="alert-action-form" (ngSubmit)="encerrarDivergencia()">
-            <strong>Encerrar após conferência</strong>
+            <strong>Encerrar registro histórico após conferência</strong>
             <small class="hint">Informe o resultado da verificação ou regularização já realizada. O encerramento não modifica o estoque.</small>
             <div class="field"><label for="motivoDivergencia">Resultado da conferência *</label><textarea id="motivoDivergencia" name="motivoDivergencia" rows="3" maxlength="600" required [(ngModel)]="motivoDivergencia"></textarea></div>
             <button class="btn" type="submit" [disabled]="salvando || !motivoDivergencia.trim()">Encerrar divergência</button>

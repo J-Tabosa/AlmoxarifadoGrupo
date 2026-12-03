@@ -64,20 +64,23 @@ if (app.Environment.IsDevelopment())
             ["planta_config"] = new[] { "id", "revisao", "dados" },
             ["localizacao"] = new[] { "idlocalizacao", "sala", "andar", "posicao", "status_l", "descricao_l", "id_estante" },
             ["inventario"] = new[] { "idinventario", "idlocalizacao", "idfuncionario", "datahora_inicio", "datahora_fim", "status_i" },
+            ["inventario_localizacao"] = new[] { "idinventario", "idlocalizacao" },
+            ["inventario_contagem"] = new[] { "idinventario", "idlocalizacao", "iditem", "saldo_sistema", "saldo_total", "saldo_fisico", "observacao" },
             ["inventario_divergencia"] = new[] { "idinventario", "id_divergencia" },
             ["divergencia"] = new[] { "id_divergencia", "iditem", "idlocalizacao", "saldo_fisico", "descricao", "saldo_sistema" },
             ["entrada"] = new[] { "identrada", "iditem", "idlocalizacao", "idfuncionario", "idfornecedor" },
             ["requisicao"] = new[] { "idrequisicao", "idfuncionario", "idalmoxarife" },
             ["requisicao_item"] = new[] { "iditem", "idrequisicao", "idlocalizacao" },
             ["estoque"] = new[] { "iditem", "idlocalizacao", "saldo", "e_minimo", "e_maximo" },
-            ["item"] = new[] { "iditem", "idcategoria", "descricao_item", "unidade", "status_it" },
+            ["item"] = new[] { "iditem", "idcategoria", "descricao_item", "unidade", "status_it", "i_minimo", "i_maximo" },
             ["categoria"] = new[] { "idcategoria", "tipo" },
             ["funcionario"] = new[] { "idfuncionario", "idsetor", "nome_fu", "cargo", "status_fu", "senha" },
             ["setor"] = new[] { "idsetor", "nome_setor" },
             ["fornecedor"] = new[] { "idfornecedor", "nome_fo", "cnpj", "contato", "status_fo" },
             ["endereco"] = new[] { "idendereco", "idfornecedor", "cep", "logradouro", "numero", "complemento", "cidade", "bairro", "estado", "pais" },
             ["alerta"] = new[] { "id", "chave", "tipo", "estado", "id_item", "id_localizacao", "saldo_sistema" },
-            ["contramedida"] = new[] { "id", "id_alerta", "descricao", "responsavel", "prazo", "situacao", "registrada_em" }
+            ["contramedida"] = new[] { "id", "id_alerta", "descricao", "responsavel", "tipo", "registrada_em" },
+            ["contramedida_movimento"] = new[] { "id_contramedida", "chave_operacao", "quantidade" }
         };
         await using var conn = new MySqlConnection(config.GetConnectionString("connection"));
         await conn.OpenAsync(ct);

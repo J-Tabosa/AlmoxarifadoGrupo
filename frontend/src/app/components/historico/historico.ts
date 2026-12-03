@@ -17,6 +17,20 @@ type Campo = 'todos' | 'registro' | 'item' | 'responsavel' | 'origem' | 'local';
 type EntradaHistorico = Pick<EntradaModel, 'idEntrada' | 'idItem' | 'quantidade' | 'dataHoraE'> &
   Partial<Pick<EntradaModel, 'idLocalizacao' | 'descricaoItem' | 'unidade' | 'nomeFornecedor' | 'endereco'>> &
   { idFuncionario?: number; idFornecedor?: number | null; tipoE?: string; nomeFuncionario?: string };
+interface AjusteInventario {
+  idContramedida: number;
+  idInventario: number;
+  idItem: number;
+  descricaoItem: string;
+  idLocalizacao: number;
+  endereco: string;
+  tipo: 'entrada' | 'saida';
+  quantidade: number;
+  unidade?: string;
+  dataRegistro: string;
+  responsavel: string;
+  descricao: string;
+}
 interface LinhaHistorico {
   chave: string;
   id: number;
@@ -88,7 +102,14 @@ export class Historico implements OnInit {
     const entradas$: Observable<EntradaHistorico[]> = this.remoto
       ? this.remoto.get<EntradaHistorico[]>('Movimentacoes/entradas')
       : this.entradasDemo!.listar();
+    const ajustes$ = this.remoto
+      ? this.remoto.get<AjusteInventario[]>('Alertas/movimentos-inventario')
+      : of([] as AjusteInventario[]);
     forkJoin({
+      ajustes: ajustes$.pipe(catchError(erro => {
+        this.falhas.push('Ajustes de inventário: ' + mensagemErro(erro));
+        return of([] as AjusteInventario[]);
+      })),
       entradas: entradas$.pipe(catchError(erro => {
         this.falhas.push('Entradas: ' + mensagemErro(erro));
         return of([] as EntradaHistorico[]);
@@ -97,8 +118,16 @@ export class Historico implements OnInit {
         this.falhas.push('Saídas: ' + mensagemErro(erro));
         return of([] as RequisicaoModel[]);
       })),
-    }).subscribe(({ entradas, saidas }) => {
+    }).subscribe(({ entradas, saidas, ajustes }) => {
       this.linhas = [
+        ...ajustes.map((a): LinhaHistorico => ({
+          chave: 'ajuste:' + a.idContramedida, id: a.idContramedida,
+          tipo: a.tipo === 'entrada' ? 'Entrada' : 'Saída', subtipo: 'Ajuste de inventário',
+          data: a.dataRegistro, responsavel: a.responsavel, origem: 'Inventário #' + a.idInventario,
+          idOrigem: a.idInventario,
+          itens: [{ id: a.idItem, nome: a.descricaoItem, unidade: a.unidade,
+            quantidade: a.quantidade, local: a.endereco, idLocal: a.idLocalizacao }],
+        })),
         ...entradas.map((e): LinhaHistorico => ({
           chave: 'entrada:' + e.idEntrada + ':' + e.idItem, id: e.idEntrada, tipo: 'Entrada',
           subtipo: e.tipoE, data: e.dataHoraE,

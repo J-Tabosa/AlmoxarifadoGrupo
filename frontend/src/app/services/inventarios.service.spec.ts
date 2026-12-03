@@ -77,7 +77,7 @@ describe('InventariosService', () => {
       expect(ocorrencias[0].diferenca).toBe(3);
     });
     alertas.listar().subscribe(a => expect(a.filter(x => x.tipo === 'divergencia_inventario').length).toBe(1));
-    alertas.registrarContramedida(id, { descricao: 'Conferir saldo físico', responsavel: 'Almoxarife', prazo: null, situacao: 'executada' }).subscribe();
+    alertas.registrarContramedida(id, { descricao: 'Conferir saldo físico', responsavel: 'Almoxarife', tipo: 'entrada' }).subscribe();
     alertas.encerrarDivergencia(id, 'Conferência concluída e autorizada.').subscribe();
     alertas.listar().subscribe(a => {
       const ocorrencias = a.filter(x => x.tipo === 'divergencia_inventario');

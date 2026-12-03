@@ -19,6 +19,30 @@ describe('Painel', () => {
     await fixture.whenStable();
   });
 
+  it('mostra mínimo local em laranja, mínimo total em vermelho em todos os vínculos e prioriza inventário', () => {
+    const planta = component.planta;
+    const mostraReview = vi.spyOn(planta, 'estanteEmInventario').mockReturnValue(false);
+    const material = { code: 'ITEM-99998', name: 'Papel', category: '', unit: 'UN', stock: 8, min: 6 };
+    const base = { level: 1, position: 1, itemCode: material.code, minimoLocal: 3 };
+    const primeira = { idlocalizacao: 8, r: 1, c: 1, blocked: false, review: false, contents: [{ ...base, qty: 1 }] };
+    const segunda = { ...primeira, idlocalizacao: 9, contents: [{ ...base, qty: 7 }] };
+    planta.materials.push(material);
+    try {
+      expect(planta.situacao(primeira)).toBe('low');
+      expect(planta.situacao(segunda)).toBe('good');
+      material.min = 9;
+      expect(planta.situacao(primeira)).toBe('critical');
+      expect(planta.situacao(segunda)).toBe('critical');
+      expect(planta.situacaoConteudo({ ...base, qty: 0 }, segunda)).toBe('critical');
+      mostraReview.mockReturnValue(true);
+      expect(planta.situacao(primeira)).toBe('review');
+      expect(planta.situacaoConteudo(primeira.contents[0], primeira)).toBe('review');
+    } finally {
+      mostraReview.mockRestore();
+      planta.materials.splice(planta.materials.indexOf(material), 1);
+    }
+  });
+
   it('destaca apenas as estantes auditadas e restaura a cor ao concluir ou cancelar', () => {
     const banco = TestBed.inject(BancoLocalService);
     const api = TestBed.inject(InventariosService);

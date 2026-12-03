@@ -13,6 +13,8 @@ namespace Api_Almoxarifado.DTO
         public string Unidade { get; set; }
 
         public string statusIt { get; set; }
+        public int? IMinimo { get; set; }
+        public int? IMaximo { get; set; }
         public List<ItemEstoqueConfigDTO>? Estoques { get; set; }
     }
     public class ItemEstoqueConfigDTO
