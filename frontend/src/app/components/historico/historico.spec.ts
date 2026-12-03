@@ -1,21 +1,86 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
+import { of, throwError } from 'rxjs';
+import { ApiService } from '../../core/api.service';
+import { DialogoService } from '../../core/dialogo.service';
+import { MODO_API } from '../../core/modo-api';
+import { RequisicoesService } from '../../services/requisicoes.service';
 import { Historico } from './historico';
 
-describe('Historico', () => {
-  let component: Historico;
+const entradas = [{
+  idEntrada: 7, idItem: 42, descricaoItem: 'Chave de pressão', quantidade: 3,
+  idFuncionario: 8, nomeFornecedor: 'Distribuidora', endereco: 'Grupo 1',
+  dataHoraE: '2026-12-03T08:00:00',
+}];
+const saidas = [{
+  idRequisicao: 7, idAlmoxarife: 8, idFuncionario: 9, dataHoraS: '2026-12-03T10:00:00',
+  baixaAplicada: true, tipoS: 'Consumo', justificativa: '', funcionario: { nomeFu: 'Ana' },
+  itens: [{ idItem: 43, descricaoItem: 'Arruela', quantidadeS: 1 }],
+}];
+
+describe('Histórico de movimentações', () => {
   let fixture: ComponentFixture<Historico>;
+  let api: { get: ReturnType<typeof vi.fn> };
 
   beforeEach(async () => {
+    api = { get: vi.fn(() => of(entradas)) };
     await TestBed.configureTestingModule({
       imports: [Historico],
+      providers: [
+        provideRouter([]),
+        { provide: MODO_API, useValue: true },
+        { provide: ApiService, useValue: api },
+        { provide: RequisicoesService, useValue: { listar: () => of(saidas) } },
+        { provide: DialogoService, useValue: {} },
+      ],
     }).compileComponents();
-
     fixture = TestBed.createComponent(Historico);
-    component = fixture.componentInstance;
-    await fixture.whenStable();
   });
 
-  it('should create', () => {
-    expect(component).toBeTruthy();
+  const linhas = () => Array.from(fixture.nativeElement.querySelectorAll('tbody tr') as NodeListOf<HTMLTableRowElement>);
+  const mudar = async (id: string, value: string, evento: string) => {
+    const el = fixture.nativeElement.querySelector(id) as HTMLInputElement | HTMLSelectElement;
+    el.value = value;
+    el.dispatchEvent(new Event(evento));
+    fixture.detectChanges();
+    await fixture.whenStable();
+  };
+
+  it('exibe os dois tipos em ordem de data, mesmo quando os IDs coincidem', async () => {
+    fixture.detectChanges();
+    await fixture.whenStable();
+    expect(api.get).toHaveBeenCalledWith('Movimentacoes/entradas');
+    expect(linhas()).toHaveLength(2);
+    expect(linhas()[0].textContent).toContain('Saída');
+    expect(linhas()[1].textContent).toContain('Entrada');
+    expect(linhas()[0].querySelectorAll('button')).toHaveLength(2);
+    expect(linhas()[1].querySelectorAll('button')).toHaveLength(0);
+  });
+
+  it('combina os selects e a busca sem acentos, e limpa todos os filtros', async () => {
+    fixture.detectChanges();
+    await fixture.whenStable();
+    await mudar('#tipoHistorico', 'Entrada', 'change');
+    await mudar('#campoHistorico', 'item', 'change');
+    await mudar('#pesquisaHistorico', 'pressao', 'input');
+    expect(linhas()).toHaveLength(1);
+    expect(linhas()[0].textContent).toContain('Chave de pressão');
+    await mudar('#campoHistorico', 'responsavel', 'change');
+    expect(linhas()[0].textContent).toContain('Nenhuma movimentação corresponde');
+    const limpar = Array.from(fixture.nativeElement.querySelectorAll('button') as NodeListOf<HTMLButtonElement>)
+      .find(b => b.textContent?.trim() === 'Limpar')!;
+    limpar.click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    expect(linhas()).toHaveLength(2);
+  });
+
+  it('avisa quando as entradas falham sem esconder as saídas carregadas', async () => {
+    api.get.mockReturnValueOnce(throwError(() => new Error('Indisponível')));
+    fixture.detectChanges();
+    await fixture.whenStable();
+    expect(fixture.nativeElement.querySelector('[role=alert]').textContent).toContain('histórico pode estar incompleto');
+    expect(linhas()).toHaveLength(1);
+    expect(linhas()[0].textContent).toContain('Saída');
   });
 });

@@ -1,9 +1,13 @@
 @import "../crud-shared.css";
 .history-head { align-items: center; }
 .history-head p { margin: 4px 0 0; color: var(--muted, #68758a); font-size: 12px; }
-.history-search { padding-bottom: 16px; }
-.history-search .field { max-width: 760px; }
-.history-search input { width: 100%; }
+.history-search { display: flex; flex-wrap: wrap; align-items: end; gap: 10px; padding-bottom: 16px; }
+.history-search .field:first-child { flex: 1 1 240px; min-width: 0; }
+.history-search .field { margin: 0; }
+.history-search input, .history-search select { width: 100%; }
 .request-item-summary { padding: 2px 0; }
 .request-item-summary small { color: var(--muted, #68758a); }
-@media (max-width: 700px) { .history-head { align-items: stretch; flex-direction: column; } }
+@media (max-width: 700px) {
+  .history-head { align-items: stretch; flex-direction: column; }
+  .history-search .field { flex: 1 1 145px; }
+}
