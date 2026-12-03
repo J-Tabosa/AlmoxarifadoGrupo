@@ -2,8 +2,8 @@
 <section class="view section-stock" [attr.inert]="rackLookup || rack ? '' : null">
     <div class="path">Início / <em>Painel do depósito</em></div>
 
-    @if (planta.modoApi && (!planta.plantaGerada || planta.erroBanco)) {
-        <div class="note painel-notice" role="status"><span>{{ planta.erroBanco || 'Prévia da planta. Gere as localizações reais em Configurações antes de movimentar.' }}</span><button class="btn small" routerLink="/configuracoes">Configurar planta</button></div>
+    @if (planta.modoApi && (!planta.plantaGerada || planta.precisaGerarPosicoes || planta.erroBanco)) {
+        <div class="note painel-notice" role="status"><span>{{ planta.erroBanco || 'Gere o layout em Configurações para cadastrar as localizações do depósito.' }}</span><button class="btn small" routerLink="/configuracoes">Gerar Layout</button></div>
     }
     @if (planta.modoApi && planta.locaisSemMapa.length) {
         <div class="note painel-notice"><span>{{ planta.locaisSemMapa.length }} endereço(s) legado(s) sem vínculo com a planta. Não foram associados por suposição.</span><button class="btn small" routerLink="/cadastros-banco">Consultar</button></div>
@@ -18,6 +18,7 @@
         </div>
     }
 
+    @if (!planta.modoApi || planta.plantaGerada) {
     <!-- Pesquisa explícita por tipo; o destaque é calculado a partir das estantes. -->
     <form class="map-searchbar" (ngSubmit)="search()">
         <div class="panel-search-controls">
@@ -51,7 +52,7 @@
                 @for (g of planta.groups; track g.key; let i = $index) {
                     <button type="button" role="tab" [attr.aria-selected]="g.key === group.key"
                             [class.chosen]="g.key === group.key" (click)="selectGroup(g)">
-                        {{ pad(i + 1) }} · {{ g.name }}
+                        {{ pad(g.numero ?? i + 1) }} · {{ g.name }}
                         @if (query) {
                             <span class="map-tab-count" [class.has-matches]="countMatches(g) > 0">{{ countMatches(g) }}</span>
                         }
@@ -168,6 +169,7 @@
             }
         </aside>
     </div>
+    }
 </section>
 
 <!-- Busca direta conforme a identificação visual escolhida em Aparência. -->
@@ -309,6 +311,6 @@
 <!-- Ficha somente leitura: sobreposta à ficha da estante, sem perder a seleção. -->
 @if (fichaItem && fichaOrigem && rack) {
     <app-ficha-item [item]="fichaItem" [grupoKey]="group.key" [idEstante]="rack.idlocalizacao"
-                    [prateleira]="fichaOrigem.level" [posicao]="fichaOrigem.position"
+                    [prateleira]="fichaOrigem.level" [posicao]="fichaOrigem.position" [idLocalizacao]="fichaOrigem.idLocalizacao"
                     (fechar)="fecharFichaItem()"/>
 }

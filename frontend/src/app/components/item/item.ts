@@ -1,3 +1,4 @@
+import { rotuloLocal } from '../../core/endereco-planta';
 import { finalize } from 'rxjs';
 import { ChangeDetectorRef, Component, HostListener, OnInit, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
@@ -138,7 +139,7 @@ export class Item implements OnInit {
     const locais = (item.estoques || []).map((estoque) => {
       const local = estoque.localizacao;
       if (!local) return `Localização #${estoque.idLocalizacao}`;
-      return local.descricaoL || `Sala ${local.sala} · ${local.andar} · ${local.posicao}`;
+      return rotuloLocal(local);
     });
     return locais.length ? [...new Set(locais)].join(' / ') : 'Não configurada';
   }
@@ -180,7 +181,7 @@ export class Item implements OnInit {
   }
 
   localizacaoLabel(localizacao: LocalizacaoModel): string {
-    return `ID ${localizacao.idLocalizacao} · ${localizacao.descricaoL || ('sala ' + localizacao.sala + ' · andar ' + localizacao.andar + ' · posição ' + localizacao.posicao)}`;
+    return rotuloLocal(localizacao);
   }
 
   salvar(): void {

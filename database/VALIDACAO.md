@@ -14,8 +14,8 @@ Não use produção. Faça backup, aplique os scripts na ordem e confira a estru
 10. Confira que o GET de funcionários não contém senha nem hash. Não exponha a API publicamente: autenticação ainda não implementada.
 
 ## Validação da planta visual
-1. Aplique 04. Abra Configurações, gere 8×8, cinco prateleiras, sem corredores. Confirme 64 estantes no Painel e 320 endereços ativos com sala @000 no MySQL. Recarregue e confirme que os mesmos IDs permanecem.
-2. Crie entrada pelo seletor de mapa, P1 posição 2: nova localização gerada automaticamente. Confirme saldo, ficha, atalho I/O e retorno ao Painel. Tente entrada de outro material na mesma posição com saldo: deve ser bloqueada.
+1. Instale com o 00 (novo) ou aplique as migrações faltantes conforme o README. Abra Configurações, gere 8×8, seis andares e cinco posições por andar, sem corredores. Confirme 64 estantes no Painel e 1.920 endereços ativos no grupo numérico 1 do MySQL. Recarregue e confirme que os mesmos IDs permanecem.
+2. Crie entrada pelo seletor de mapa, andar 1, posição 2: deve usar a localização que já foi gerada, sem inserir uma nova. Confirme saldo, ficha, atalho I/O e retorno ao Painel. Tente entrada de outro material na mesma posição com saldo: deve ser bloqueada.
 3. Tente bloquear estante com estoque ou histórico; não deve ser permitido. Bloqueie estante vazia e confirme inativação das localizações; reative e confira IDs preservados. Redimensione e confira corredores, nomes e zoom.
 4. Abra inventário de uma localização gerada; estante deve ficar amarela. Após concluir, cor depende do saldo real.
 5. Abra a aplicação em outro navegador; mapa salvo deve ser o mesmo. Endereços legados não devem ser deslocados silenciosamente.

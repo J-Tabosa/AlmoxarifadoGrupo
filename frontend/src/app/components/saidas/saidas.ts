@@ -1,3 +1,4 @@
+import { rotuloLocal } from '../../core/endereco-planta';
 import { MODO_API } from '../../core/modo-api';
 import { ChangeDetectorRef, Component, DestroyRef, HostListener, OnInit, inject } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
@@ -74,6 +75,7 @@ export class Saidas implements OnInit {
       .subscribe({
         next: ([params, dados]) => {
           this.itensCatalogo = dados;
+          this.cdr.markForCheck();
           const idEdicao = Number(params.get('editar'));
           if (idEdicao) {
             this.api.listar().pipe(takeUntilDestroyed(this.destroyRef), finalize(() => this.cdr.markForCheck())).subscribe({
@@ -191,16 +193,7 @@ export class Saidas implements OnInit {
   localizacaoItem(item: ItemModel): string {
     const locais = (item.estoques ?? []).map(estoque => {
       const local = estoque.localizacao;
-      return [
-        local?.sala,
-        local?.andar,
-        local?.posicao,
-        local?.grupoKey,
-        local?.idEstante != null ? 'estante ' + local.idEstante : '',
-        local?.prateleira != null ? 'prateleira ' + local.prateleira : '',
-        local?.posicaoInterna != null ? 'posição ' + local.posicaoInterna : '',
-        'localização ' + estoque.idLocalizacao,
-      ].filter(Boolean).join(' / ');
+      return local ? rotuloLocal(local) : 'Localização #' + estoque.idLocalizacao;
     }).filter(Boolean);
     return locais.length ? [...new Set(locais)].join(' · ') : 'Sem localização';
   }
@@ -264,7 +257,7 @@ export class Saidas implements OnInit {
 
   enderecoOrigem(estoque: EstoqueModel): string {
     const l = estoque.localizacao;
-    return l ? [l.sala, l.andar, l.posicao].filter(Boolean).join(' / ') : 'Localização #' + estoque.idLocalizacao;
+    return l ? rotuloLocal(l) : 'Localização #' + estoque.idLocalizacao;
   }
 
   nomeFuncionario(idFuncionario: number | null | undefined): string {

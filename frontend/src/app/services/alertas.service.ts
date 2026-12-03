@@ -74,7 +74,7 @@ export class AlertasService {
         if (!local || local.statusL !== 'A' || !(estoque.eMinimo > 0) || !(estoque.saldo < estoque.eMinimo)) continue;
         const chave = 'min:' + item.idItem + ':' + estoque.idLocalizacao;
         atuais.add(chave);
-        const grupo = this.planta!.groups.find(g => g.key === local.grupoKey);
+        const grupo = this.planta!.grupoDoLocal(local);
         const estante = grupo?.slots.find(s => s.idlocalizacao === local.idEstante);
         const nome = estante?.descricao?.trim() || (estante ? String(estante.r).padStart(2, '0') + '-' + String(estante.c).padStart(2, '0') : '');
         const endereco = grupo && estante
@@ -84,7 +84,7 @@ export class AlertasService {
           gravidade: estoque.saldo <= 0 ? 'critico' as const : 'atencao' as const,
           titulo: estoque.saldo <= 0 ? 'Estoque zerado' : 'Estoque abaixo do mínimo',
           descricao: item.descricaoItem + ': saldo ' + estoque.saldo + ' ' + item.unidade + ' abaixo do mínimo de ' + estoque.eMinimo + '.',
-          idItem: item.idItem, idLocalizacao: local.idLocalizacao, grupoKey: local.grupoKey,
+          idItem: item.idItem, idLocalizacao: local.idLocalizacao, grupoKey: grupo?.key,
           idEstante: local.idEstante, prateleira: local.prateleira, posicao: local.posicaoInterna,
           endereco, unidade: item.unidade, saldo: estoque.saldo, minimo: estoque.eMinimo, maximo: estoque.eMaximo
         };

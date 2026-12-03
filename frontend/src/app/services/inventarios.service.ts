@@ -50,7 +50,7 @@ export class InventariosService {
         chaves.add(chave);
 
         const locais = d.localizacoes.filter(l => l.statusL === 'A' &&
-          l.grupoKey === grupo.key && l.idEstante === estante.idlocalizacao && l.prateleira === selecao.nivel);
+          this.planta.grupoDoLocal(l)?.key === grupo.key && l.idEstante === estante.idlocalizacao && l.prateleira === selecao.nivel);
         const idsLocais = new Set(locais.map(l => l.idLocalizacao));
         const itensSistema = d.itens.flatMap(item => {
           const estoques = (item.estoques ?? []).filter(e => idsLocais.has(e.idLocalizacao));

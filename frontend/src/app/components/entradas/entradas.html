@@ -35,6 +35,8 @@
             <span>＋ Selecionar fornecedor</span>
           }
         </button>
+        @if (modoApi && localBanco) { <p class="hint">{{ labelLocal(localBanco) }}</p> }
+        @if (modoApi && posicao && !localBanco) { <p class="hint">Essa posição não existe na planta salva. Confira a posição ou gere o layout em Configurações.</p> }
         <small class="hint">{{ modoApi ? 'Obrigatório no banco atualizado.' : 'Opcional. Você também pode registrar a entrada sem informar fornecedor.' }}</small>
       </div>
       <div class="field"><label for="dataEntrada">Data e hora <span class="req">*</span></label>
@@ -86,7 +88,7 @@
         </select>
       </div>
       <div class="field"><label for="posicaoEntrada">Posição <span class="req">*</span></label>
-        <input id="posicaoEntrada" name="posicao" type="number" min="1" [attr.max]="modoApi ? 1295 : null" step="1" required [disabled]="!prateleira" [ngModel]="posicao" (ngModelChange)="escolherPosicao($event)" placeholder="Ex.: 1">
+        <input id="posicaoEntrada" name="posicao" type="number" min="1" [attr.max]="modoApi ? planta.defaultPositionCount : null" step="1" required [disabled]="!prateleira" [ngModel]="posicao" (ngModelChange)="escolherPosicao($event)" placeholder="Ex.: 1">
       </div>
     </div>
     @if (prateleira) {
@@ -99,7 +101,9 @@
             </button>
           } @empty { <span class="hint">Nenhuma posição ocupada. Informe uma posição livre.</span> }
         </div>
-        <small class="hint">{{ modoApi ? 'Posições 1 a 1295, geradas automaticamente quando usadas.' : 'Não há quantidade máxima fixa de posições.' }} Uma posição com saldo só recebe o mesmo material.</small>
+        @if (modoApi && localBanco) { <p class="hint">{{ labelLocal(localBanco) }}</p> }
+        @if (modoApi && posicao && !localBanco) { <p class="hint">Essa posição não existe na planta salva. Confira a posição ou gere o layout em Configurações.</p> }
+        <small class="hint">{{ modoApi ? 'Posições 1 a ' + planta.defaultPositionCount + ', já cadastradas no mapa.' : 'Não há quantidade máxima fixa de posições.' }} Uma posição com saldo só recebe o mesmo material.</small>
       </div>
     }
     }

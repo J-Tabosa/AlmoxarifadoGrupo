@@ -1,5 +1,6 @@
+import { rotuloLocal } from '../../core/endereco-planta';
 import { ChangeDetectorRef } from '@angular/core';
-import { finalize, of, switchMap } from 'rxjs';
+import { finalize } from 'rxjs';
 import { MODO_API } from '../../core/modo-api';
 import { ApiService } from '../../core/api.service';
 import { FuncionariosService } from '../../services/funcionarios.service';
@@ -80,7 +81,7 @@ export class Entradas implements OnInit {
           this.idEstante = rack.idlocalizacao;
           if (nivel >= 1 && Number.isInteger(nivel) && nivel <= this.planta.shelfCount(rack)) {
             this.prateleira = nivel;
-            if (Number.isSafeInteger(pos) && pos >= 1 && pos <= 1295) this.posicao = pos;
+            if (Number.isSafeInteger(pos) && pos >= 1 && pos <= this.planta.defaultPositionCount) this.posicao = pos;
           }
         } else if (this.planta.plantaGerada && !this.planta.erroBanco) this.abrirMapa();
       }
@@ -134,12 +135,12 @@ export class Entradas implements OnInit {
           const id = Number(this.route.snapshot.queryParamMap.get('localizacao'));
           const l = this.locaisBanco.find(l => l.idLocalizacao === id);
           if (l) {
-            const g = this.planta.groups.find(g => g.key === l.grupoKey);
+            const g = this.planta.grupoDoLocal(l);
             const s = g?.slots.find(s => !s.blocked && s.idlocalizacao === l.idEstante);
             if (this.planta.plantaGerada && g && s && l.prateleira && l.posicaoInterna && l.prateleira <= this.planta.shelfCount(s)) {
               this.grupoKey = g.key; this.idEstante = s.idlocalizacao;
               this.prateleira = l.prateleira; this.posicao = l.posicaoInterna; this.fecharMapa();
-            } else if (!l.grupoKey) this.idLocalizacaoBanco = id;
+            } else if (l.idEstante == null) this.idLocalizacaoBanco = id;
           }
         }
       }, error: e => this.erro = mensagemErro(e) });
@@ -170,31 +171,26 @@ export class Entradas implements OnInit {
     return !!this.ocupante && this.ocupante.itemCode !== 'ITEM-' + this.idItem;
   }
   // Um estoque zerado continua sendo um vínculo existente, com seus limites originais.
-  get locaisLegados() { return this.locaisBanco.filter(l => !l.grupoKey); }
+  get locaisLegados() { return this.locaisBanco.filter(l => l.idEstante == null); }
   get localBanco() {
     if (this.idLocalizacaoBanco !== null) return this.locaisLegados.find(l => l.idLocalizacao === this.idLocalizacaoBanco);
-    return this.locaisBanco.find(l => l.grupoKey === this.grupoKey && l.idEstante === this.idEstante &&
+    return this.locaisBanco.find(l => this.planta.grupoDoLocal(l)?.key === this.grupoKey && l.idEstante === this.idEstante &&
       l.prateleira === this.prateleira && l.posicaoInterna === this.posicao);
   }
   get enderecoValidoBanco(): boolean {
     if (this.idLocalizacaoBanco !== null) return !!this.localBanco;
     return this.planta.prontoBanco && this.planta.plantaGerada && !!this.estante &&
       this.prateleira !== null && this.niveis.includes(this.prateleira) && this.posicao !== null &&
-      Number.isSafeInteger(this.posicao) && this.posicao >= 1 && this.posicao <= 1295 && !this.conflito;
+      Number.isSafeInteger(this.posicao) && this.posicao >= 1 && this.posicao <= this.planta.defaultPositionCount && !!this.localBanco && !this.conflito;
   }
-  labelLocal(l: LocalizacaoModel): string { return (l.descricaoL || [l.sala, l.andar, l.posicao].filter(Boolean).join(' / ')) + ' · #' + l.idLocalizacao; }
+  labelLocal(l: LocalizacaoModel): string { return rotuloLocal(l); }
   trocarLocalBanco(id: number | null): void {
     this.idLocalizacaoBanco = id;
     if (id !== null) { this.grupoKey = ''; this.idEstante = this.prateleira = this.posicao = null; this.fecharMapa(); }
     this.limparLimites();
   }
   get estoqueDestino() {
-    if (this.modoApi) return this.item?.estoques?.find(e => {
-      if (this.idLocalizacaoBanco !== null) return e.idLocalizacao === this.idLocalizacaoBanco;
-      const l = e.localizacao;
-      return !!l && l.grupoKey === this.grupoKey && l.idEstante === this.idEstante &&
-        l.prateleira === this.prateleira && l.posicaoInterna === this.posicao;
-    });
+    if (this.modoApi) return this.item?.estoques?.find(e => e.idLocalizacao === this.localBanco?.idLocalizacao);
     return this.item?.estoques?.find(e => {
       const l = e.localizacao;
       return l?.grupoKey === this.grupoKey && l.idEstante === this.idEstante &&
@@ -267,17 +263,7 @@ export class Entradas implements OnInit {
   localizacaoItem(item: ItemModel): string {
     const locais = (item.estoques ?? []).map(estoque => {
       const local = estoque.localizacao;
-      return [
-        local?.descricaoL,
-        local?.sala,
-        local?.andar,
-        local?.posicao,
-        local?.grupoKey,
-        local?.idEstante != null ? 'estante ' + local.idEstante : '',
-        local?.prateleira != null ? 'prateleira ' + local.prateleira : '',
-        local?.posicaoInterna != null ? 'posição ' + local.posicaoInterna : '',
-        'localização ' + estoque.idLocalizacao,
-      ].filter(Boolean).join(' / ');
+      return local ? rotuloLocal(local) : 'Localização #' + estoque.idLocalizacao;
     }).filter(Boolean);
     return locais.length ? [...new Set(locais)].join(' · ') : 'Sem localização';
   }
@@ -393,11 +379,14 @@ export class Entradas implements OnInit {
       tipoE: this.tipoE.trim(), validade: this.validade || null,
       ...(this.novaConfiguracao ? { eMinimo: this.eMinimo, eMaximo: this.eMaximo } : {})
     };
-    const destino = this.idLocalizacaoBanco !== null
-      ? of({ idLocalizacao: this.idLocalizacaoBanco })
-      : this.planta.garantirLocal(this.grupoKey, this.idEstante!, this.prateleira!, this.posicao!);
-    destino.pipe(switchMap(l => this.remoto!.post<{idEntrada: number}>('Movimentacoes/entradas',
-      { ...payload, idLocalizacao: l.idLocalizacao }))).subscribe({
+    const local = this.localBanco;
+    if (!local) {
+      this.salvando = false;
+      this.erro = 'Escolha uma localização existente na planta salva.';
+      return;
+    }
+    this.remoto.post<{idEntrada: number}>('Movimentacoes/entradas',
+      { ...payload, idLocalizacao: local.idLocalizacao }).subscribe({
       next: e => {
         this.salvando = false; this.limpar(); this.carregar();
         this.dialogo.sucesso('Entrada #' + e.idEntrada + ' registrada no banco.');

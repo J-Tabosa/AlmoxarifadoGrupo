@@ -25,6 +25,7 @@ export interface Conteudo {
     itemCode: string;
     qty: number;
     minimoLocal?: number;
+    idLocalizacao?: number;
 }
 
 export interface Posicao {
@@ -40,6 +41,7 @@ export interface Posicao {
 
 export interface Grupo {
     key: string;
+    numero?: number;
     name: string;
     rows: number;
     cols: number;
@@ -58,6 +60,8 @@ export interface Estado {
     groups: Grupo[];
     nextId: number;
     defaultShelfCount: number;
+    defaultPositionCount?: number;
+    nextGroupNumber?: number;
     activeKey: string;
     showBlocked?: boolean;
     camposEstante?: CamposEstante;
@@ -109,16 +113,21 @@ export class PlantaService {
                 unit: item.unidade, stock: item.saldoTotal ?? 0, min: (item.estoques ?? []).reduce((n,e) => n + e.eMinimo,0)
             })));
             const mapped = new Set<number>();
+            const saldosPorLocal = new Map<number, {item: typeof itens[number]; e: NonNullable<typeof itens[number]['estoques']>[number]}[]>();
+            for (const item of itens) for (const e of item.estoques ?? []) {
+                const saldos = saldosPorLocal.get(e.idLocalizacao) ?? [];
+                saldos.push({ item,e });
+                saldosPorLocal.set(e.idLocalizacao,saldos);
+            }
             for (const l of locais) {
                 if (l.statusL !== 'A' || !this.plantaGerada) continue;
-                const g = this.groups.find(g => g.key === l.grupoKey);
+                const g = this.grupoDoLocal(l);
                 const s = g?.slots.find(s => s.idlocalizacao === l.idEstante && !s.blocked);
                 if (!s || !l.prateleira || !l.posicaoInterna || l.prateleira > this.shelfCount(s)) continue;
                 mapped.add(l.idLocalizacao);
-                for (const item of itens) for (const e of item.estoques ?? []) {
-                    if (e.idLocalizacao !== l.idLocalizacao) continue;
+                for (const {item, e} of saldosPorLocal.get(l.idLocalizacao) ?? []) {
                     // Mesmo vínculo zerado protege a localização de remoção.
-                    s.contents.push({ level: l.prateleira, position: l.posicaoInterna, itemCode: 'ITEM-' + item.idItem, qty: e.saldo, minimoLocal: e.eMinimo });
+                    s.contents.push({ level: l.prateleira, position: l.posicaoInterna, itemCode: 'ITEM-' + item.idItem, qty: e.saldo, minimoLocal: e.eMinimo, idLocalizacao: l.idLocalizacao });
                     if (item.statusIt === 'A' && e.eMinimo > 0 && e.saldo < e.eMinimo) this.estantesBaixas.add(s.idlocalizacao);
                 }
             }
@@ -138,23 +147,34 @@ export class PlantaService {
         if (!this.prontoBanco || this.salvandoBanco) return throwError(() => new Error('A planta não está disponível para salvar.'));
         this.salvandoBanco = true;
         const planta = this.estadoCopia();
+        planta.groups.forEach((g,i) => { g.numero ??= i + 1; });
+        planta.nextGroupNumber ??= Math.max(...planta.groups.map(g => g.numero!)) + 1;
+        planta.defaultPositionCount ??= this.defaultPositionCount;
         for (const g of planta.groups) for (const s of [...g.slots,...g.archived]) {
             s.contents = []; s.review = false;
         }
         return this.api.put<{revisao: number}>('Planta', { revisao: this.revisaoBanco, planta }).pipe(
-            tap(r => { this.revisaoBanco = r.revisao; this.avisoPersistencia = ''; }),
+            tap(r => {
+                this.revisaoBanco = r.revisao; this.avisoPersistencia = '';
+                this.state.defaultPositionCount = planta.defaultPositionCount;
+                this.state.nextGroupNumber = planta.nextGroupNumber;
+                this.state.groups.forEach((g,i) => { g.numero = planta.groups[i].numero; });
+            }),
             map((): void => {}), finalize(() => this.salvandoBanco = false)
         );
     }
 
+    grupoDoLocal(l: LocalizacaoModel): Grupo | undefined {
+        return l.grupoNumero == null
+            ? this.groups.find(g => g.key === l.grupoKey)
+            : this.groups.find(g => g.numero === l.grupoNumero);
+    }
+
     localFisico(grupoKey: string, idEstante: number, prateleira: number, posicao: number): LocalizacaoModel | undefined {
-        return this.locaisBanco.find(l => l.statusL === 'A' && l.grupoKey === grupoKey && l.idEstante === idEstante &&
+        return this.locaisBanco.find(l => l.statusL === 'A' && this.grupoDoLocal(l)?.key === grupoKey && l.idEstante === idEstante &&
             l.prateleira === prateleira && l.posicaoInterna === posicao);
     }
 
-    garantirLocal(grupoKey: string, idEstante: number, prateleira: number, posicao: number) {
-        return this.api!.post<{idLocalizacao: number}>('Planta/posicao', { grupoKey,idEstante,prateleira,posicao });
-    }
 
     /** O inventário congela a geometria para preservar as posições selecionadas. */
     private inventarioEmAndamento(): boolean {
@@ -184,6 +204,10 @@ export class PlantaService {
 
     get groups(): Grupo[] { return this.state.groups; }
     get defaultShelfCount(): number { return this.state.defaultShelfCount; }
+    get defaultPositionCount(): number { return this.state.defaultPositionCount ??
+        this.locaisBanco.reduce((maior,l) => l.statusL === 'A' && l.grupoNumero != null
+            ? Math.max(maior,l.posicaoInterna ?? 0) : maior, 5); }
+    get precisaGerarPosicoes(): boolean { return this.modoApi && this.state.defaultPositionCount == null; }
 
     // Preferência visual global: não altera a planta nem os IDs das posições.
     get showBlocked(): boolean { return this.state.showBlocked === true; }
@@ -320,12 +344,12 @@ export class PlantaService {
         const groups = [
             ['central', 'Depósito Principal']
         ].map(([key, name]): Grupo => ({
-            key, name, rows: 8, cols: 8, archived: [],
+            key, name, numero: 1, rows: 8, cols: 8, archived: [],
             slots: Array.from({ length: 64 }, (_, i) =>
                 this.newSlot(Math.floor(i / 8) + 1, i % 8 + 1, nextId++))
         }));
 
-        return { groups, nextId, defaultShelfCount: 5, activeKey: 'central' };
+        return { groups, nextId, defaultShelfCount: 5, defaultPositionCount: 5, nextGroupNumber: 2, activeKey: 'central' };
     }
 
     selectGroup(key: string): void {
@@ -392,13 +416,19 @@ export class PlantaService {
         return '';
     }
 
-    setDefault(n: number, all: boolean): string {
+    setDefault(n: number, all: boolean, posicoes = this.defaultPositionCount): string {
         const bloqueio = this.bloqueioInventario();
         if (bloqueio) return bloqueio;
         if (!this.validCount(n)) return 'Informe de 1 a 30 prateleiras.';
         const affected = this.groups.flatMap(g => [...g.slots, ...g.archived]).filter(s => all || s.shelfCount == null);
         if (affected.some(s => this.minimum(s) > n)) return 'Há materiais acima desse limite. Realocação necessária.';
+        if (!Number.isSafeInteger(posicoes) || posicoes < 1 || posicoes > 1295)
+            return 'Informe de 1 a 1295 posições por andar.';
+        if (this.modoApi && this.groups.some(g => [...g.slots, ...g.archived]
+            .some(s => s.contents.some(c => c.position > posicoes))))
+            return 'Há materiais em posições acima desse limite. Realocação necessária.';
         this.state.defaultShelfCount = n;
+        this.state.defaultPositionCount = posicoes;
         if (all) affected.forEach(s => delete s.shelfCount);
         this.persist();
         return '';
@@ -448,8 +478,10 @@ export class PlantaService {
         name = name.trim();
         if (this.groups.length >= 12 || !name || name.length > 45 ||
             this.groups.some(g => this.normalize(g.name) === this.normalize(name))) return null;
+        const numero = this.state.nextGroupNumber ?? Math.max(0, ...this.groups.map((g,i) => g.numero ?? i + 1)) + 1;
+        this.state.nextGroupNumber = numero + 1;
         const group: Grupo = {
-            key: 'grupo-' + this.state.nextId, name,
+            key: 'grupo-' + this.state.nextId, numero, name,
             rows: 8, cols: 8, archived: [],
             slots: Array.from({ length: 64 }, (_, i) => this.newSlot(Math.floor(i / 8) + 1, i % 8 + 1, this.state.nextId++))
         };

@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 
 namespace Api_Almoxarifado.Models;
@@ -12,6 +12,12 @@ public partial class Localizacao
     public string Sala { get; set; } = null!;
 
     public string Posicao { get; set; } = null!;
+
+    // Coordenadas numéricas geradas pela planta. Nulas para endereços manuais legados.
+    public int? GrupoNumero { get; set; }
+    public int? IdEstante { get; set; }
+    public int? AndarNumero { get; set; }
+    public int? PosicaoNumero { get; set; }
 
     public string StatusL { get; set; } = null!;
 

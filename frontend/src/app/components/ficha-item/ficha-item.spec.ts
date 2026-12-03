@@ -39,4 +39,26 @@ describe('Atalhos da ficha do item', () => {
     expect(pressionar('O')).toBe(false);
     expect(saidas).toBe(1);
   });
+  it('envia à saída o ID da localização gerada, não o ID da estante', async () => {
+    await TestBed.configureTestingModule({ imports: [FichaItem], providers: [provideRouter([])] }).compileComponents();
+    const fixture = TestBed.createComponent(FichaItem);
+    fixture.componentRef.setInput('grupoKey', 'grupo-3');
+    fixture.componentRef.setInput('idEstante', 3);
+    fixture.componentRef.setInput('prateleira', 6);
+    fixture.componentRef.setInput('posicao', 5);
+    fixture.componentRef.setInput('idLocalizacao', 90);
+    fixture.componentRef.setInput('item', {
+      idItem: 1, idCategoria: 1, descricaoItem: 'Item teste', unidade: 'UN', statusIt: 'A',
+      estoques: [
+        { idItem: 1, idLocalizacao: 3, saldo: 20, eMinimo: 0, eMaximo: 30 },
+        { idItem: 1, idLocalizacao: 90, saldo: 10, eMinimo: 0, eMaximo: 30,
+          localizacao: { idLocalizacao: 90, sala: '2', andar: '6', posicao: '5', statusL: 'A',
+            grupoNumero: 2, idEstante: 3, prateleira: 6, posicaoInterna: 5 } },
+      ],
+    });
+    fixture.detectChanges();
+    expect(fixture.componentInstance.saidaParams).toEqual({item: 1, localizacao: 90});
+    expect((fixture.nativeElement.querySelector('.ficha-saida') as HTMLButtonElement).disabled).toBe(false);
+  });
+
 });
