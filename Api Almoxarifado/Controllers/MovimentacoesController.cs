@@ -17,7 +17,12 @@ public class MovimentacoesController : ControllerBase
         await db.Database.SqlQueryRaw<long>("SELECT COUNT(*) AS Value FROM information_schema.TRIGGERS WHERE TRIGGER_SCHEMA = DATABASE() AND EVENT_OBJECT_TABLE IN ('entrada','requisicao','requisicao_item','estoque')").SingleAsync() > 0;
     private async Task<bool> InventarioAberto() => await db.Inventarios.AnyAsync(i => i.DatahoraFim == null);
     private async Task<bool> FuncionarioAtivo(int id) => await db.Funcionarios.CountAsync(f => f.Idfuncionario == id) == 1 && await db.Funcionarios.AnyAsync(f => f.Idfuncionario == id && f.StatusFu == "A");
-    private static string Endereco(Localizacao? l) => l == null ? "Origem/destino não registrado" : l.DescricaoL ?? $"{l.Sala} / {l.Andar} / {l.Posicao}";
+    private static object? Coordenadas(Localizacao? l) => l == null ? null : new {
+        idLocalizacao = l.Idlocalizacao, l.GrupoNumero, l.IdEstante, l.AndarNumero, l.PosicaoNumero
+    };
+    private static string Endereco(Localizacao? l) => l == null ? "Origem/destino não registrado" :
+        l.GrupoNumero.HasValue ? $"ID {l.Idlocalizacao} · Grupo {l.GrupoNumero} / Estante {l.IdEstante} / Andar {l.AndarNumero} / Posição {l.PosicaoNumero}" :
+        l.DescricaoL ?? $"{l.Sala} / {l.Andar} / {l.Posicao}";
 
     [HttpGet("entradas")]
     public async Task<IActionResult> Entradas()
@@ -28,7 +33,8 @@ public class MovimentacoesController : ControllerBase
             idEntrada = e.Identrada, idItem = e.Iditem, idFuncionario = e.Idfuncionario, idFornecedor = e.Idfornecedor,
             idLocalizacao = e.Idlocalizacao, quantidade = e.QuantidadeE, dataHoraE = e.DatahoraE, lote = e.NumLote,
             validade = e.DataValidade, tipoE = e.TipoE, descricaoItem = e.Item.DescricaoItem, unidade = e.Item.Unidade,
-            nomeFornecedor = e.Fornecedor.NomeFo, endereco = Endereco(e.Idlocalizacao.HasValue ? locais.GetValueOrDefault(e.Idlocalizacao.Value) : null)
+            nomeFornecedor = e.Fornecedor.NomeFo, endereco = Endereco(e.Idlocalizacao.HasValue ? locais.GetValueOrDefault(e.Idlocalizacao.Value) : null),
+            localizacao = Coordenadas(e.Idlocalizacao.HasValue ? locais.GetValueOrDefault(e.Idlocalizacao.Value) : null)
         }));
     }
 
@@ -88,7 +94,8 @@ public class MovimentacoesController : ControllerBase
             baixaAplicada = r.Idalmoxarife.HasValue && r.RequisicaoItems.Count > 0 && r.RequisicaoItems.All(i => i.Idlocalizacao.HasValue),
             itens = r.RequisicaoItems.Select(i => new { idItem = i.Iditem, idLocalizacao = i.Idlocalizacao,
                 quantidadeS = i.QuantidadeS, descricaoItem = i.Item.DescricaoItem, unidade = i.Item.Unidade,
-                endereco = Endereco(i.Idlocalizacao.HasValue ? locais.GetValueOrDefault(i.Idlocalizacao.Value) : null) })
+                endereco = Endereco(i.Idlocalizacao.HasValue ? locais.GetValueOrDefault(i.Idlocalizacao.Value) : null),
+                localizacao = Coordenadas(i.Idlocalizacao.HasValue ? locais.GetValueOrDefault(i.Idlocalizacao.Value) : null) })
         }));
     }
 

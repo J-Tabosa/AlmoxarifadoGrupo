@@ -34,7 +34,7 @@ app.Use(async (context, next) =>
         }
         var esquema = mysql?.Number is 1054 or 1146;
         var detalhe = esquema
-            ? "O esquema do MySQL não corresponde ao modelo da API. Confira o MWB v2 e as migrações em database/. "
+            ? "O esquema do MySQL não corresponde ao modelo da API. Confira database/00_bd_almoxarifado_completo.sql ou as migrações em database/. "
             : "Não foi possível concluir a consulta. Confira o terminal do back-end.";
         if (app.Environment.IsDevelopment() && mysql != null)
         {
@@ -62,7 +62,7 @@ if (app.Environment.IsDevelopment())
         var esperado = new Dictionary<string, string[]>
         {
             ["planta_config"] = new[] { "id", "revisao", "dados" },
-            ["localizacao"] = new[] { "idlocalizacao", "sala", "andar", "posicao", "status_l", "descricao_l" },
+            ["localizacao"] = new[] { "idlocalizacao", "sala", "andar", "posicao", "status_l", "descricao_l", "grupo_numero", "id_estante", "andar_numero", "posicao_numero" },
             ["inventario"] = new[] { "idinventario", "idlocalizacao", "idfuncionario", "datahora_inicio", "datahora_fim", "status_i" },
             ["inventario_divergencia"] = new[] { "idinventario", "id_divergencia" },
             ["divergencia"] = new[] { "id_divergencia", "iditem", "idlocalizacao", "saldo_fisico", "descricao", "saldo_sistema" },

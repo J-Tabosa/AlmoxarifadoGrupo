@@ -17,6 +17,9 @@ namespace Api_Almoxarifado.Controllers
             _context = context;
         }
 
+        private static bool CoordenadasInformadas(LocalizacaoDTO dto) =>
+            dto.GrupoNumero.HasValue || dto.IdEstante.HasValue || dto.AndarNumero.HasValue || dto.PosicaoNumero.HasValue;
+
         [HttpGet]
         public async Task<ActionResult<LocalizacaoDTO>> GetLocalizacoes()
         {
@@ -27,6 +30,8 @@ namespace Api_Almoxarifado.Controllers
                     Andar = l.Andar,
                     Sala = l.Sala,
                     Posicao = l.Posicao,
+                    GrupoNumero = l.GrupoNumero, IdEstante = l.IdEstante,
+                    AndarNumero = l.AndarNumero, PosicaoNumero = l.PosicaoNumero,
                     statusL = l.StatusL,
                     descricaoL = l.DescricaoL,
                 }).ToListAsync();
@@ -50,14 +55,22 @@ namespace Api_Almoxarifado.Controllers
                 return NotFound($"Localização não encontrada.");
             }
 
-            return Ok(localizacao);
+            return Ok(new LocalizacaoDTO
+            {
+                idLocalizacao = localizacao.Idlocalizacao, Sala = localizacao.Sala,
+                Andar = localizacao.Andar, Posicao = localizacao.Posicao,
+                GrupoNumero = localizacao.GrupoNumero, IdEstante = localizacao.IdEstante,
+                AndarNumero = localizacao.AndarNumero, PosicaoNumero = localizacao.PosicaoNumero,
+                statusL = localizacao.StatusL, descricaoL = localizacao.DescricaoL
+            });
         } // Fim do método GetLocalizacao
 
         [HttpPost]
         public async Task<ActionResult<LocalizacaoDTO>> PostLocalizacao(LocalizacaoDTO dto)
         {
             await using var tx = await _context.Database.BeginTransactionAsync(IsolationLevel.Serializable);
-            if (dto.Sala?.StartsWith("@") == true) return BadRequest("O prefixo @ é reservado aos endereços gerados pelo editor de planta.");
+            if (dto.Sala?.StartsWith("@") == true || CoordenadasInformadas(dto))
+                return BadRequest("Cadastre endereços físicos pelo editor da planta.");
             var localizacao = new Localizacao
             {
                 
@@ -74,7 +87,7 @@ namespace Api_Almoxarifado.Controllers
             }
 
             if (await _context.Inventarios.AnyAsync(i => i.DatahoraFim == null)) return Conflict("Há inventário aberto.");
-            if (await _context.Localizacaos.AnyAsync(l => l.Sala == dto.Sala && l.Andar == dto.Andar && l.Posicao == dto.Posicao)) return Conflict("Endereço já cadastrado.");
+            if (await _context.Localizacaos.AnyAsync(l => l.GrupoNumero == null && l.Sala == dto.Sala && l.Andar == dto.Andar && l.Posicao == dto.Posicao)) return Conflict("Endereço já cadastrado.");
             _context.Localizacaos.Add(localizacao);
 
             await _context.SaveChangesAsync();
@@ -108,7 +121,7 @@ namespace Api_Almoxarifado.Controllers
                 return NotFound($"Localização não encontrada.");
             }
 
-            if (localizacao.Sala.StartsWith("@") || dto.Sala?.StartsWith("@") == true) return Conflict("Altere endereços gerados pelo editor de planta.");
+            if (localizacao.GrupoNumero.HasValue || localizacao.Sala.StartsWith("@") || dto.Sala?.StartsWith("@") == true || CoordenadasInformadas(dto)) return Conflict("Altere endereços gerados pelo editor de planta.");
             if (dto.idLocalizacao != 0 && dto.idLocalizacao != id) return BadRequest("Não altere o ID da localização.");
             if (await _context.Inventarios.AnyAsync(i => i.DatahoraFim == null)) return Conflict("Há inventário aberto.");
             if (dto.statusL != "A" && await _context.Estoques.AnyAsync(e => e.Idlocalizacao == id && e.Saldo > 0))
@@ -119,7 +132,7 @@ namespace Api_Almoxarifado.Controllers
                  await _context.RequisicaoItems.AnyAsync(e => e.Idlocalizacao == id) ||
                  await _context.Inventarios.AnyAsync(i => i.Idlocalizacao == id)))
                 return Conflict("Endereço com estoque ou histórico não pode mudar seus códigos físicos.");
-            if (await _context.Localizacaos.AnyAsync(l => l.Idlocalizacao != id && l.Sala == dto.Sala && l.Andar == dto.Andar && l.Posicao == dto.Posicao)) return Conflict("Endereço já cadastrado.");
+            if (await _context.Localizacaos.AnyAsync(l => l.GrupoNumero == null && l.Idlocalizacao != id && l.Sala == dto.Sala && l.Andar == dto.Andar && l.Posicao == dto.Posicao)) return Conflict("Endereço já cadastrado.");
             localizacao.Andar = dto.Andar;
             localizacao.Sala = dto.Sala;
             localizacao.Posicao = dto.Posicao;
@@ -151,7 +164,7 @@ namespace Api_Almoxarifado.Controllers
             }
 
             if (await _context.Inventarios.AnyAsync(i => i.DatahoraFim == null) || await _context.Estoques.AnyAsync(e => e.Idlocalizacao == id) || await _context.Inventarios.AnyAsync(i => i.Idlocalizacao == id)) return Conflict("Endereço em uso ou inventário aberto.");
-            if (localizacao.Sala.StartsWith("@")) return Conflict("Altere endereços gerados pelo editor de planta.");
+            if (localizacao.GrupoNumero.HasValue || localizacao.Sala.StartsWith("@")) return Conflict("Altere endereços gerados pelo editor de planta.");
             _context.Localizacaos.Remove(localizacao);
 
             try { await _context.SaveChangesAsync(); await tx.CommitAsync(); } catch (DbUpdateException) { return Conflict("Endereço vinculado ao histórico."); }

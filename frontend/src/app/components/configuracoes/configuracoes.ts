@@ -34,6 +34,7 @@ export class Configuracoes {
     rows = 8;
     cols = 8;
     defaultCount = this.planta.defaultShelfCount;
+    defaultPositions = this.planta.defaultPositionCount;
     disabled = new Set<string>();
     descriptions = new Map<string, string>();
     selectedKey = '';
@@ -297,8 +298,10 @@ export class Configuracoes {
     save(): boolean {
         if (this.planta.salvandoBanco) return false;
         const anterior = this.planta.estadoCopia();
-        const error = this.planta.saveGroup(this.groupKey, this.name, this.rows, this.cols, this.disabled, this.descriptions);
-        if (error) { this.notice = error; this.noticeError = true; return false; }
+        const error = (!this.planta.plantaGerada || this.planta.precisaGerarPosicoes
+            ? this.planta.setDefault(this.defaultCount, false, this.defaultPositions) : '') ||
+            this.planta.saveGroup(this.groupKey, this.name, this.rows, this.cols, this.disabled, this.descriptions);
+        if (error) { this.planta.restaurar(anterior); this.notice = error; this.noticeError = true; return false; }
         this.loadGroup(this.group);
         this.publicar(anterior, 'Mapa salvo no banco. Localizações geradas automaticamente.');
         if (!this.planta.modoApi) this.notice = this.planta.avisoPersistencia || 'Mapa aplicado e salvo neste navegador.';
@@ -366,9 +369,9 @@ export class Configuracoes {
         if (this.planta.salvandoBanco) return;
         if (all && !window.confirm('Todas as estantes passarão a usar o padrão geral. Continuar?')) return;
         const anterior = this.planta.estadoCopia();
-        const error = this.planta.setDefault(this.defaultCount, all);
+        const error = this.planta.setDefault(this.defaultCount, all, this.defaultPositions);
         this.globalNotice = error || this.planta.avisoPersistencia || 'Padrão salvo: ' + this.planta.defaultShelfCount + ' prateleiras.';
-        if (!error) this.publicar(anterior, 'Padrão de prateleiras salvo no banco.', true);
+        if (!error) this.publicar(anterior, 'Padrão salvo e endereços atualizados no banco.', true);
     }
 
     private publicar(anterior: Estado, sucesso: string, global = false): void {
@@ -376,7 +379,7 @@ export class Configuracoes {
         if (global) this.globalNotice = 'Salvando no banco...'; else this.notice = 'Gerando localizações no banco...';
         this.planta.salvarBanco().subscribe({
             next: () => { if (global) this.globalNotice = sucesso; else this.notice = sucesso; this.cdr.markForCheck(); },
-            error: e => { this.planta.restaurar(anterior); this.loadGroup(this.planta.activeGroup); this.defaultCount = this.planta.defaultShelfCount;
+            error: e => { this.planta.restaurar(anterior); this.loadGroup(this.planta.activeGroup); this.defaultCount = this.planta.defaultShelfCount; this.defaultPositions = this.planta.defaultPositionCount;
                 this.noticeError = true; this.notice = mensagemErro(e); this.globalNotice = this.notice; this.cdr.markForCheck(); }
         });
     }

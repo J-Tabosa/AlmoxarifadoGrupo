@@ -70,7 +70,7 @@
                                 <span class="editor-state" [class.unsaved]="dirty">{{ dirty ? 'Alterações não salvas' : planta.plantaGerada ? 'Salvo' : 'Prévia inicial' }}</span>
                             </div>
                             <div class="group-editor-body">
-                                @if (planta.modoApi) { <div class="note">Defina linhas, colunas e prateleiras padrão. Ao salvar, as estantes recebem IDs estáveis e o MySQL gera a primeira posição de cada prateleira.</div> }
+                                @if (planta.modoApi) { <div class="note">Defina linhas, colunas, andares e posições. Ao salvar, o MySQL gera um ID para cada combinação de grupo, estante, andar e posição.</div> }
                                 <div class="group-fields">
                                     <div class="field">
                                         <label for="groupName">Nome do grupo</label>
@@ -195,7 +195,13 @@
                                 <div class="manager-actions">
                                     <button class="btn" type="button" [disabled]="dirty || creating" (click)="viewPlant()">Ver no Painel</button>
                                     <button class="btn" type="button" [disabled]="!dirty" (click)="cancelEdit()">Descartar</button>
-                                    <button class="btn primary" type="button" [disabled]="(!dirty && planta.plantaGerada) || !validSize || !name.trim()" (click)="save()">{{ planta.plantaGerada ? 'Salvar alterações' : 'Gerar planta e localizações' }}</button>
+                                    @if (!planta.plantaGerada || planta.precisaGerarPosicoes) {
+                                        <label for="initialShelves">Andares por estante</label>
+                                        <input id="initialShelves" type="number" min="1" max="30" step="1" [(ngModel)]="defaultCount">
+                                        <label for="initialPositions">Posições por andar</label>
+                                        <input id="initialPositions" type="number" min="1" max="1295" step="1" [(ngModel)]="defaultPositions">
+                                    }
+                                    <button class="btn primary" type="button" [disabled]="(!dirty && planta.plantaGerada && !planta.precisaGerarPosicoes) || !validSize || !name.trim()" (click)="save()">{{ planta.plantaGerada && !planta.precisaGerarPosicoes ? 'Salvar alterações' : 'Gerar Layout' }}</button>
                                 </div>
                             </div>
                             @if (confirmDelete) {
@@ -214,6 +220,8 @@
                             <div><strong>Quantidade padrão</strong><p class="hint">Aplica-se às estantes que seguem o padrão geral. Configurações individuais são preservadas, salvo ao aplicar a todas.</p></div>
                             <div class="rack-global-controls">
                                 <input type="number" min="1" max="30" [(ngModel)]="defaultCount" aria-label="Quantidade padrão de prateleiras">
+                                <label for="globalPositionCount">Posições por andar</label>
+                                <input id="globalPositionCount" type="number" min="1" max="1295" step="1" [(ngModel)]="defaultPositions">
                                 <button class="btn primary" (click)="saveDefault()">Salvar padrão</button>
                                 <button class="btn" (click)="saveDefault(true)">Aplicar a todas</button>
                             </div>

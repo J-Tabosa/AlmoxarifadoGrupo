@@ -1,5 +1,6 @@
 import { Component, ElementRef, HostListener, inject, input, output } from '@angular/core';
 import { RouterLink } from '@angular/router';
+import { rotuloLocal } from '../../core/endereco-planta';
 import { ItemModel } from '../../models/item.model';
 import { EstoqueModel } from '../../models/estoque.model';
 import { DialogoService } from '../../core/dialogo.service';
@@ -34,6 +35,7 @@ export class FichaItem {
   readonly idEstante = input.required<number>();
   readonly prateleira = input.required<number>();
   readonly posicao = input.required<number>();
+  readonly idLocalizacao = input<number>();
   readonly fechar = output<void>();
 
   get saldoTotal(): number {
@@ -42,13 +44,14 @@ export class FichaItem {
 
   origem(e: EstoqueModel): boolean {
     const l = e.localizacao;
-    return !!l && l.grupoKey === this.grupoKey() && l.idEstante === this.idEstante() &&
+    if (this.idLocalizacao() != null) return e.idLocalizacao === this.idLocalizacao();
+    return !!l && (l.grupoKey == null || l.grupoKey === this.grupoKey()) && l.idEstante === this.idEstante() &&
       l.prateleira === this.prateleira() && l.posicaoInterna === this.posicao();
   }
 
   endereco(e: EstoqueModel): string {
     const l = e.localizacao;
-    return l ? l.descricaoL || [l.sala, l.andar, l.posicao].filter(Boolean).join(' · ') : 'Localização #' + e.idLocalizacao;
+    return l ? rotuloLocal(l) : 'Localização #' + e.idLocalizacao;
   }
 
   get origemEstoque(): EstoqueModel | undefined {

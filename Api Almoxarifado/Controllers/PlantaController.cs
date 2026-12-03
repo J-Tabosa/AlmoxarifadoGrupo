@@ -12,93 +12,94 @@ public class PlantaController : ControllerBase
 {
     private readonly BdAlmoxarifadoContext db;
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
+    private const int LimiteEstante = 46655;
+    private const int LimiteGrupo = 9999;
+    private const int LimitePosicoes = 1295;
+    private const int LimiteEnderecos = 100_000;
     public PlantaController(BdAlmoxarifadoContext context) => db = context;
-    private const int LimiteId = 46655;
-    private static string Codigo(int n, int tamanho)
+
+    private static PlantaDados? Ler(PlantaConfig? config)
     {
-        const string digitos = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ";
-        var s = "";
-        do { s = digitos[n % 36] + s; n /= 36; } while (n > 0);
-        return s.PadLeft(tamanho, '0');
+        if (config == null) return null;
+        var p = JsonSerializer.Deserialize<PlantaDados>(config.Dados, Json);
+        if (p == null) return null;
+        var grupos = p.Groups.Select((g, i) => g with { Numero = g.Numero ?? i + 1 }).ToList();
+        return p with { Groups = grupos, NextGroupNumber = p.NextGroupNumber ?? grupos.Max(g => g.Numero!.Value) + 1 };
     }
-    private static int NumeroGrupo(string key) => key == "central" ? 0 :
-        key.StartsWith("grupo-") && int.TryParse(key[6..], out var n) && n > 0 && n <= LimiteId && key == "grupo-" + n ? n : -1;
-    private static string Sala(GrupoPlanta g) => "@" + Codigo(NumeroGrupo(g.Key), 3);
-    private static string Andar(EstantePlanta s) => Codigo(s.Idlocalizacao, 4);
-    private static string Posicao(int nivel, int posicao) => nivel.ToString("D2") + Codigo(posicao, 2);
-    private static string Chave(string sala, string andar, string posicao) => sala + "|" + andar + "|" + posicao;
-    private static int Nivel(Localizacao l) => l.Posicao.Length == 4 && int.TryParse(l.Posicao[..2], out var n) ? n : -1;
-    private static int PosicaoInterna(Localizacao l)
-    {
-        if (l.Posicao.Length != 4) return -1;
-        var a = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ".IndexOf(l.Posicao[2]);
-        var b = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ".IndexOf(l.Posicao[3]);
-        return a < 0 || b < 0 ? -1 : 36 * a + b;
-    }
-    private static PlantaDados? Ler(PlantaConfig? config) => config == null ? null : JsonSerializer.Deserialize<PlantaDados>(config.Dados, Json);
+
     private static int Niveis(PlantaDados p, EstantePlanta s) => s.ShelfCount ?? p.DefaultShelfCount;
+    private static int Posicoes(PlantaDados p) => p.DefaultPositionCount ?? 5;
     private static IEnumerable<(GrupoPlanta G, EstantePlanta S)> Estantes(PlantaDados p) =>
-        p.Groups.SelectMany(g => g.Slots.Select(s => (g,s)));
-    private static string? Validar(PlantaDados p)
+        p.Groups.SelectMany(g => g.Slots.Select(s => (g, s)));
+
+    private static string? Validar(PlantaDados p, PlantaDados? anterior)
     {
-        if (p.Groups == null || p.Groups.Count < 1 || p.Groups.Count > 12 || p.DefaultShelfCount < 1 || p.DefaultShelfCount > 30 ||
-            p.NextId < 1 || p.NextId > LimiteId + 1 || !p.Groups.Any(g => g.Key == p.ActiveKey))
+        if (p.Groups == null || p.Groups.Count < 1 || p.Groups.Count > 12 || p.DefaultShelfCount is < 1 or > 30 ||
+            Posicoes(p) is < 1 or > LimitePosicoes || p.NextId is < 1 or > LimiteEstante + 1 ||
+            p.NextGroupNumber is null or < 2 or > LimiteGrupo + 1 || !p.Groups.Any(g => g.Key == p.ActiveKey))
             return "Configuração de planta inválida.";
         var ids = new HashSet<int>();
         var grupos = new HashSet<int>();
+        var chaves = new HashSet<string>(StringComparer.Ordinal);
         var nomes = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         foreach (var g in p.Groups)
         {
-            if (g.Key == null || NumeroGrupo(g.Key) < 0 || !grupos.Add(NumeroGrupo(g.Key)) ||
+            if (string.IsNullOrWhiteSpace(g.Key) || g.Key.Length > 24 || !chaves.Add(g.Key) ||
+                g.Numero is null or < 1 or > LimiteGrupo || g.Numero >= p.NextGroupNumber || !grupos.Add(g.Numero.Value) ||
                 string.IsNullOrWhiteSpace(g.Name) || g.Name.Length > 45 || !nomes.Add(g.Name.Trim()) ||
-                g.Rows < 1 || g.Rows > 15 || g.Cols < 1 || g.Cols > 16 ||
+                g.Rows is < 1 or > 15 || g.Cols is < 1 or > 16 ||
                 g.Slots == null || g.Archived == null || g.Slots.Count != g.Rows * g.Cols)
                 return "Grupo inválido ou repetido.";
-            var coords = new HashSet<(int,int)>();
+            var coords = new HashSet<(int, int)>();
             foreach (var s in g.Slots.Concat(g.Archived))
-            {
-                if (s.Idlocalizacao < 1 || s.Idlocalizacao >= p.NextId || s.Idlocalizacao > LimiteId || !ids.Add(s.Idlocalizacao) ||
-                    s.R < 1 || s.R > 15 || s.C < 1 || s.C > 16 || !coords.Add((s.R,s.C)) ||
-                    Niveis(p,s) < 1 || Niveis(p,s) > 30 || (s.Descricao?.Length ?? 0) > 60)
+                if (s.Idlocalizacao < 1 || s.Idlocalizacao >= p.NextId || s.Idlocalizacao > LimiteEstante || !ids.Add(s.Idlocalizacao) ||
+                    s.R is < 1 or > 15 || s.C is < 1 or > 16 || !coords.Add((s.R, s.C)) ||
+                    Niveis(p, s) is < 1 or > 30 || (s.Descricao?.Length ?? 0) > 60)
                     return "Estante inválida ou ID repetido.";
-            }
-            if (g.Slots.Any(s => s.R > g.Rows || s.C > g.Cols) ||
-                g.Archived.Any(s => s.R <= g.Rows && s.C <= g.Cols))
+            if (g.Slots.Any(s => s.R > g.Rows || s.C > g.Cols) || g.Archived.Any(s => s.R <= g.Rows && s.C <= g.Cols))
                 return "Coordenadas da planta inválidas.";
         }
-        return null;
-    }
-    private static string? ValidarIds(PlantaDados anterior, PlantaDados nova)
-    {
-        if (nova.NextId < anterior.NextId) return "O contador de estantes não pode retroceder.";
-        var antigos = anterior.Groups.SelectMany(g => g.Slots.Concat(g.Archived).Select(s => (g,s)))
+        if (Estantes(p).Where(x => !x.S.Blocked).Sum(x => (long)Niveis(p, x.S) * Posicoes(p)) > LimiteEnderecos)
+            return $"A planta pode ter até {LimiteEnderecos} localizações ativas. Reduza as dimensões ou posições.";
+        if (anterior == null)
+            return p.NextGroupNumber == p.Groups.Count + 1 && grupos.SetEquals(Enumerable.Range(1, p.Groups.Count))
+                ? null : "Os grupos iniciais devem ser numerados a partir de 1.";
+
+        if (p.NextId < anterior.NextId || p.NextGroupNumber < anterior.NextGroupNumber)
+            return "Os contadores de estantes e grupos não podem retroceder.";
+        var gruposAntigos = anterior.Groups.ToDictionary(g => g.Key);
+        var novosGrupos = p.Groups.Where(g => !gruposAntigos.ContainsKey(g.Key)).Select(g => g.Numero!.Value).Order().ToList();
+        if (p.NextGroupNumber != anterior.NextGroupNumber + novosGrupos.Count ||
+            !novosGrupos.SequenceEqual(Enumerable.Range(anterior.NextGroupNumber!.Value, novosGrupos.Count)))
+            return "Novos grupos devem receber os próximos números, sem reaproveitar números antigos.";
+        var antigos = anterior.Groups.SelectMany(g => g.Slots.Concat(g.Archived).Select(s => (g, s)))
             .ToDictionary(x => x.s.Idlocalizacao);
-        foreach (var g in nova.Groups)
-        foreach (var s in g.Slots.Concat(g.Archived))
+        foreach (var g in p.Groups)
         {
-            if (antigos.TryGetValue(s.Idlocalizacao, out var x))
-            {
-                if (x.g.Key != g.Key || x.s.R != s.R || x.s.C != s.C) return "Não reutilize IDs de estantes em outros endereços.";
-            }
-            else if (s.Idlocalizacao < anterior.NextId) return "ID antigo não pode ser reutilizado.";
+            if (gruposAntigos.TryGetValue(g.Key, out var grupoAntigo) && g.Numero != grupoAntigo.Numero)
+                return "O número de um grupo existente não pode mudar.";
+            foreach (var s in g.Slots.Concat(g.Archived))
+                if (antigos.TryGetValue(s.Idlocalizacao, out var x)
+                    ? x.g.Key != g.Key || x.s.R != s.R || x.s.C != s.C
+                    : s.Idlocalizacao < anterior.NextId)
+                    return "Não reutilize IDs de estantes em outros endereços.";
         }
         return null;
     }
-    private static Dictionary<string,(GrupoPlanta G,EstantePlanta S)> Ativas(PlantaDados p) =>
-        Estantes(p).Where(x => !x.S.Blocked).ToDictionary(x => Sala(x.G) + "|" + Andar(x.S));
+
     private static string Descricao(GrupoPlanta g, EstantePlanta s, int nivel, int posicao)
     {
-        var texto = $"{g.Name} / {s.R:D2}-{s.C:D2} / P{nivel} / {posicao}";
-        return texto.Length > 45 ? texto[..45] : texto;
+        var sufixo = $" / {s.R:D2}-{s.C:D2} / P{nivel} / {posicao}";
+        return g.Name[..Math.Min(g.Name.Length, 45 - sufixo.Length)] + sufixo;
     }
-    private static bool Reservada(Localizacao l) => l.Sala.StartsWith("@");
 
     [HttpGet]
     public async Task<IActionResult> Get()
     {
         var config = await db.Plantas.AsNoTracking().SingleOrDefaultAsync(p => p.Id == 1);
         var inventarios = await db.Inventarios.AsNoTracking().Where(i => i.DatahoraFim == null).Select(i => i.Idlocalizacao).ToListAsync();
-        return Ok(new { revisao = config?.Revisao ?? 0, planta = Ler(config), inventarios });
+        var planta = Ler(config);
+        return Ok(new { revisao = config?.Revisao ?? 0, planta, inventarios });
     }
 
     [HttpPut]
@@ -106,81 +107,74 @@ public class PlantaController : ControllerBase
     {
         var p = dto.Planta;
         if (p == null) return BadRequest("Informe a planta.");
-        var erro = Validar(p);
-        if (erro != null) return BadRequest(erro);
         await using var tx = await db.Database.BeginTransactionAsync(IsolationLevel.Serializable);
         if (await db.Inventarios.AnyAsync(i => i.DatahoraFim == null)) return Conflict("Conclua ou cancele o inventário antes de alterar a planta.");
         var config = await db.Plantas.SingleOrDefaultAsync(x => x.Id == 1);
         if ((config?.Revisao ?? 0) != dto.Revisao) return Conflict("A planta foi alterada em outra sessão. Reabra a tela antes de salvar.");
         var anterior = Ler(config);
-        if (anterior != null && ValidarIds(anterior,p) is string idErro) return Conflict(idErro);
-        var locais = (await db.Localizacaos.ToListAsync()).Where(Reservada).ToList();
-        if (anterior == null && locais.Count > 0) return Conflict("Há endereços com prefixo reservado @ no banco sem planta vinculada. Não serão adotados automaticamente.");
-        if (locais.GroupBy(l => Chave(l.Sala,l.Andar,l.Posicao),StringComparer.OrdinalIgnoreCase).Any(g => g.Count() > 1))
-            return Conflict("Há endereços gerados duplicados. Confira o banco.");
-        var ativas = Ativas(p);
-        var porCodigo = locais.ToDictionary(l => Chave(l.Sala,l.Andar,l.Posicao), StringComparer.OrdinalIgnoreCase);
-        var remover = locais.Where(l => !ativas.TryGetValue(l.Sala + "|" + l.Andar,out var s) ||
-            Nivel(l) < 1 || Nivel(l) > Niveis(p,s.S) || PosicaoInterna(l) < 1).ToList();
+        if (Validar(p, anterior) is string erro) return BadRequest(erro);
+
+        if (await db.Localizacaos.AnyAsync(l => l.GrupoNumero == null && l.StatusL == "A" && l.Sala.StartsWith("@")))
+            return Conflict("Há endereços antigos de planta sem migração numérica. Execute database/05_localizacoes_numericas.sql.");
+        var locais = await db.Localizacaos.Where(l => l.GrupoNumero != null).ToListAsync();
+        if (anterior == null && locais.Count > 0)
+            return Conflict("Há endereços de planta no banco sem configuração vinculada. Eles não serão reaproveitados.");
+        var ativas = Estantes(p).Where(x => !x.S.Blocked).OrderBy(x => x.G.Numero).ThenBy(x => x.S.R).ThenBy(x => x.S.C)
+            .ToDictionary(x => (x.G.Numero!.Value, x.S.Idlocalizacao));
+        var porChave = locais.ToDictionary(l => (l.GrupoNumero!.Value, l.IdEstante!.Value, l.AndarNumero!.Value, l.PosicaoNumero!.Value));
+        var remover = locais.Where(l => !ativas.TryGetValue((l.GrupoNumero!.Value, l.IdEstante!.Value), out var s) ||
+            l.AndarNumero > Niveis(p, s.S) || l.PosicaoNumero > Posicoes(p)).ToList();
         var idsRemover = remover.Where(l => l.StatusL == "A").Select(l => l.Idlocalizacao).ToList();
         if (idsRemover.Count > 0 && (await db.Estoques.AnyAsync(e => idsRemover.Contains(e.Idlocalizacao)) ||
             await db.Entrada.AnyAsync(e => e.Idlocalizacao.HasValue && idsRemover.Contains(e.Idlocalizacao.Value)) ||
             await db.RequisicaoItems.AnyAsync(e => e.Idlocalizacao.HasValue && idsRemover.Contains(e.Idlocalizacao.Value)) ||
-            await db.Inventarios.AnyAsync(i => idsRemover.Contains(i.Idlocalizacao))))
-            return Conflict("Uma estante ou prateleira removida tem estoque ou histórico vinculado. Realocação necessária.");
+            await db.Inventarios.AnyAsync(i => idsRemover.Contains(i.Idlocalizacao)) ||
+            await db.Alertas.AnyAsync(a => idsRemover.Contains(a.IdLocalizacao))))
+            return Conflict("Uma localização removida tem estoque ou histórico vinculado. Realocação necessária.");
         foreach (var l in remover) l.StatusL = "I";
-        foreach (var l in locais.Except(remover))
+
+        foreach (var (g, s) in ativas.Values)
+        for (int nivel = 1; nivel <= Niveis(p, s); nivel++)
+        for (int posicao = 1; posicao <= Posicoes(p); posicao++)
         {
+            if (!porChave.TryGetValue((g.Numero!.Value, s.Idlocalizacao, nivel, posicao), out var l))
+            {
+                l = new Localizacao { GrupoNumero = g.Numero.Value, IdEstante = s.Idlocalizacao,
+                    AndarNumero = nivel, PosicaoNumero = posicao,
+                    Sala = g.Numero.Value.ToString(), Andar = nivel.ToString(), Posicao = posicao.ToString() };
+                db.Localizacaos.Add(l);
+            }
             l.StatusL = "A";
-            var s = ativas[l.Sala + "|" + l.Andar];
-            l.DescricaoL = Descricao(s.G,s.S,Nivel(l),PosicaoInterna(l));
-        }
-        // Cria a primeira posição de cada prateleira, sem gerar milhares de posições vazias.
-        foreach (var (g,s) in ativas.Values)
-        for (int nivel = 1; nivel <= Niveis(p,s); nivel++)
-        {
-            var sala = Sala(g); var andar = Andar(s); var posicao = Posicao(nivel,1);
-            if (porCodigo.ContainsKey(Chave(sala,andar,posicao))) continue;
-            db.Localizacaos.Add(new Localizacao { Sala = sala, Andar = andar, Posicao = posicao, StatusL = "A",
-                DescricaoL = Descricao(g,s,nivel,1) });
+            l.DescricaoL = Descricao(g, s, nivel, posicao);
         }
         if (config == null) { config = new PlantaConfig { Id = 1 }; db.Plantas.Add(config); }
         config.Revisao++;
-        config.Dados = JsonSerializer.Serialize(p,Json);
+        config.Dados = JsonSerializer.Serialize(p with { DefaultPositionCount = Posicoes(p) }, Json);
         try { await db.SaveChangesAsync(); await tx.CommitAsync(); }
         catch (DbUpdateException) { return Conflict("Não foi possível salvar a planta. Atualize e tente novamente."); }
         return Ok(new { revisao = config.Revisao });
     }
 
+    // Compatibilidade com o endpoint anterior: só resolve um endereço já gerado; nunca cria posição.
     [HttpPost("posicao")]
-    public async Task<IActionResult> GarantirPosicao(PosicaoPlanta dto)
+    public async Task<IActionResult> ResolverPosicao(PosicaoPlanta dto)
     {
-        if (dto.Prateleira < 1 || dto.Posicao < 1 || dto.Posicao > 1295) return BadRequest("Posição inválida (1–1295).");
-        await using var tx = await db.Database.BeginTransactionAsync(IsolationLevel.Serializable);
-        if (await db.Inventarios.AnyAsync(i => i.DatahoraFim == null)) return Conflict("Há inventário aberto.");
+        if (dto.Prateleira is < 1 or > 30 || dto.Posicao is < 1 or > LimitePosicoes)
+            return BadRequest("Andar ou posição inválidos.");
         var p = Ler(await db.Plantas.AsNoTracking().SingleOrDefaultAsync(x => x.Id == 1));
         var g = p?.Groups.Find(g => g.Key == dto.GrupoKey);
         var s = g?.Slots.Find(s => s.Idlocalizacao == dto.IdEstante && !s.Blocked);
-        if (p == null || g == null || s == null || dto.Prateleira > Niveis(p,s)) return Conflict("A estante ou prateleira não está ativa na planta salva.");
-        var sala = Sala(g); var andar = Andar(s); var posicao = Posicao(dto.Prateleira,dto.Posicao);
-        var encontrados = await db.Localizacaos.Where(l => l.Sala == sala && l.Andar == andar && l.Posicao == posicao).Take(2).ToListAsync();
-        if (encontrados.Count > 1) return Conflict("Endereço duplicado.");
-        var local = encontrados.SingleOrDefault();
-        if (local == null)
-        {
-            local = new Localizacao { Sala = sala, Andar = andar, Posicao = posicao, StatusL = "A",
-                DescricaoL = Descricao(g,s,dto.Prateleira,dto.Posicao) };
-            db.Localizacaos.Add(local);
-        }
-        else if (local.StatusL != "A") return Conflict("Localização inativa.");
-        try { await db.SaveChangesAsync(); await tx.CommitAsync(); }
-        catch (DbUpdateException) { return Conflict("Não foi possível gerar a localização."); }
-        return Ok(new { idLocalizacao = local.Idlocalizacao });
+        if (p == null || g == null || s == null || dto.Prateleira > Niveis(p, s) || dto.Posicao > Posicoes(p))
+            return Conflict("O endereço não faz parte da planta ativa.");
+        var l = await db.Localizacaos.AsNoTracking().SingleOrDefaultAsync(l => l.GrupoNumero == g.Numero &&
+            l.IdEstante == dto.IdEstante && l.AndarNumero == dto.Prateleira && l.PosicaoNumero == dto.Posicao && l.StatusL == "A");
+        return l == null ? Conflict("Localização não gerada. Salve a planta em Configurações.") : Ok(new { idLocalizacao = l.Idlocalizacao });
     }
 }
 
-public record EstantePlanta(int Idlocalizacao,int R,int C,bool Blocked,int? ShelfCount,string? Descricao);
-public record GrupoPlanta(string Key,string Name,int Rows,int Cols,List<EstantePlanta> Slots,List<EstantePlanta> Archived);
-public record PlantaDados(List<GrupoPlanta> Groups,int NextId,int DefaultShelfCount,string ActiveKey,bool? ShowBlocked,JsonElement? CamposEstante);
-public record PlantaSalvar(int Revisao,PlantaDados Planta);
-public record PosicaoPlanta(string GrupoKey,int IdEstante,int Prateleira,int Posicao);
+public record EstantePlanta(int Idlocalizacao, int R, int C, bool Blocked, int? ShelfCount, string? Descricao);
+public record GrupoPlanta(string Key, string Name, int Rows, int Cols, List<EstantePlanta> Slots, List<EstantePlanta> Archived, int? Numero);
+public record PlantaDados(List<GrupoPlanta> Groups, int NextId, int DefaultShelfCount, string ActiveKey, bool? ShowBlocked,
+    JsonElement? CamposEstante, int? DefaultPositionCount, int? NextGroupNumber);
+public record PlantaSalvar(int Revisao, PlantaDados Planta);
+public record PosicaoPlanta(string GrupoKey, int IdEstante, int Prateleira, int Posicao);

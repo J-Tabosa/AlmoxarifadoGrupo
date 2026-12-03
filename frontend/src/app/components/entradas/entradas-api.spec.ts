@@ -27,7 +27,10 @@ describe('Entrada pelo painel no modo MySQL', () => {
   function carregarDados() {
     http.expectOne('/api/Item').flush([{ idItem: 9, idCategoria: 1, descricaoItem: 'Material novo', unidade: 'UN', statusIt: 'A', categoria: 'Expediente', estoque: [] }]);
     http.expectOne('/api/Fornecedor').flush([{ idFornecedor: 2, nomeFo: 'Fornecedor', statusFo: 'A' }]);
-    http.expectOne('/api/Localizacao').flush([]);
+    http.expectOne('/api/Localizacao').flush([{
+      idLocalizacao: 320, sala: '1', andar: '2', posicao: '1', statusL: 'A',
+      grupoNumero: 1, idEstante: 1, andarNumero: 2, posicaoNumero: 1
+    }]);
     http.expectOne('/api/Funcionario').flush([{ idFuncionario: 3, idSetor: 1, nomeFu: 'Responsável', cargo: 'Almoxarife', statusFu: 'A' }]);
     http.expectOne('/api/Movimentacoes/entradas').flush([]);
   }
@@ -42,7 +45,7 @@ describe('Entrada pelo painel no modo MySQL', () => {
     expect(component.carregandoItens).toBe(false);
   });
 
-  it('usa o ID físico devolvido pelo servidor para gravar a entrada e mantém o formulário se a API rejeitar', () => {
+  it('usa o ID já gerado pela planta e mantém o formulário se a API rejeitar', () => {
     carregarDados();
     component.trocarItem(9);
     component.idFuncionario = 3; component.idFornecedor = 2;
@@ -51,9 +54,7 @@ describe('Entrada pelo painel no modo MySQL', () => {
     component.eMinimo = 1; component.eMaximo = 10;
     expect(component.podeSalvar).toBe(true);
     component.salvar();
-    const destino = http.expectOne('/api/Planta/posicao');
-    expect(destino.request.body).toEqual({ grupoKey: 'central', idEstante: 1, prateleira: 2, posicao: 1 });
-    destino.flush({ idLocalizacao: 320 });
+    http.expectNone('/api/Planta/posicao');
     const entrada = http.expectOne('/api/Movimentacoes/entradas');
     expect(entrada.request.method).toBe('POST');
     expect(entrada.request.body.idLocalizacao).toBe(320);
@@ -64,4 +65,16 @@ describe('Entrada pelo painel no modo MySQL', () => {
     expect(component.idItem).toBe(9);
     expect(component.erro).toContain('Entrada rejeitada');
   });
+  it('não grava entrada em posição que não existe no banco', () => {
+    carregarDados();
+    component.trocarItem(9);
+    component.idFuncionario = 3; component.idFornecedor = 2;
+    component.quantidade = 5; component.lote = 'L1';
+    component.escolherPosicao(2);
+    expect(component.enderecoValidoBanco).toBe(false);
+    component.salvar();
+    http.expectNone('/api/Planta/posicao');
+    http.expectNone('/api/Movimentacoes/entradas');
+  });
+
 });
