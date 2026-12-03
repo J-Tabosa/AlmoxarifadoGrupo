@@ -1,58 +1,98 @@
 <div class="path">Movimentação / <em>Histórico</em></div>
 <section class="heading section-move">
   <div>
-    <div class="heading-meta"><span class="badge-ico">▤</span><span>CONSULTA DE MOVIMENTAÇÕES</span><span class="section-chip">Registro de requisições</span></div>
-    <h1>Histórico de requisições</h1>
-    <p>Consulte as requisições registradas e pesquise por descrição ou código do item, almoxarife responsável ou funcionário solicitante.</p>
+    <div class="heading-meta"><span class="badge-ico">▤</span><span>CONSULTA DE MOVIMENTAÇÕES</span></div>
+    <h1>Histórico de movimentações</h1>
+    <p>Consulte entradas e saídas do estoque, da mais recente para a mais antiga.</p>
   </div>
 </section>
 
 <section class="panel">
   <div class="panel-head history-head">
     <div>
-      <h2 class="panel-title">Requisições registradas</h2>
-      <p>{{ requisicoesFiltradas.length }} de {{ requisicoes.length }} registro(s)</p>
+      <h2 class="panel-title">Movimentações registradas</h2>
+      @if (!carregando) {
+        <p aria-live="polite">{{ linhasFiltradas.length }} de {{ linhas.length }} registro(s)</p>
+      }
     </div>
-    <button class="btn small" type="button" (click)="carregar()">Atualizar histórico</button>
+    <button class="btn small" type="button" [disabled]="carregando" (click)="carregar()">Atualizar histórico</button>
   </div>
 
   <div class="panel-pad history-search">
     <div class="field">
-      <label for="pesquisaHistorico">Pesquisar requisições</label>
-      <input id="pesquisaHistorico" name="pesquisaHistorico" type="search" [(ngModel)]="pesquisa"
-        placeholder="Descrição do item, código do item, almoxarife ou solicitante..." />
-      <small>A pesquisa considera o nome e o ID dos itens, além do nome e ID dos funcionários.</small>
+      <label for="pesquisaHistorico">Buscar movimentação</label>
+      <input id="pesquisaHistorico" type="search" [(ngModel)]="pesquisa" placeholder="Nome, código ou localização..." />
     </div>
+    <div class="field">
+      <label for="campoHistorico">Pesquisar por</label>
+      <select class="select" id="campoHistorico" [(ngModel)]="campo">
+        <option value="todos">Todo o conteúdo</option>
+        <option value="registro">ID do registro</option>
+        <option value="item">Material / código</option>
+        <option value="responsavel">Almoxarife</option>
+        <option value="origem">Fornecedor / solicitante</option>
+        <option value="local">Localização</option>
+      </select>
+    </div>
+    <div class="field">
+      <label for="tipoHistorico">Movimentação</label>
+      <select class="select" id="tipoHistorico" [(ngModel)]="tipo">
+        <option value="todas">Entradas e saídas</option>
+        <option value="Entrada">Só entradas</option>
+        <option value="Saída">Só saídas</option>
+      </select>
+    </div>
+    <button class="btn" type="button" (click)="limpar()">Limpar</button>
   </div>
 
-  @if (carregando) { <p class="empty-state">Consultando histórico…</p> }
-  <div class="table-scroller">
-    <table class="table">
-      <thead><tr><th>ID</th><th>Almoxarife responsável</th><th>Solicitante</th><th>Data / hora</th><th>Tipo</th><th>Itens</th><th>Ações</th></tr></thead>
-      <tbody>
-        @for (requisicao of requisicoesFiltradas; track requisicao.idRequisicao + '-' + requisicao.idFuncionario) {
-          <tr>
-            <td class="code">#{{ requisicao.idRequisicao }}</td>
-            <td><strong>{{ requisicao.almoxarife?.nomeFu || (requisicao.idAlmoxarife ? 'Funcionário #' + requisicao.idAlmoxarife : 'Não registrado') }}</strong><small class="table-subline">{{ requisicao.almoxarife?.setor?.nomeSetor || '' }}</small></td>
-            <td><strong>{{ requisicao.funcionario?.nomeFu || ('Funcionário #' + requisicao.idFuncionario) }}</strong><small class="table-subline">{{ requisicao.funcionario?.setor?.nomeSetor || '' }}</small></td>
-            <td>{{ requisicao.dataHoraS | date:'dd/MM/yyyy HH:mm' }}</td>
-            <td><span class="tag neutral">{{ requisicao.tipoS }}</span></td>
-            <td>@for (item of requisicao.itens; track item.idItem) {
-              <div class="request-item-summary">{{ item.quantidadeS }} × {{ item.descricaoItem || ('Item #' + item.idItem) }} <small>(#{{ item.idItem }})</small>
-                @if (item.endereco) { <small class="table-subline">{{ item.endereco }}</small> }
-              </div>
-            }
-              @if (!requisicao.baixaAplicada) { <small class="table-subline">{{ modoApi ? 'Registro legado · origem não comprovada' : 'Registro antigo · sem baixa de estoque' }}</small> }
-            </td>
-            <td class="row-actions">
-              <button class="link-btn" type="button" [disabled]="modoApi && !requisicao.baixaAplicada" (click)="editar(requisicao)">Editar</button>
-              <button class="link-btn danger-text" type="button" [disabled]="modoApi && !requisicao.baixaAplicada" (click)="excluir(requisicao)">Excluir</button>
-            </td>
-          </tr>
-        } @empty {
-          <tr><td colspan="7" class="empty-state">{{ pesquisa ? 'Nenhuma requisição corresponde à pesquisa.' : 'Nenhuma requisição registrada.' }}</td></tr>
-        }
-      </tbody>
-    </table>
-  </div>
+  @if (carregando) {
+    <p class="empty-state" role="status">Consultando histórico…</p>
+  } @else {
+    @if (falhas.length) {
+      <div class="panel-pad" role="alert">
+        <strong>O histórico pode estar incompleto.</strong>
+        @for (falha of falhas; track falha) { <p>{{ falha }}</p> }
+      </div>
+    }
+    <div class="table-scroller">
+      <table class="table">
+        <thead><tr><th>ID</th><th>Data / hora</th><th>Tipo</th><th>Almoxarife</th><th>Fornecedor / solicitante</th><th>Itens</th><th>Ações</th></tr></thead>
+        <tbody>
+          @for (linha of linhasFiltradas; track linha.chave) {
+            <tr>
+              <td class="code">#{{ linha.id }}</td>
+              <td>{{ linha.data | date:'dd/MM/yyyy HH:mm' }}</td>
+              <td><span class="tag neutral">{{ linha.tipo }}</span>
+                @if (linha.subtipo) { <small class="table-subline">{{ linha.subtipo }}</small> }
+              </td>
+              <td><strong>{{ linha.responsavel }}</strong>
+                @if (linha.requisicao?.almoxarife?.setor?.nomeSetor; as setor) { <small class="table-subline">{{ setor }}</small> }
+              </td>
+              <td><strong>{{ linha.origem }}</strong>
+                @if (linha.requisicao?.funcionario?.setor?.nomeSetor; as setor) { <small class="table-subline">{{ setor }}</small> }
+              </td>
+              <td>
+                @for (item of linha.itens; track $index) {
+                  <div class="request-item-summary">{{ item.quantidade }}{{ item.unidade ? ' ' + item.unidade : '' }} × {{ item.nome }} <small>(#{{ item.id }})</small>
+                    @if (item.local) { <small class="table-subline">{{ item.local }}</small> }
+                  </div>
+                }
+                @if (linha.requisicao && !linha.requisicao.baixaAplicada) {
+                  <small class="table-subline">{{ modoApi ? 'Registro legado · origem não comprovada' : 'Registro antigo · sem baixa de estoque' }}</small>
+                }
+              </td>
+              <td class="row-actions">
+                @if (linha.requisicao; as requisicao) {
+                  <button class="link-btn" type="button" [disabled]="modoApi && !requisicao.baixaAplicada" (click)="editar(requisicao)">Editar</button>
+                  <button class="link-btn danger-text" type="button" [disabled]="modoApi && !requisicao.baixaAplicada" (click)="excluir(requisicao)">Excluir</button>
+                } @else { <span aria-label="Somente consulta">—</span> }
+              </td>
+            </tr>
+          } @empty {
+            <tr><td colspan="7" class="empty-state">{{ falhas.length ? 'Nenhum resultado disponível com os dados carregados.' : pesquisa.trim() || tipo !== 'todas' ? 'Nenhuma movimentação corresponde aos filtros.' : 'Nenhuma movimentação registrada.' }}</td></tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  }
 </section>

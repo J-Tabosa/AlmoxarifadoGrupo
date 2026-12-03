@@ -15,7 +15,8 @@ describe('Relatorios', () => {
     await fixture.whenStable();
   });
 
-  it('should create', () => {
+  it('mantém a página vazia', () => {
     expect(component).toBeTruthy();
+    expect(fixture.nativeElement.textContent.trim()).toBe('');
   });
 });

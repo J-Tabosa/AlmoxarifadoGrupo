@@ -2,11 +2,38 @@ import { MODO_API } from '../../core/modo-api';
 import { ChangeDetectorRef, Component, OnInit, inject } from '@angular/core';
 import { DatePipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
+import { Observable, catchError, forkJoin, of } from 'rxjs';
+import { ApiService } from '../../core/api.service';
+import { EntradaModel } from '../../models/entrada.model';
+import { EntradasService } from '../../services/entradas.service';
 import { Router } from '@angular/router';
 import { mensagemErro } from '../../core/app-error';
 import { DialogoService } from '../../core/dialogo.service';
 import { RequisicaoModel } from '../../models/requisicao.model';
 import { RequisicoesService } from '../../services/requisicoes.service';
+
+type Tipo = 'Entrada' | 'Saída';
+type Campo = 'todos' | 'registro' | 'item' | 'responsavel' | 'origem' | 'local';
+type EntradaHistorico = Pick<EntradaModel, 'idEntrada' | 'idItem' | 'quantidade' | 'dataHoraE'> &
+  Partial<Pick<EntradaModel, 'idLocalizacao' | 'descricaoItem' | 'unidade' | 'nomeFornecedor' | 'endereco'>> &
+  { idFuncionario?: number; idFornecedor?: number | null; tipoE?: string; nomeFuncionario?: string };
+interface LinhaHistorico {
+  chave: string;
+  id: number;
+  tipo: Tipo;
+  subtipo?: string;
+  data: string;
+  responsavel: string;
+  idResponsavel?: number;
+  origem: string;
+  idOrigem?: number | null;
+  itens: { id: number; nome: string; quantidade: number; unidade?: string; local?: string; idLocal?: number }[];
+  requisicao?: RequisicaoModel;
+}
+const normalizar = (v: unknown) => String(v ?? '').normalize('NFD').replace(/\p{M}/gu, '').toLocaleLowerCase();
+const porData = (data: string) => Date.parse(data) || 0;
+const pessoa = (nome: string | undefined, id: number | undefined) =>
+  nome || (id ? 'Funcionário #' + id : 'Não registrado');
 
 @Component({
   selector: 'app-historico',
@@ -17,42 +44,81 @@ import { RequisicoesService } from '../../services/requisicoes.service';
 })
 export class Historico implements OnInit {
   readonly modoApi = inject(MODO_API);
-  requisicoes: RequisicaoModel[] = [];
+  private readonly remoto = this.modoApi ? inject(ApiService) : null;
+  private readonly entradasDemo = this.modoApi ? null : inject(EntradasService);
+  linhas: LinhaHistorico[] = [];
+  tipo: 'todas' | Tipo = 'todas';
+  campo: Campo = 'todos';
   pesquisa = '';
   carregando = false;
+  falhas: string[] = [];
 
   constructor(
     private readonly requisicoesService: RequisicoesService,
     private readonly dialogo: DialogoService,
     private readonly router: Router,
-    private cdr: ChangeDetectorRef,
+    private readonly cdr: ChangeDetectorRef,
   ) {}
 
   ngOnInit(): void { this.carregar(); }
 
-  get requisicoesFiltradas(): RequisicaoModel[] {
-    const termo = this.pesquisa.trim().toLocaleLowerCase();
-    if (!termo) return this.requisicoes;
-    return this.requisicoes.filter(requisicao => {
-      const campos = [
-        String(requisicao.idRequisicao),
-        String(requisicao.idAlmoxarife),
-        String(requisicao.idFuncionario),
-        requisicao.almoxarife?.nomeFu ?? '',
-        requisicao.funcionario?.nomeFu ?? '',
-        ...requisicao.itens.flatMap(item => [String(item.idItem), item.descricaoItem ?? '']),
-      ];
-      return campos.some(campo => campo.toLocaleLowerCase().includes(termo));
+  get linhasFiltradas(): LinhaHistorico[] {
+    const termo = normalizar(this.pesquisa).trim();
+    return this.linhas.filter(linha => {
+      if (this.tipo !== 'todas' && linha.tipo !== this.tipo) return false;
+      if (!termo) return true;
+      const campos: Record<Exclude<Campo, 'todos'>, unknown[]> = {
+        registro: [linha.id],
+        item: linha.itens.flatMap(i => [i.id, i.nome]),
+        responsavel: [linha.responsavel, linha.idResponsavel],
+        origem: [linha.origem, linha.idOrigem],
+        local: linha.itens.flatMap(i => [i.local, i.idLocal]),
+      };
+      const valores = this.campo === 'todos' ? [linha.tipo, linha.subtipo, ...Object.values(campos).flat()] : campos[this.campo];
+      return valores.some(v => normalizar(v).includes(termo));
     });
   }
 
+  limpar(): void { this.pesquisa = ''; this.tipo = 'todas'; this.campo = 'todos'; }
+
   carregar(): void {
+    if (this.carregando) return;
     this.carregando = true;
-    this.requisicoesService.listar().subscribe({
-      next: dados => { this.requisicoes = dados; this.carregando = false;
-        this.cdr.markForCheck(); },
-      error: erro => { this.dialogo.erro(mensagemErro(erro), 'Erro ao carregar histórico'); this.carregando = false;
-      this.cdr.markForCheck(); },
+    this.falhas = [];
+    const entradas$: Observable<EntradaHistorico[]> = this.remoto
+      ? this.remoto.get<EntradaHistorico[]>('Movimentacoes/entradas')
+      : this.entradasDemo!.listar();
+    forkJoin({
+      entradas: entradas$.pipe(catchError(erro => {
+        this.falhas.push('Entradas: ' + mensagemErro(erro));
+        return of([] as EntradaHistorico[]);
+      })),
+      saidas: this.requisicoesService.listar().pipe(catchError(erro => {
+        this.falhas.push('Saídas: ' + mensagemErro(erro));
+        return of([] as RequisicaoModel[]);
+      })),
+    }).subscribe(({ entradas, saidas }) => {
+      this.linhas = [
+        ...entradas.map((e): LinhaHistorico => ({
+          chave: 'entrada:' + e.idEntrada + ':' + e.idItem, id: e.idEntrada, tipo: 'Entrada',
+          subtipo: e.tipoE, data: e.dataHoraE,
+          responsavel: pessoa(e.nomeFuncionario, e.idFuncionario), idResponsavel: e.idFuncionario,
+          origem: e.nomeFornecedor || (e.idFornecedor ? 'Fornecedor #' + e.idFornecedor : 'Não registrado'),
+          idOrigem: e.idFornecedor,
+          itens: [{ id: e.idItem, nome: e.descricaoItem || 'Item #' + e.idItem, unidade: e.unidade,
+            quantidade: e.quantidade, local: e.endereco, idLocal: e.idLocalizacao }],
+        })),
+        ...saidas.map((s): LinhaHistorico => ({
+          chave: 'saida:' + s.idRequisicao + ':' + s.idFuncionario, id: s.idRequisicao, tipo: 'Saída',
+          subtipo: s.tipoS, data: s.dataHoraS, responsavel: pessoa(s.almoxarife?.nomeFu, s.idAlmoxarife),
+          idResponsavel: s.idAlmoxarife, origem: pessoa(s.funcionario?.nomeFu, s.idFuncionario),
+          idOrigem: s.idFuncionario, requisicao: s,
+          itens: s.itens.map(i => ({ id: i.idItem, nome: i.descricaoItem || 'Item #' + i.idItem,
+            unidade: i.unidade, quantidade: i.quantidadeS, local: i.endereco, idLocal: i.idLocalizacao })),
+        })),
+      ].sort((a, b) => porData(b.data) - porData(a.data) || b.id - a.id || a.chave.localeCompare(b.chave));
+      this.carregando = false;
+      this.cdr.markForCheck();
     });
   }
 
