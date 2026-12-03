@@ -20,9 +20,11 @@ import { FornecedoresService } from '../../services/fornecedores.service';
 import { EntradasService } from '../../services/entradas.service';
 import { PlantaService, Posicao } from '../../services/planta';
 
+import { AjustesEstoque } from '../ajustes-estoque/ajustes-estoque';
+
 @Component({
   selector: 'app-entradas',
-  imports: [FormsModule, RouterLink, DatePipe],
+  imports: [FormsModule, RouterLink, DatePipe, AjustesEstoque],
   templateUrl: './entradas.html',
   styleUrl: './entradas.css'
 })

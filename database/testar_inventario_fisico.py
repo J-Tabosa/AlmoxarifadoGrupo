@@ -130,12 +130,24 @@ def ajustar(alerta, qtd, tipo, chave=None, code=200):
 ajustar(falta, 1, "entrada", code=400)
 ajustar(falta, 4, "saida", code=400)
 chave = str(uuid4())
-ajustar(falta, 1, "saida", chave)
-ajustar(falta, 1, "saida", chave)  # reenviar a mesma operação não reaplica
+def recibo(alerta, resposta):
+    return next(a for a in resposta if a["id"] == alerta["id"])
+
+
+parcial = recibo(falta, ajustar(falta, 1, "saida", chave))
+assert parcial["estado"] == "aberto" and parcial["quantidadePendente"] == 2 and parcial["estanteBloqueada"]
+assert len(parcial["contramedidas"]) == 1 and parcial["contramedidas"][0]["quantidade"] == 1
+refeito = recibo(falta, ajustar(falta, 1, "saida", chave))  # mesma operação não reaplica
+assert refeito["contramedidas"][0]["id"] == parcial["contramedidas"][0]["id"]
+ajustar(falta, 2, "saida", chave, code=409)  # não reaproveitar a chave com outra quantidade
 assert set(call("Inventario/bloqueios")) == auditoradas
-ajustar(falta, 2, "saida")
+resolvido = recibo(falta, ajustar(falta, 2, "saida"))
+assert resolvido["estado"] == "resolvido" and resolvido["estanteBloqueada"]
 assert set(call("Inventario/bloqueios")) == auditoradas
-ajustar(sobra, 2, "entrada")
+chave_final = str(uuid4())
+liberado = recibo(sobra, ajustar(sobra, 2, "entrada", chave_final))
+assert liberado["estado"] == "resolvido" and not liberado["estanteBloqueada"]
+assert recibo(sobra, ajustar(sobra, 2, "entrada", chave_final))["contramedidas"][0]["id"] == liberado["contramedidas"][0]["id"]
 assert call("Inventario/bloqueios") == []
 final = call(f"Inventario/{id_a}")
 assert final["status"] == "F" and final["dataFim"]

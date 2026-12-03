@@ -15,7 +15,16 @@
 .alert-filters { display: grid; grid-template-columns: minmax(160px, 2fr) minmax(130px, 1fr) minmax(130px, 1fr); gap: 12px; }
 .alert-filters input, .alert-filters select { width: 100%; min-width: 0; }
 .alert-table-scroll { overflow: auto; }
-.alert-table { min-width: 960px; }
+.alert-table { min-width: 960px; width: 100%; table-layout: fixed; }
+.alert-col-id { width: 10%; }
+.alert-col-occurrence { width: 18%; }
+.alert-col-location { width: 13%; }
+.alert-col-balance { width: 15%; }
+.alert-col-severity, .alert-col-status { width: 9%; }
+.alert-col-measures { width: 13%; }
+.alert-col-actions { width: 13%; }
+.alert-table td:not(:last-child) { overflow-wrap: anywhere; }
+.alert-table th.alert-center, .alert-table td.alert-center { text-align: center; }
 .alert-table td { vertical-align: middle; }
 .alert-subline { display: block; margin-top: 4px; color: var(--muted); line-height: 1.35; font-size: 11px; }
 .alert-table .btn { white-space: nowrap; }
@@ -49,15 +58,22 @@
   .alert-body { padding: 12px; }
 }
 
-.alert-inventarios { display: grid; gap: 10px; }
+/* As ocorrências reutilizam a estrutura e as colunas da tabela de estoque. */
+.alert-inventarios { display: grid; gap: 10px; min-width: 0; }
 .alert-inventarios h3 { margin: 0; }
-.inventario-alertas { border: 1px solid var(--line, #c9c8bc); border-radius: 6px; }
-.inventario-alertas summary { cursor: pointer; padding: 12px; }
-.inventario-alertas summary > span { margin-inline-start: 8px; color: var(--muted, #5d6670); }
-.inventario-ocorrencias, .contramedidas-lista { list-style: none; padding: 0; margin: 0; }
-.inventario-ocorrencias > li { padding: 12px; border-top: 1px solid var(--line, #c9c8bc); }
-.inventario-ocorrencia { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; }
-.inventario-ocorrencia > div:last-child { display: flex; align-items: center; gap: 8px; }
-.contramedidas-lista { padding-inline-start: 12px; margin-top: 8px; border-inline-start: 2px solid var(--line, #c9c8bc); }
-.contramedidas-lista li { padding: 5px 0; }
-.contramedidas-lista p { margin: 2px 0; }
+.inventario-alertas { min-width: 0; border: 1px solid var(--line, #c9c8bc); border-radius: 6px; }
+.inventario-alertas > summary { cursor: pointer; padding: 12px; overflow-wrap: anywhere; }
+.inventario-alertas > summary > span { margin-inline-start: 8px; }
+.inventario-resumo { color: var(--muted, #5d6670); }
+.inventario-ocorrencias { min-width: 0; border-top: 1px solid var(--line, #c9c8bc); }
+.alert-medidas summary { cursor: pointer; }
+.contramedidas-lista { list-style: none; padding: 0; margin: 6px 0 0; text-align: start; }
+.contramedidas-lista li { padding: 5px 0; border-top: 1px solid var(--line, #c9c8bc); }
+.contramedidas-lista p { margin: 2px 0; white-space: pre-wrap; }
+
+.alert-dialog .alert-save-feedback { padding: 8px 14px 0; }
+.alert-dialog .alert-save-feedback:empty { display: none; }
+.alert-dialog .alert-save-feedback > .alerts-error,
+.alert-dialog .alert-save-feedback > .note { margin: 0 0 8px; }
+.alert-dialog .alert-save-feedback > [role="status"],
+.alert-dialog .alert-save-feedback > [role="alert"] { overflow-wrap: anywhere; }

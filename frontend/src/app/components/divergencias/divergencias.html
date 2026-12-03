@@ -24,33 +24,69 @@
   </div>
   @if (erro && !selecionado) { <p class="alerts-error" role="alert">{{ erro }}</p> }
   @if (carregando) { <p class="empty-state">Verificando os saldos…</p> }
+  <ng-template #tabelaAlertas let-ocorrencias let-nome="nome">
+    <div class="table-scroller alert-table-scroll">
+      <table class="table alert-table" [attr.aria-label]="nome">
+        <colgroup>
+          <col class="alert-col-id"><col class="alert-col-occurrence"><col class="alert-col-location"><col class="alert-col-balance">
+          <col class="alert-col-severity"><col class="alert-col-status"><col class="alert-col-measures"><col class="alert-col-actions">
+        </colgroup>
+        <thead><tr>
+          <th scope="col">ID / data</th><th scope="col">Ocorrência</th><th scope="col">Localização</th>
+          <th scope="col" class="alert-center">Saldo / referência</th><th scope="col" class="alert-center">Gravidade</th>
+          <th scope="col" class="alert-center">Situação</th><th scope="col" class="alert-center">Contramedidas</th>
+          <th scope="col">Ações</th>
+        </tr></thead>
+        <tbody>
+          @for (a of ocorrencias; track a.id) {
+            <tr>
+              <td class="code">#{{ a.id }}<small class="alert-subline">{{ a.detectadoEm | date:'dd/MM/yyyy HH:mm' }}</small></td>
+              <td><strong>{{ a.titulo }}</strong><small class="alert-subline">{{ a.descricao }}</small></td>
+              <td>{{ a.endereco }}</td>
+              <td class="alert-center">
+                @if (a.tipo === 'divergencia_inventario') {
+                  {{ a.quantidadeContada ?? '—' }} / {{ a.saldoSistema ?? '—' }} {{ a.unidade || '' }}
+                  <small class="alert-subline">Físico / sistema · Diferença {{ a.diferenca ?? 'não registrada' }}</small>
+                  @if (a.ajusteDisponivel) { <small class="alert-subline">Ajuste restante: {{ a.quantidadePendente }} {{ a.unidade }}</small> }
+                } @else {
+                  {{ a.saldo ?? '—' }} / {{ a.minimo ?? '—' }} {{ a.unidade || '' }}
+                }
+              </td>
+              <td class="alert-center"><span class="tag" [class.bad]="a.gravidade === 'critico'" [class.warn]="a.gravidade === 'atencao'">{{ a.gravidade === 'critico' ? 'Crítico' : 'Atenção' }}</span></td>
+              <td class="alert-center"><span class="tag" [class.ok]="a.estado === 'resolvido'" [class.neutral]="a.estado === 'aberto'">{{ a.estado === 'aberto' ? 'Aberto' : 'Encerrado' }}</span></td>
+              <td class="alert-center">
+                @if (a.contramedidas.length) {
+                  <details class="alert-medidas">
+                    <summary>{{ a.contramedidas.length }} registrada(s)</summary>
+                    <ul class="contramedidas-lista">
+                      @for (m of a.contramedidas; track m.id) {
+                        <li><strong>Contramedida #{{ m.id }} · {{ tipoMedida(m.tipo) }}</strong>
+                          @if (m.quantidade != null) { · {{ m.quantidade }} {{ a.unidade }} · Concluída }
+                          @else { · Registrada }
+                          <p>{{ m.descricao }}</p>
+                          <small class="alert-subline">Alerta #{{ m.idAlerta || a.id }} · {{ m.responsavel }} · {{ (m.dataRegistro || m.registradaEm) | date:'dd/MM/yyyy HH:mm' }}</small>
+                        </li>
+                      }
+                    </ul>
+                  </details>
+                } @else { {{ a.estado === 'resolvido' ? 'Sem registro' : 'Pendente' }} }
+              </td>
+              <td><button type="button" class="btn small" (click)="abrir(a)">Ficha do alerta</button></td>
+            </tr>
+          } @empty {
+            <tr><td colspan="8" class="empty-state">
+              @if (filtroTipo === 'divergencia_entrada' || filtroTipo === 'divergencia_saida') {
+                Ainda não há classificação da causa em movimentações específicas. Consulte as divergências do inventário.
+              } @else if (carregando) { Consultando… }
+              @else { Nenhum alerta corresponde aos filtros. }
+            </td></tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  </ng-template>
   @if (filtroTipo !== 'divergencia_inventario' && (alertasGerais.length || !gruposInventario.length)) {
-  <div class="table-scroller alert-table-scroll">
-    <table class="table alert-table">
-      <thead><tr><th>ID / data</th><th>Ocorrência</th><th>Localização</th><th>Saldo / referência</th><th>Gravidade</th><th>Situação</th><th>Contramedidas</th><th>Ações</th></tr></thead>
-      <tbody>
-        @for (a of alertasGerais; track a.id) {
-          <tr>
-            <td class="code">#{{ a.id }}<small class="alert-subline">{{ a.detectadoEm | date:'dd/MM/yyyy HH:mm' }}</small></td>
-            <td><strong>{{ a.titulo }}</strong><small class="alert-subline">{{ a.descricao }}</small></td>
-            <td>{{ a.endereco }}</td>
-            <td>@if (a.tipo === 'divergencia_inventario') { {{ a.quantidadeContada ?? 'Não registrado' }} / {{ a.saldoSistema ?? 'Não registrado' }} {{ a.unidade || '' }}<small class="alert-subline">Físico / sistema · Diferença {{ a.diferenca ?? 'Não registrada' }}</small> } @else { {{ a.saldo ?? '—' }} / {{ a.minimo ?? '—' }} {{ a.unidade || '' }} }</td>
-            <td><span class="tag" [class.bad]="a.gravidade === 'critico'" [class.warn]="a.gravidade === 'atencao'">{{ a.gravidade === 'critico' ? 'Crítico' : 'Atenção' }}</span></td>
-            <td><span class="tag" [class.ok]="a.estado === 'resolvido'" [class.neutral]="a.estado === 'aberto'">{{ a.estado === 'aberto' ? 'Aberto' : 'Encerrado' }}</span></td>
-            <td>{{ a.contramedidas.length ? a.contramedidas.length + ' registrada(s)' : 'Pendente' }}</td>
-            <td><button type="button" class="btn small" (click)="abrir(a)">Ficha do alerta</button></td>
-          </tr>
-        } @empty {
-          <tr><td colspan="8" class="empty-state">
-            @if (filtroTipo === 'divergencia_entrada' || filtroTipo === 'divergencia_saida') {
-              Ainda não há classificação da causa em movimentações específicas. Consulte as divergências do inventário.
-            } @else if (carregando) { Consultando… }
-            @else { Nenhum alerta corresponde aos filtros. }
-          </td></tr>
-        }
-      </tbody>
-    </table>
-  </div>
+    <ng-container [ngTemplateOutlet]="tabelaAlertas" [ngTemplateOutletContext]="{ $implicit: alertasGerais, nome: 'Alertas de estoque' }"></ng-container>
   }
   @if (gruposInventario.length) {
     <section class="panel-pad alert-inventarios" aria-label="Divergências por inventário">
@@ -59,44 +95,20 @@
         <details class="inventario-alertas">
           <summary>
             <strong>{{ grupo.id == null ? 'Inventário não identificado' : 'Inventário #' + grupo.id }}</strong>
-            <span>{{ grupo.abertas }} pendente(s) · {{ grupo.medidas }} contramedida(s)</span>
+            <span class="tag" [class.ok]="grupo.encerrado" [class.neutral]="!grupo.encerrado">{{ grupo.encerrado ? 'Encerrado' : 'Aberto' }}</span>
+            <span class="inventario-resumo">{{ grupo.abertas }} pendente(s) · {{ grupo.medidas }} contramedida(s)</span>
           </summary>
-          <ul class="inventario-ocorrencias">
-            @for (a of grupo.alertas; track a.id) {
-              <li>
-                <div class="inventario-ocorrencia">
-                  <div><strong>#{{ a.id }} · {{ a.titulo }}</strong>
-                    <small class="alert-subline">{{ a.descricao }} · {{ a.endereco }}</small>
-                    <small class="alert-subline">Físico: {{ a.quantidadeContada ?? '—' }} · Sistema: {{ a.saldoSistema ?? '—' }}
-                      @if (a.ajusteDisponivel) { · Restam {{ a.quantidadePendente }} {{ a.unidade }} }
-                    </small>
-                  </div>
-                  <div>
-                    <span class="tag" [class.ok]="a.estado === 'resolvido'" [class.warn]="a.estado === 'aberto'">{{ a.estado === 'aberto' ? 'Pendente' : 'Encerrada' }}</span>
-                    <button type="button" class="btn small" (click)="abrir(a)">{{ a.estado === 'aberto' ? 'Ver divergência' : 'Ver ficha' }}</button>
-                  </div>
-                </div>
-                @if (a.contramedidas.length) {
-                  <ul class="contramedidas-lista">
-                    @for (m of a.contramedidas; track m.id) {
-                      <li><strong>Contramedida #{{ m.id }} · {{ tipoMedida(m.tipo) }}</strong>
-                        @if (m.quantidade != null) { · {{ m.quantidade }} {{ a.unidade }} }
-                        <p>{{ m.descricao }}</p>
-                        <small class="alert-subline">Alerta #{{ m.idAlerta || a.id }} · {{ m.responsavel }} · {{ (m.dataRegistro || m.registradaEm) | date:'dd/MM/yyyy HH:mm' }}</small>
-                      </li>
-                    }
-                  </ul>
-                }
-              </li>
-            }
-          </ul>
+          <div class="inventario-ocorrencias">
+            <ng-container [ngTemplateOutlet]="tabelaAlertas"
+                          [ngTemplateOutletContext]="{ $implicit: grupo.alertas, nome: grupo.id == null ? 'Ocorrências de inventário não identificado' : 'Ocorrências do inventário #' + grupo.id }"></ng-container>
+          </div>
         </details>
       }
     </section>
   } @else if (filtroTipo === 'divergencia_inventario' && !carregando) {
     <p class="empty-state">Nenhuma divergência de inventário corresponde aos filtros.</p>
   }
-  <div class="table-foot alerts-foot"><span>{{ filtrados.length }} alerta(s) encontrado(s)</span><span>Detecção ao consultar ou atualizar esta tela.</span></div>
+  <div class="table-foot alerts-foot"><span>{{ quantidadeExibida }} alerta(s) encontrado(s)</span><span>Detecção ao consultar ou atualizar esta tela.</span></div>
 </section>
 
 @if (selecionado; as a) {
@@ -142,25 +154,25 @@
         </div>
         @for (m of a.contramedidas; track m.id) {
           <div class="alert-action-record">
-            <div><strong>{{ m.responsavel }}</strong><span class="tag neutral">{{ tipoMedida(m.tipo) }}@if (m.quantidade != null) { · {{ m.quantidade }} {{ a.unidade }} }</span></div>
+            <div><strong>{{ m.responsavel }}</strong><span class="tag neutral">{{ tipoMedida(m.tipo) }}@if (m.quantidade != null) { · {{ m.quantidade }} {{ a.unidade }} · Concluída }</span></div>
             <p>{{ m.descricao }}</p>
             <small class="hint">#{{ m.id }} · Alerta #{{ m.idAlerta || a.id }} · {{ (m.dataRegistro || m.registradaEm) | date:'dd/MM/yyyy HH:mm' }}</small>
           </div>
         } @empty { <p class="hint">Nenhuma contramedida registrada.</p> }
         @if (editandoMedida && a.estado === 'aberto') {
-          <form class="alert-action-form" (ngSubmit)="salvarMedida()">
-            <div class="field"><label for="acaoDescricao">Contramedida *</label><textarea id="acaoDescricao" name="descricao" [(ngModel)]="medida.descricao" maxlength="600" rows="4" required placeholder="Descreva a ação corretiva..."></textarea>
+          <form class="alert-action-form" (ngSubmit)="salvarMedida($event)" [attr.aria-busy]="salvando">
+            <div class="field"><label for="acaoDescricao">Contramedida *</label><textarea id="acaoDescricao" name="descricao" [(ngModel)]="medida.descricao" [readonly]="salvando" maxlength="600" rows="4" required placeholder="Descreva a ação corretiva..."></textarea>
               <button type="button" class="link-btn" (click)="medida.descricao = sugestao">Usar sugestão</button></div>
             <div class="alert-form-grid">
-              <div class="field"><label for="acaoResponsavel">Responsável *</label><input id="acaoResponsavel" name="responsavel" [(ngModel)]="medida.responsavel" maxlength="100" required></div>
+              <div class="field"><label for="acaoResponsavel">Responsável *</label><input id="acaoResponsavel" name="responsavel" [(ngModel)]="medida.responsavel" [readonly]="salvando" maxlength="100" required></div>
               @if (a.ajusteDisponivel) {
                 <div class="field"><label for="acaoTipoFixo">Tipo</label><input id="acaoTipoFixo" [value]="tipoMedida(medida.tipo)" readonly></div>
-                <div class="field"><label for="acaoQuantidade">Quantidade *</label><input id="acaoQuantidade" name="quantidade" type="number" min="1" [max]="a.quantidadePendente ?? 1" step="1" required [(ngModel)]="medida.quantidade"></div>
+                <div class="field"><label for="acaoQuantidade">Quantidade *</label><input id="acaoQuantidade" name="quantidade" type="number" min="1" [max]="a.quantidadePendente ?? 1" step="1" required [(ngModel)]="medida.quantidade" [readonly]="salvando"></div>
               } @else {
                 <div class="field"><label for="acaoTipo">Tipo</label><select id="acaoTipo" name="tipo" [(ngModel)]="medida.tipo"><option value="entrada">Entrada</option><option value="saida">Saída</option></select></div>
               }
             </div>
-            <div class="alert-form-actions"><button type="button" class="btn" (click)="editandoMedida = false" [disabled]="salvando">Cancelar</button><button type="submit" class="btn primary" [disabled]="salvando || !medidaValida">{{ a.ajusteDisponivel ? 'Registrar e aplicar ajuste' : 'Salvar contramedida' }}</button></div>
+            <div class="alert-form-actions"><button type="button" class="btn" (click)="editandoMedida = false" [disabled]="salvando">Cancelar</button><button type="submit" class="btn primary" (click)="salvarMedida($event)" [disabled]="salvando">{{ a.ajusteDisponivel ? 'Registrar e aplicar ajuste' : 'Salvar contramedida' }}</button></div>
           </form>
         }
         @if (a.tipo === 'divergencia_inventario' && a.estado === 'aberto' && podeEncerrarDivergencia) {
@@ -171,8 +183,11 @@
             <button class="btn" type="submit" [disabled]="salvando || !motivoDivergencia.trim()">Encerrar divergência</button>
           </form>
         }
+      </div>
+      <div class="alert-save-feedback">
         @if (erro) { <p class="alerts-error" role="alert">{{ erro }}</p> }
-        @if (mensagem) { <p class="note" role="status">{{ mensagem }}</p> }
+        @if (salvando) { <p class="note" role="status">Registrando contramedida…</p> }
+        @else if (mensagem) { <p class="note" role="status">{{ mensagem }}</p> }
       </div>
       <footer class="dialog-actions alert-footer">
         @if (a.estado === 'aberto' && a.tipo === 'estoque_minimo') {

@@ -1,6 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
-import { of } from 'rxjs';
+import { Subject, of, throwError } from 'rxjs';
+import { HttpErrorResponse } from '@angular/common/http';
 import { AlertaModel } from '../../models/alerta.model';
 import { AlertasService } from '../../services/alertas.service';
 import { Divergencias } from './divergencias';
@@ -39,8 +40,16 @@ describe('Divergências do inventário', () => {
     await fixture.whenStable();
   });
 
+  const dialogo = () => fixture.nativeElement.querySelector('[role=dialog]') as HTMLElement;
+  const clicarAplicar = () => {
+    const botao = [...dialogo().querySelectorAll('button')].find(b => b.textContent?.includes('Registrar e aplicar ajuste'))!;
+    expect(botao).toBeTruthy();
+    botao.click();
+    fixture.detectChanges();
+  };
+
   it('agrupa ocorrências e lista as contramedidas em menus recolhidos por inventário', () => {
-    const grupos = [...fixture.nativeElement.querySelectorAll('details')] as HTMLDetailsElement[];
+    const grupos = [...fixture.nativeElement.querySelectorAll('details.inventario-alertas')] as HTMLDetailsElement[];
     expect(grupos.length).toBe(2);
     expect(grupos[0].open).toBe(false);
     expect(grupos[0].querySelector('summary')?.textContent).toContain('Inventário #9');
@@ -68,11 +77,55 @@ describe('Divergências do inventário', () => {
     component.medida.quantidade = 3;
     component.salvarMedida();
     expect(registrar).not.toHaveBeenCalled();
-    const chave = component.medida.chaveOperacao;
     component.medida.quantidade = 1;
     component.salvarMedida();
+    const chave = component.medida.chaveOperacao;
     expect(registrar).toHaveBeenCalledWith(2, { ...component.medida, tipo: 'entrada', quantidade: 1, chaveOperacao: chave });
     expect(chave).toMatch(/^[0-9a-f-]{36}$/);
     expect(component.mensagem).toContain('Ajuste parcial');
+  });
+
+  it('envia pelo clique real, mostra processamento e elimina o silêncio se a quantidade estiver inválida', async () => {
+    const request = new Subject<AlertaModel[]>();
+    registrar.mockReturnValueOnce(request);
+    component.abrir(falta);
+    component.iniciarMedida();
+    component.medida.quantidade = 0;
+    fixture.detectChanges();
+    await fixture.whenStable();
+    clicarAplicar();
+    expect(registrar).not.toHaveBeenCalled();
+    expect(dialogo().querySelector('[role=alert]')?.textContent).toContain('quantidade inteira');
+    component.medida.quantidade = 3;
+    fixture.detectChanges();
+    clicarAplicar();
+    expect(registrar).toHaveBeenCalledTimes(1);
+    expect(dialogo().querySelector('[role=status]')?.textContent).toContain('Registrando');
+    request.next([{ ...falta, estado: 'resolvido', estanteBloqueada: true, ajusteDisponivel: false }, sobra]);
+    request.complete();
+    fixture.detectChanges();
+    expect(dialogo().querySelector('[role=status]')?.textContent).toContain('Outras divergências');
+    expect(component.gruposInventario[0].alertas).toHaveLength(2);
+    expect(component.gruposInventario[0].encerrado).toBe(false);
+  });
+
+  it('preserva a chave quando perde a resposta e mostra encerramento e liberação após a última', async () => {
+    const anterior = { ...sobra, estado: 'resolvido' as const, ajusteDisponivel: false, estanteBloqueada: true };
+    component.alertas = [falta, anterior];
+    const encerrado = { ...falta, estado: 'resolvido' as const, ajusteDisponivel: false, estanteBloqueada: false };
+    registrar.mockReturnValueOnce(throwError(() => new HttpErrorResponse({ status: 0 })))
+      .mockReturnValueOnce(of([encerrado, { ...anterior, estanteBloqueada: false }]));
+    component.abrir(falta);
+    component.iniciarMedida();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    clicarAplicar();
+    expect(dialogo().querySelector('[role=alert]')?.textContent).toContain('não foi confirmada');
+    clicarAplicar();
+    expect(registrar).toHaveBeenCalledTimes(2);
+    expect(registrar.mock.calls[0][1].chaveOperacao).toBe(registrar.mock.calls[1][1].chaveOperacao);
+    expect(dialogo().querySelector('[role=status]')?.textContent).toContain('estantes foram liberadas');
+    expect(component.gruposInventario[0].encerrado).toBe(true);
+    expect(component.filtroEstado).toBe('todos');
   });
 });

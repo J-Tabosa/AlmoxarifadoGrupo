@@ -1,0 +1,40 @@
+@if (modoApi) {
+  <section class="panel ajustes-panel" [attr.aria-label]="tipo() === 'entrada' ? 'Entradas de ajuste do inventário' : 'Saídas de ajuste do inventário'">
+    <div class="panel-head">
+      <div>
+        <h2 class="panel-title">{{ tipo() === 'entrada' ? 'Entradas' : 'Saídas' }} de ajuste do inventário</h2>
+        <p>Movimentações recentes aplicadas como contramedida. Somente consulta.</p>
+      </div>
+      <div class="ajustes-actions">
+        <button type="button" class="btn small" (click)="carregar()" [disabled]="carregando">Atualizar ajustes</button>
+        <a class="btn small" routerLink="/historico">Abrir histórico completo</a>
+      </div>
+    </div>
+    @if (erro) {
+      <p class="error-text" role="alert">Não foi possível carregar os ajustes: {{ erro }}</p>
+    }
+    @if (carregando) {
+      <p class="empty-state" role="status">Carregando ajustes…</p>
+    } @else if (registros.length) {
+      <div class="table-scroller">
+        <table class="table">
+          <thead><tr><th>Contramedida</th><th>Data</th><th>Material</th><th>Quantidade</th><th>{{ tipo() === 'entrada' ? 'Destino' : 'Origem' }}</th><th>Responsável</th></tr></thead>
+          <tbody>
+            @for (a of registros; track a.idContramedida) {
+              <tr>
+                <td>#{{ a.idContramedida }} · Inventário #{{ a.idInventario }}</td>
+                <td>{{ a.dataRegistro | date:'dd/MM/yyyy HH:mm' }}</td>
+                <td>{{ a.descricaoItem }} (#{{ a.idItem }})</td>
+                <td>{{ a.quantidade }} {{ a.unidade }}</td>
+                <td>{{ a.endereco || ('Localização #' + a.idLocalizacao) }}</td>
+                <td>{{ a.responsavel }}</td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    } @else if (!erro) {
+      <p class="empty-state">Nenhuma movimentação de ajuste registrada neste sentido.</p>
+    }
+  </section>
+}
