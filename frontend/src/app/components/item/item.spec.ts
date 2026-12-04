@@ -3,20 +3,44 @@ import { of } from 'rxjs';
 import { DialogoService } from '../../core/dialogo.service';
 import { CategoriasService } from '../../services/categorias.service';
 import { ItensService } from '../../services/itens.service';
+import { Grupo, PlantaService, Posicao } from '../../services/planta';
+import { ItemModel } from '../../models/item.model';
 import { Item } from './item';
 
 describe('Cadastro de item (F2) – limites totais', () => {
   const catalogo = { idItem: 1, idCategoria: 2, descricaoItem: 'Papel', unidade: 'UN',
     statusIt: 'A', iMinimo: 10, iMaximo: 20 };
 
-  function montar() {
+  const estante = (id: number, descricao: string): Posicao =>
+    ({ idlocalizacao: id, descricao, r: 1, c: 1, blocked: false, review: false, contents: [] });
+  const grupos: Grupo[] = [
+    { key: 'principal', numero: 1, name: 'Principal', rows: 1, cols: 1, slots: [estante(2, 'Norte')], archived: [] },
+    { key: 'anexo', numero: 2, name: 'Anexo', rows: 1, cols: 1, slots: [estante(2, 'Sul')], archived: [] },
+  ];
+  const estoque = (sala: string, idEstante: number, idLocalizacao: number) => ({
+    idItem: 1, idLocalizacao, saldo: 1, eMinimo: 0, eMaximo: 10,
+    localizacao: { idLocalizacao, sala, idEstante, andar: '1', posicao: '1', statusL: 'A' },
+  });
+  const amostra: ItemModel[] = [
+    { ...catalogo, idItem: 1, descricaoItem: 'Papel', estoques: [estoque('2', 2, 24), estoque('1', 2, 15)] },
+    { ...catalogo, idItem: 2, idCategoria: 1, descricaoItem: 'Álcool', estoques: [estoque('1', 10, 30)] },
+    { ...catalogo, idItem: 3, descricaoItem: 'Envelope' },
+    { ...catalogo, idItem: 4, descricaoItem: 'Cola', estoques: [estoque('1', 2, 15)] },
+  ];
+
+  function montar(itens: ItemModel[] = [catalogo]) {
     const gravar = vi.fn(() => of(catalogo));
     const erro = vi.fn();
     TestBed.configureTestingModule({ imports: [Item], providers: [
       { provide: ItensService, useValue: {
-        listar: () => of([catalogo]), listarLocalizacoes: () => of([]), atualizar: gravar, criar: gravar,
+        listar: () => of(itens), listarLocalizacoes: () => of([]), atualizar: gravar, criar: gravar,
       } },
-      { provide: CategoriasService, useValue: { listar: () => of([{ idCategoria: 2, tipo: 'Papéis' }]) } },
+      { provide: CategoriasService, useValue: { listar: () => of([{ idCategoria: 2, tipo: 'Papéis' }, { idCategoria: 1, tipo: 'Limpeza' }]) } },
+      { provide: PlantaService, useValue: {
+        groups: grupos, plantaGerada: true, showBlocked: true,
+        situacao: () => 'good', carregarBanco: () => of(true),
+        grupoDoLocal: (l: { sala: string }) => grupos.find(g => g.numero === Number(l.sala)),
+      } },
       { provide: DialogoService, useValue: { erro, sucesso: vi.fn() } },
     ] });
     const fixture = TestBed.createComponent(Item);
@@ -42,5 +66,56 @@ describe('Cadastro de item (F2) – limites totais', () => {
     fixture.componentInstance.salvar();
     expect(gravar).not.toHaveBeenCalled();
     expect(erro).toHaveBeenCalledWith(expect.any(String), 'Limites totais inválidos');
+  });
+
+  it('combina descrição sem acentos, categoria exata e localização por grupo e estante', () => {
+    const { fixture } = montar(amostra);
+    const tela = fixture.componentInstance;
+    tela.pesquisaItens = 'alcool';
+    tela.campoPesquisa = 'descricao';
+    expect(tela.itensFiltrados.map(i => i.idItem)).toEqual([2]);
+    tela.pesquisaItens = 'papéis';
+    tela.campoPesquisa = 'todos';
+    tela.filtroCategoria = 2;
+    expect(tela.itensFiltrados.map(i => i.idItem)).toEqual([1, 3, 4]);
+    tela.estantesFiltradas = new Set(['anexo:2']);
+    expect(tela.itensFiltrados.map(i => i.idItem)).toEqual([1]);
+    tela.estantesFiltradas.add('principal:2');
+    expect(tela.itensFiltrados.map(i => i.idItem)).toEqual([1, 4]);
+    tela.filtroCategoria = 1;
+    expect(tela.itensFiltrados).toEqual([]);
+    tela.limparFiltros();
+    expect(tela.itensFiltrados).toHaveLength(4);
+  });
+
+  it('ordena pelos três cabeçalhos e mantém itens sem posição no fim', () => {
+    const { fixture } = montar(amostra);
+    const tela = fixture.componentInstance;
+    const ids = () => tela.itensFiltrados.map(i => i.idItem);
+    tela.selecionarOrdem('descricao');
+    expect(ids()).toEqual([2, 4, 3, 1]);
+    tela.selecionarOrdem('categoria');
+    expect(ids()).toEqual([2, 1, 3, 4]);
+    tela.selecionarOrdem('localizacao');
+    expect(ids()).toEqual([1, 4, 2, 3]);
+    tela.selecionarOrdem('localizacao');
+    expect(ids()).toEqual([2, 1, 4, 3]);
+    expect(tela.itens.map(i => i.idItem)).toEqual([1, 2, 3, 4]);
+  });
+
+  it('só aplica escolhas da planta após confirmar o modal', () => {
+    const { fixture } = montar(amostra);
+    const tela = fixture.componentInstance;
+    const dialog = fixture.nativeElement.querySelector('dialog') as HTMLDialogElement;
+    dialog.showModal = vi.fn();
+    dialog.close = vi.fn();
+    tela.abrirFiltroEstantes();
+    tela.alternarEstante(grupos[0], grupos[0].slots[0]);
+    tela.fecharFiltroEstantes(false);
+    expect(tela.estantesFiltradas.size).toBe(0);
+    tela.abrirFiltroEstantes();
+    tela.alternarEstante(grupos[1], grupos[1].slots[0]);
+    tela.fecharFiltroEstantes(true);
+    expect(tela.itensFiltrados.map(i => i.idItem)).toEqual([1]);
   });
 });

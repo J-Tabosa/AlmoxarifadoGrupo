@@ -1,6 +1,7 @@
-import { rotuloLocal } from '../../core/endereco-planta';
+import { decodificarLocal, rotuloLocal } from '../../core/endereco-planta';
 import { finalize } from 'rxjs';
-import { ChangeDetectorRef, Component, HostListener, OnInit, inject } from '@angular/core';
+import { ChangeDetectorRef, Component, DestroyRef, ElementRef, HostListener, OnInit, ViewChild, inject } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { mensagemErro } from '../../core/app-error';
 import { DialogoService } from '../../core/dialogo.service';
@@ -10,6 +11,11 @@ import { ItemModel, ItemPayload, UnidadeItem } from '../../models/item.model';
 import { LocalizacaoModel } from '../../models/localizacao.model';
 import { CategoriasService } from '../../services/categorias.service';
 import { ItensService } from '../../services/itens.service';
+import { Grupo, PlantaService, Posicao } from '../../services/planta';
+
+type OrdemItens = 'id' | 'descricao' | 'categoria' | 'localizacao';
+const colacao = new Intl.Collator('pt-BR', { numeric: true, sensitivity: 'base' });
+const chaveEstante = (grupo: Grupo, estante: number) => grupo.key + ':' + estante;
 
 interface EstoqueLinhaForm {
   idLocalizacao: number | null;
@@ -22,7 +28,7 @@ interface EstoqueLinhaForm {
   selector: 'app-item',
   standalone: true,
   imports: [FormsModule],
-  styleUrl: './item.css',
+  styleUrls: ['./item.css', './item-list.css'],
   templateUrl: './item.html',
 })
 export class Item implements OnInit {
@@ -31,6 +37,18 @@ export class Item implements OnInit {
   categorias: CategoriaModel[] = [];
   localizacoes: LocalizacaoModel[] = [];
   pesquisaItens = '';
+  campoPesquisa: 'todos' | 'descricao' = 'todos';
+  filtroCategoria: number | null = null;
+  ordemItens: OrdemItens = 'id';
+  ordemAscendente = true;
+  estantesFiltradas = new Set<string>();
+  selecaoMapa = new Set<string>();
+  grupoMapaKey = '';
+  carregandoMapa = false;
+  private readonly destroyRef = inject(DestroyRef);
+  readonly planta = inject(PlantaService);
+  @ViewChild('mapaFiltro', { static: true }) private mapaFiltro!: ElementRef<HTMLDialogElement>;
+  @ViewChild('listaItens', { static: true }) private listaItens!: ElementRef<HTMLDivElement>;
   novaCategoria = '';
   criandoCategoria = false;
   criarCategoria(): void {
@@ -99,34 +117,135 @@ export class Item implements OnInit {
     });
   }
 
+  get categoriasOrdenadas(): CategoriaModel[] {
+    return [...this.categorias].sort((a, b) => colacao.compare(a.tipo, b.tipo));
+  }
+
+  get temFiltros(): boolean {
+    return !!(this.pesquisaItens.trim() || this.filtroCategoria !== null || this.estantesFiltradas.size);
+  }
+
   get itensFiltrados(): ItemModel[] {
     const termo = this.normalizar(this.pesquisaItens);
-    if (!termo) return this.itens;
+    const locaisPorId = new Map(this.localizacoes.map(l => [l.idLocalizacao, l]));
+    const candidatos = this.itens.filter(item => this.filtroCategoria === null || item.idCategoria === this.filtroCategoria);
+    const linhas = candidatos.map(item => {
+      const locais = (item.estoques ?? []).map(e => {
+        const local = e.localizacao ?? locaisPorId.get(e.idLocalizacao);
+        return local ? decodificarLocal(local) : null;
+      });
+      return { item, locais };
+    }).filter(({ item, locais }) => {
+      if (this.estantesFiltradas.size && !locais.some(local => {
+        if (local?.idEstante == null) return false;
+        const grupo = this.planta.grupoDoLocal(local);
+        return grupo !== undefined && this.estantesFiltradas.has(chaveEstante(grupo, local.idEstante));
+      })) return false;
+      if (!termo) return true;
 
-    return this.itens.filter((item) => {
-      const localizacoes = (item.estoques || [])
-        .map((estoque) => {
-          const local = estoque.localizacao;
-          return [
-            estoque.idLocalizacao,
-            local?.idLocalizacao,
-            local?.sala,
-            local?.andar,
-            local?.posicao,
-          ].join(' ');
-        })
-        .join(' ');
-
-      const atributos = [
-        item.idItem,
-        item.descricaoItem,
-        item.categoria?.tipo,
-        item.unidade,
-        item.statusIt,
-        localizacoes,
+      const campos = this.campoPesquisa === 'descricao' ? [item.descricaoItem] : [
+        item.idItem, item.descricaoItem, this.categoriaItem(item), item.unidade, item.statusIt,
+        ...(item.estoques ?? []).map(e => e.idLocalizacao),
+        ...locais.flatMap(l => l ? [l.sala, l.andar, l.posicao, l.idEstante, rotuloLocal(l)] : []),
       ];
-      return atributos.some((valor) => this.normalizar(String(valor ?? '')).includes(termo));
+      return campos.some(valor => this.normalizar(String(valor ?? '')).includes(termo));
     });
+
+    const direcao = this.ordemAscendente ? 1 : -1;
+    const chaveLocal = (locais: (LocalizacaoModel | null)[]) =>
+      locais.flatMap(l => l ? [[l.sala, l.idEstante ?? '', l.prateleira ?? l.andar,
+        l.posicaoInterna ?? l.posicao].join(' / ')] : []).sort(colacao.compare)[0];
+    return linhas.map(linha => ({
+      item: linha.item,
+      local: this.ordemItens === 'localizacao' ? chaveLocal(linha.locais) : undefined,
+    })).sort((a, b) => {
+      let ordem = a.item.idItem - b.item.idItem;
+      if (this.ordemItens === 'descricao') ordem = colacao.compare(a.item.descricaoItem, b.item.descricaoItem);
+      if (this.ordemItens === 'categoria') ordem = colacao.compare(this.categoriaItem(a.item), this.categoriaItem(b.item));
+      if (this.ordemItens === 'localizacao') {
+        // Itens sem endereço ficam no fim, mesmo na ordem decrescente.
+        if (!a.local || !b.local) return Number(!a.local) - Number(!b.local) || a.item.idItem - b.item.idItem;
+        ordem = colacao.compare(a.local, b.local);
+      }
+      return direcao * ordem || a.item.idItem - b.item.idItem;
+    }).map(linha => linha.item);
+  }
+
+  categoriaItem(item: ItemModel): string {
+    return item.categoria?.tipo || this.categorias.find(c => c.idCategoria === item.idCategoria)?.tipo ||
+      'Categoria #' + item.idCategoria;
+  }
+
+  selecionarOrdem(ordem: OrdemItens): void {
+    this.ordemAscendente = this.ordemItens === ordem ? !this.ordemAscendente : true;
+    this.ordemItens = ordem;
+    this.voltarInicioLista();
+  }
+
+  estadoOrdem(ordem: OrdemItens): 'ascending' | 'descending' | null {
+    return this.ordemItens === ordem ? (this.ordemAscendente ? 'ascending' : 'descending') : null;
+  }
+
+  indicadorOrdem(ordem: OrdemItens): string {
+    return this.ordemItens === ordem ? (this.ordemAscendente ? '↑' : '↓') : '↕';
+  }
+
+  voltarInicioLista(): void {
+    if (this.listaItens) this.listaItens.nativeElement.scrollTop = 0;
+  }
+
+  limparFiltros(): void {
+    this.pesquisaItens = '';
+    this.campoPesquisa = 'todos';
+    this.filtroCategoria = null;
+    this.estantesFiltradas = new Set();
+    this.voltarInicioLista();
+  }
+
+  get grupoMapa(): Grupo | undefined {
+    return this.planta.groups.find(g => g.key === this.grupoMapaKey) ?? this.planta.groups[0];
+  }
+
+  abrirFiltroEstantes(): void {
+    const dialog = this.mapaFiltro.nativeElement;
+    if (dialog.open || this.carregandoMapa) return;
+    this.selecaoMapa = new Set(this.estantesFiltradas);
+    this.carregandoMapa = true;
+    dialog.showModal();
+    this.planta.carregarBanco().pipe(takeUntilDestroyed(this.destroyRef), finalize(() => {
+      this.carregandoMapa = false;
+      this.cdr.markForCheck();
+    })).subscribe(() => {
+      this.grupoMapaKey = this.grupoMapa?.key ?? '';
+      // Não manter um filtro para estantes que sumiram ou viraram corredores.
+      if (this.planta.plantaGerada) {
+        const disponiveis = new Set(this.planta.groups.flatMap(g =>
+          g.slots.filter(e => !e.blocked).map(e => chaveEstante(g, e.idlocalizacao))));
+        this.selecaoMapa = new Set([...this.selecaoMapa].filter(k => disponiveis.has(k)));
+      }
+    });
+  }
+
+  nomeEstante(g: Grupo, e: Posicao): string {
+    return e.descricao?.trim() || String(this.planta.numeroVisual(g, e));
+  }
+
+  estanteSelecionada(g: Grupo, e: Posicao): boolean {
+    return this.selecaoMapa.has(chaveEstante(g, e.idlocalizacao));
+  }
+
+  alternarEstante(g: Grupo, e: Posicao): void {
+    if (e.blocked) return;
+    const chave = chaveEstante(g, e.idlocalizacao);
+    if (!this.selecaoMapa.delete(chave)) this.selecaoMapa.add(chave);
+  }
+
+  fecharFiltroEstantes(aplicar: boolean): void {
+    if (aplicar) {
+      this.estantesFiltradas = new Set(this.selecaoMapa);
+      this.voltarInicioLista();
+    }
+    this.mapaFiltro.nativeElement.close();
   }
 
   private normalizar(valor: string): string {

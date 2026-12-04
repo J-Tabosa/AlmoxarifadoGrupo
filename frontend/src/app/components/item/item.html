@@ -15,54 +15,92 @@
       </div>
     </div>
 
-    <div class="consultation-search-wrap">
-      <label class="consultation-search" for="pesquisa-itens">
-        <span aria-hidden="true">⌕</span>
-        <input
-          id="pesquisa-itens"
-          name="pesquisaItens"
-          type="search"
-          [(ngModel)]="pesquisaItens"
-          placeholder="Pesquisar por ID, descrição, categoria ou localização do item..."
-        />
-      </label>
+    <div class="consultation-search-wrap items-filters">
+      <div class="field item-search-scope">
+        <label for="campo-pesquisa-itens">Pesquisar em</label>
+        <select id="campo-pesquisa-itens" [(ngModel)]="campoPesquisa" (ngModelChange)="voltarInicioLista()">
+          <option value="todos">Todos os campos</option>
+          <option value="descricao">Descrição</option>
+        </select>
+      </div>
+      <div class="field item-search-field">
+        <label for="pesquisa-itens">Pesquisar itens</label>
+        <label class="consultation-search" for="pesquisa-itens">
+          <span aria-hidden="true">⌕</span>
+          <input id="pesquisa-itens" name="pesquisaItens" type="search"
+                 [(ngModel)]="pesquisaItens" (ngModelChange)="voltarInicioLista()"
+                 [placeholder]="campoPesquisa === 'descricao' ? 'Descreva o item…' : 'ID, descrição, categoria ou localização…'" />
+        </label>
+      </div>
+      <div class="field item-category-filter">
+        <label for="filtro-categoria-itens">Categoria</label>
+        <select id="filtro-categoria-itens" [(ngModel)]="filtroCategoria" (ngModelChange)="voltarInicioLista()">
+          <option [ngValue]="null">Todas as categorias</option>
+          @for (c of categoriasOrdenadas; track c.idCategoria) {
+            <option [ngValue]="c.idCategoria">{{ c.tipo }}</option>
+          }
+        </select>
+      </div>
+      <button class="btn" type="button" aria-haspopup="dialog" (click)="abrirFiltroEstantes()"
+              [class.primary]="estantesFiltradas.size > 0">
+        Localização{{ estantesFiltradas.size ? ' · ' + estantesFiltradas.size + ' estante(s)' : ' · Escolher estantes' }}
+      </button>
+      <button class="btn" type="button" (click)="limparFiltros()" [disabled]="!temFiltros">Limpar filtros</button>
     </div>
 
     @if (carregando) {
-      <p class="empty-state">Consultando itens…</p>
+      <p class="empty-state" role="status">Consultando itens…</p>
     }
 
-    <div class="list-scroll-shell" [class.has-overflow]="itensFiltrados.length > 5">
-      <div class="table-scroller consultation-list-viewport">
+    @let filtrados = itensFiltrados;
+    <div class="list-scroll-shell">
+      <div #listaItens class="table-scroller consultation-list-viewport" role="region"
+           aria-label="Lista de itens cadastrados" tabindex="0">
         <table class="table items-table consultation-table">
           <thead>
             <tr>
-              <th>ID</th>
-              <th>Descrição</th>
-              <th>Categoria</th>
+              <th scope="col" [attr.aria-sort]="estadoOrdem('id')">
+                <button class="item-column-sort" type="button" (click)="selecionarOrdem('id')">
+                  ID <span aria-hidden="true">{{ indicadorOrdem('id') }}</span>
+                </button>
+              </th>
+              <th scope="col" [attr.aria-sort]="estadoOrdem('descricao')">
+                <button class="item-column-sort" type="button" (click)="selecionarOrdem('descricao')">
+                  Descrição <span aria-hidden="true">{{ indicadorOrdem('descricao') }}</span>
+                </button>
+              </th>
+              <th scope="col" [attr.aria-sort]="estadoOrdem('categoria')">
+                <button class="item-column-sort" type="button" (click)="selecionarOrdem('categoria')">
+                  Categoria <span aria-hidden="true">{{ indicadorOrdem('categoria') }}</span>
+                </button>
+              </th>
               <th>Unidade</th>
-              <th>Localização</th>
-              <th class="numeric">Saldo total</th>
-              <th>Situação</th>
+              <th scope="col" [attr.aria-sort]="estadoOrdem('localizacao')">
+                <button class="item-column-sort" type="button" (click)="selecionarOrdem('localizacao')">
+                  Localização <span aria-hidden="true">{{ indicadorOrdem('localizacao') }}</span>
+                </button>
+              </th>
+              <th class="numeric centered">Saldo total</th>
+              <th class="centered">Situação</th>
               <th class="actions-column">Ações</th>
             </tr>
           </thead>
           <tbody>
-            @for (item of itensFiltrados; track item.idItem) {
+            @for (item of filtrados; track item.idItem) {
               <tr>
                 <td class="code">{{ item.idItem }}</td>
                 <td>
                   <strong>{{ item.descricaoItem }}</strong>
                 </td>
-                <td>{{ item.categoria?.tipo || 'Categoria #' + item.idCategoria }}</td>
+                <td>{{ categoriaItem(item) }}</td>
                 <td>{{ item.unidade }}</td>
                 <td>{{ localizacaoItem(item) }}</td>
-                <td class="numeric">{{ saldoItem(item) }}
+                <td class="numeric centered">{{ saldoItem(item) }}
                   @if (item.iMinimo || item.iMaximo) {
                     <small class="table-subline">Mín.: {{ item.iMinimo || '—' }} · Máx.: {{ item.iMaximo || '—' }}</small>
                   }
                 </td>
-                <td>
+                <td class="centered">
                   <span
                     class="tag"
                     [class.ok]="item.statusIt === 'A'"
@@ -71,32 +109,33 @@
                     {{ item.statusIt === 'A' ? 'Ativo' : 'Inativo' }}
                   </span>
                 </td>
-                <td class="row-actions item-row-actions">
-                  <button
-                    class="item-action-btn edit"
-                    type="button"
-                    (click)="abrirModalEdicao(item)"
-                    [attr.aria-label]="'Editar ' + item.descricaoItem"
-                  >
-                    Editar
-                  </button>
-                  <button
-                    class="item-action-btn delete"
-                    type="button"
-                    (click)="excluir(item)"
-                    [attr.aria-label]="'Excluir ' + item.descricaoItem"
-                  >
-                    Excluir
-                  </button>
+                <td class="row-actions item-actions-cell">
+                  <div class="item-row-actions">
+                    <button
+                      class="item-action-btn edit"
+                      type="button"
+                      (click)="abrirModalEdicao(item)"
+                      [attr.aria-label]="'Editar ' + item.descricaoItem"
+                    >
+                      Editar
+                    </button>
+                    <button
+                      class="item-action-btn delete"
+                      type="button"
+                      (click)="excluir(item)"
+                      [attr.aria-label]="'Excluir ' + item.descricaoItem"
+                    >
+                      Excluir
+                    </button>
+                  </div>
                 </td>
               </tr>
             } @empty {
               <tr>
                 <td colspan="8" class="empty-state">
                   {{
-                    pesquisaItens
-                      ? 'Nenhum item corresponde à pesquisa.'
-                      : 'Nenhum item cadastrado.'
+                    carregando ? 'Aguarde a consulta…'
+                      : temFiltros ? 'Nenhum item corresponde aos filtros.' : 'Nenhum item cadastrado.'
                   }}
                 </td>
               </tr>
@@ -106,11 +145,64 @@
       </div>
     </div>
     <div class="table-foot consultation-table-foot">
-      <span>{{ itensFiltrados.length }} de {{ itens.length }} item(ns)</span>
+      <span aria-live="polite">{{ filtrados.length }} de {{ itens.length }} item(ns)</span>
       <span>O saldo é atualizado pelas movimentações de estoque.</span>
     </div>
   </section>
 </div>
+
+<dialog #mapaFiltro class="item-map-dialog" aria-labelledby="item-map-title">
+  <header class="dialog-head">
+    <span id="item-map-title">Filtrar itens por estante</span>
+    <button type="button" (click)="fecharFiltroEstantes(false)" aria-label="Fechar mapa">×</button>
+  </header>
+  <div class="dialog-body">
+    @if (carregandoMapa) {
+      <p class="note" role="status">Carregando o mapa…</p>
+    } @else if (planta.erroBanco) {
+      <p class="note" role="alert">{{ planta.erroBanco }}</p>
+    } @else if (!planta.plantaGerada || !grupoMapa) {
+      <p class="note">Gere o layout no Painel para escolher estantes.</p>
+    } @else if (grupoMapa; as grupo) {
+      <p class="hint">Selecione uma ou mais estantes. A lista mostra itens vinculados a pelo menos uma delas.</p>
+      <div class="field item-map-group">
+        <label for="item-map-group">Grupo do mapa</label>
+        <select id="item-map-group" [(ngModel)]="grupoMapaKey">
+          @for (g of planta.groups; track g.key) {
+            <option [value]="g.key">{{ g.name }}</option>
+          }
+        </select>
+      </div>
+      <div class="item-map-viewport" role="region" aria-label="Mapa das estantes" tabindex="0">
+        <div class="item-map-grid" [style.grid-template-columns]="'repeat(' + grupo.cols + ', 90px)'"
+             [style.grid-template-rows]="'repeat(' + grupo.rows + ', 60px)'">
+          @for (e of grupo.slots; track e.idlocalizacao) {
+            @if (!e.blocked) {
+              <button type="button" [class]="'address-tile item-map-tile ' + planta.situacao(e)"
+                      [class.chosen]="estanteSelecionada(grupo, e)"
+                      [style.grid-row]="e.r" [style.grid-column]="e.c"
+                      [attr.aria-label]="'Estante ' + nomeEstante(grupo, e) + ', ID ' + e.idlocalizacao"
+                      [attr.aria-pressed]="estanteSelecionada(grupo, e)"
+                      (click)="alternarEstante(grupo, e)">
+                <span class="tile-position">{{ nomeEstante(grupo, e) }}</span>
+                <small>{{ estanteSelecionada(grupo, e) ? '✓ Selecionada' : '#' + e.idlocalizacao }}</small>
+              </button>
+            } @else if (planta.showBlocked) {
+              <div class="address-tile masked item-map-tile" [style.grid-row]="e.r" [style.grid-column]="e.c">Vazio</div>
+            }
+          }
+        </div>
+      </div>
+    }
+  </div>
+  <footer class="dialog-actions">
+    <span aria-live="polite">{{ selecaoMapa.size }} estante(s) selecionada(s)</span>
+    <button type="button" class="btn" (click)="selecaoMapa.clear()" [disabled]="!selecaoMapa.size || carregandoMapa">Limpar seleção</button>
+    <button type="button" class="btn" (click)="fecharFiltroEstantes(false)">Cancelar</button>
+    <button type="button" class="btn primary" [disabled]="carregandoMapa || !!planta.erroBanco"
+            (click)="fecharFiltroEstantes(true)">Aplicar filtro</button>
+  </footer>
+</dialog>
 
 <!-- Modal de cadastro/edição de item -->
 @if (modalAberto) {
