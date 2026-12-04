@@ -48,22 +48,29 @@ public class AlertasController : ControllerBase
             { a.Saldo = e.Saldo; a.Minimo = e.EMinimo; a.Maximo = e.EMaximo; a.MotivoEncerramento = "Saldo igual ou superior ao mínimo."; }
             else a.MotivoEncerramento = "Vínculo inativo, removido ou sem mínimo configurado.";
         }
-        var inventarios = await db.Inventarios.AsNoTracking().Where(i => i.StatusI == "F" && i.DatahoraFim != null)
-            .Include(i => i.Divergencia).ToListAsync();
-        foreach (var i in inventarios)
-        foreach (var d in i.Divergencia)
+        // Só importa divergências históricas que ainda não possuem alerta.
+        // Inventários recém-encerrados já foram gravados pela rotina de contagem.
+        var pendenciasLegadas = await (from i in db.Inventarios.AsNoTracking()
+            where i.StatusI == "F" && i.DatahoraFim != null
+            from d in i.Divergencia
+            where !db.Alertas.Any(a => a.IdInventario == i.Idinventario &&
+                a.IdDivergencia == d.IdDivergencia && a.Tipo == "divergencia_inventario")
+            select new { i.Idinventario, i.DatahoraFim, d.IdDivergencia, d.Iditem,
+                d.Idlocalizacao, d.SaldoFisico, d.SaldoSistema, d.Descricao }).ToListAsync();
+        var chavesExistentes = alertas.Select(a => a.Chave).ToHashSet();
+        foreach (var d in pendenciasLegadas)
         {
-            var chave = $"inventario:{i.Idinventario}:{d.IdDivergencia}";
-            if (alertas.Any(a => a.Chave == chave)) continue;
+            var chave = $"inventario:{d.Idinventario}:{d.IdDivergencia}";
+            if (!chavesExistentes.Add(chave)) continue;
             var e = estoques.FirstOrDefault(e => e.Iditem == d.Iditem && e.Idlocalizacao == d.Idlocalizacao);
             if (e == null) continue;
             // Registros antigos sem saldo de referência não recebem diferença inventada.
             long? diferenca = d.SaldoSistema.HasValue ? (long)d.SaldoFisico - d.SaldoSistema.Value : null;
-            var a = new AlertaBanco { Chave = chave, Tipo = "divergencia_inventario", Estado = "aberto", DetectadoEm = i.DatahoraFim!.Value,
+            var a = new AlertaBanco { Chave = chave, Tipo = "divergencia_inventario", Estado = "aberto", DetectadoEm = d.DatahoraFim!.Value,
                 Gravidade = diferenca < 0 ? "critico" : "atencao",
                 Titulo = diferenca == null ? "Divergência histórica" : diferenca < 0 ? "Falta identificada no inventário" : "Sobra identificada no inventário",
-                Descricao = e.Item.DescricaoItem + " · Inventário #" + i.Idinventario, IdItem = d.Iditem, IdLocalizacao = d.Idlocalizacao,
-                Endereco = Endereco(e.Localizacao), Unidade = e.Item.Unidade, IdInventario = i.Idinventario, IdDivergencia = d.IdDivergencia,
+                Descricao = e.Item.DescricaoItem + " · Inventário #" + d.Idinventario, IdItem = d.Iditem, IdLocalizacao = d.Idlocalizacao,
+                Endereco = Endereco(e.Localizacao), Unidade = e.Item.Unidade, IdInventario = d.Idinventario, IdDivergencia = d.IdDivergencia,
                 SaldoSistema = d.SaldoSistema, QuantidadeContada = d.SaldoFisico, Diferenca = diferenca, ObservacaoInventario = d.Descricao };
             alertas.Add(a); db.Alertas.Add(a);
         }
@@ -120,15 +127,30 @@ public class AlertasController : ControllerBase
         return Ok(rows);
     }
 
+    // Consulta somente leitura: a tela ainda consegue mostrar ocorrências e
+    // contramedidas persistidas mesmo quando uma sincronização não termina.
+    [HttpGet]
+    public Task<IActionResult> ListarSalvos() => LerAlertasSalvos();
+
+    private async Task<IActionResult> LerAlertasSalvos() =>
+        await Resposta(await ConsultarAlertas().AsNoTracking().ToListAsync());
+
     [HttpPost("sincronizar")]
     public async Task<IActionResult> Listar()
     {
-        await using var tx = await db.Database.BeginTransactionAsync(IsolationLevel.Serializable);
-        var a = await Sincronizar();
-        await db.SaveChangesAsync();
-        var resposta = await Resposta(a);
-        await tx.CommitAsync();
-        return resposta;
+        try
+        {
+            await using var tx = await db.Database.BeginTransactionAsync(IsolationLevel.Serializable);
+            var alertas = await Sincronizar();
+            await db.SaveChangesAsync();
+            var resposta = await Resposta(alertas);
+            await tx.CommitAsync();
+            return resposta;
+        }
+        catch (Exception erro) when (CodigoMySql(erro) is 1205 or 1213)
+        {
+            return Conflict("O estoque está sendo atualizado por outra operação. Tente atualizar os alertas novamente.");
+        }
     }
     // Prepara também o retorno antes do commit. Se a consulta que monta a
     // resposta falhar, o ajuste e a liberação não ficam confirmados sem recibo.

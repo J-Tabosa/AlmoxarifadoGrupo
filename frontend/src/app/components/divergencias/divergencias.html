@@ -5,23 +5,24 @@
     <button type="button" class="btn" (click)="carregar()" [disabled]="carregando">Atualizar alertas</button>
   </div>
   <div class="panel-pad alerts-overview">
-    <div class="alert-metric"><small>ALERTAS ABERTOS</small><strong>{{ abertos.length }}</strong></div>
-    <div class="alert-metric critical"><small>CRÍTICOS</small><strong>{{ criticos }}</strong></div>
-    <div class="alert-metric"><small>COM CONTRAMEDIDAS</small><strong>{{ comContramedida }}</strong></div>
-    <div class="alert-metric resolved"><small>ENCERRADOS</small><strong>{{ resolvidos }}</strong></div>
+    <div class="alert-metric"><small>ALERTAS ABERTOS</small><strong>{{ dadosCarregados ? abertos.length : '—' }}</strong></div>
+    <div class="alert-metric critical"><small>CRÍTICOS</small><strong>{{ dadosCarregados ? criticos : '—' }}</strong></div>
+    <div class="alert-metric"><small>COM CONTRAMEDIDAS</small><strong>{{ dadosCarregados ? comContramedida : '—' }}</strong></div>
+    <div class="alert-metric resolved"><small>ENCERRADOS</small><strong>{{ dadosCarregados ? resolvidos : '—' }}</strong></div>
   </div>
   <div class="alert-categories">
-    <button type="button" [class.active]="filtroTipo === 'todos'" (click)="filtrar('todos')">Todos <b>{{ abertos.length }}</b></button>
-    <button type="button" [class.active]="filtroTipo === 'estoque_minimo'" (click)="filtrar('estoque_minimo')">Estoque mínimo <b>{{ contar('estoque_minimo') }}</b></button>
+    <button type="button" [class.active]="filtroTipo === 'todos'" (click)="filtrar('todos')">Todos <b>{{ dadosCarregados ? abertos.length : '—' }}</b></button>
+    <button type="button" [class.active]="filtroTipo === 'estoque_minimo'" (click)="filtrar('estoque_minimo')">Estoque mínimo <b>{{ dadosCarregados ? contar('estoque_minimo') : '—' }}</b></button>
     <button type="button" [class.active]="filtroTipo === 'divergencia_entrada'" (click)="filtrar('divergencia_entrada')">Entradas divergentes <small>Causa ainda não classificada</small></button>
     <button type="button" [class.active]="filtroTipo === 'divergencia_saida'" (click)="filtrar('divergencia_saida')">Saídas divergentes <small>Causa ainda não classificada</small></button>
-    <button type="button" [class.active]="filtroTipo === 'divergencia_inventario'" (click)="filtrar('divergencia_inventario')">Inventário <b>{{ contar('divergencia_inventario') }}</b></button>
+    <button type="button" [class.active]="filtroTipo === 'divergencia_inventario'" (click)="filtrar('divergencia_inventario')">Inventário <b>{{ dadosCarregados ? contar('divergencia_inventario') : '—' }}</b></button>
   </div>
   <div class="panel-pad alert-filters">
     <div class="field"><label for="alertSearch">Pesquisar alerta</label><input id="alertSearch" type="search" [(ngModel)]="pesquisa" placeholder="ID, item ou endereço..."></div>
     <div class="field"><label for="alertState">Situação</label><select id="alertState" [(ngModel)]="filtroEstado"><option value="aberto">Abertos</option><option value="resolvido">Encerrados</option><option value="todos">Todos</option></select></div>
     <div class="field"><label for="alertSeverity">Gravidade</label><select id="alertSeverity" [(ngModel)]="filtroGravidade"><option value="todas">Todas</option><option value="critico">Crítico</option><option value="atencao">Atenção</option></select></div>
   </div>
+  @if (avisoAtualizacao) { <p class="alerts-error" role="alert">{{ avisoAtualizacao }}</p> }
   @if (erro && !selecionado) { <p class="alerts-error" role="alert">{{ erro }}</p> }
   @if (carregando) { <p class="empty-state">Verificando os saldos…</p> }
   <ng-template #tabelaAlertas let-ocorrencias let-nome="nome">
@@ -78,7 +79,7 @@
               @if (filtroTipo === 'divergencia_entrada' || filtroTipo === 'divergencia_saida') {
                 Ainda não há classificação da causa em movimentações específicas. Consulte as divergências do inventário.
               } @else if (carregando) { Consultando… }
-              @else { Nenhum alerta corresponde aos filtros. }
+              @else { {{ dadosCarregados ? 'Nenhum alerta corresponde aos filtros.' : 'A lista de alertas ainda não pôde ser carregada.' }} }
             </td></tr>
           }
         </tbody>
@@ -106,9 +107,9 @@
       }
     </section>
   } @else if (filtroTipo === 'divergencia_inventario' && !carregando) {
-    <p class="empty-state">Nenhuma divergência de inventário corresponde aos filtros.</p>
+    <p class="empty-state">{{ dadosCarregados ? 'Nenhuma divergência de inventário corresponde aos filtros.' : 'A lista de inventários ainda não pôde ser carregada.' }}</p>
   }
-  <div class="table-foot alerts-foot"><span>{{ quantidadeExibida }} alerta(s) encontrado(s)</span><span>Detecção ao consultar ou atualizar esta tela.</span></div>
+  <div class="table-foot alerts-foot"><span>{{ dadosCarregados ? quantidadeExibida + ' alerta(s) encontrado(s)' : 'Total indisponível' }}</span><span>Detecção ao consultar ou atualizar esta tela.</span></div>
 </section>
 
 @if (selecionado; as a) {
