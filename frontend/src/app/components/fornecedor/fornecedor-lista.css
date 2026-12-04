@@ -99,51 +99,6 @@
   background: var(--paper);
 }
 
-.consultation-search-wrap {
-  padding: 10px 13px 9px;
-  background: var(--paper);
-}
-
-.consultation-search {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  min-height: 38px;
-  padding: 0 10px;
-  border: 1px solid var(--line);
-  background: var(--field);
-  color: var(--muted);
-}
-
-.consultation-search:focus-within {
-  border-color: var(--blue);
-  box-shadow: 0 0 0 2px var(--focus);
-}
-
-.consultation-search > span {
-  flex: 0 0 auto;
-  font-size: 22px;
-  line-height: 1;
-}
-
-.consultation-search input {
-  width: 100%;
-  min-width: 0;
-  height: 36px;
-  padding: 0;
-  border: 0;
-  outline: 0;
-  background: transparent;
-  color: var(--ink);
-  font-size: 12px;
-  box-shadow: none;
-}
-
-.consultation-search input:focus {
-  outline: 0;
-  box-shadow: none;
-}
-
 .list-scroll-shell {
   position: relative;
   min-width: 0;
@@ -214,18 +169,6 @@
 }
 .suppliers-panel > :not(.list-scroll-shell) { flex-shrink: 0; }
 .suppliers-table .supplier-centered { text-align: center; }
-.supplier-filters {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: end;
-  gap: 8px;
-}
-.supplier-filters .field { min-width: 0; margin: 0; }
-.supplier-search-field { flex: 2 1 230px; }
-.supplier-status-filter { flex: 1 1 165px; }
-.supplier-search-scope { flex: 0 1 170px; }
-.supplier-filters select, .supplier-filters .btn { min-height: 38px; }
-.supplier-filters select { width: 100%; }
 .supplier-column-sort {
   display: inline-flex;
   align-items: center;
@@ -242,8 +185,5 @@
 .supplier-column-sort span { font-size: 12px; line-height: 1; }
 
 @media (max-width: 620px) {
-  .supplier-search-scope, .supplier-status-filter { flex: 1 1 125px; }
-  .supplier-search-field { flex-basis: 100%; order: -1; }
-  .supplier-filters { padding-block: 6px; gap: 6px; }
   .suppliers-panel .consultation-table-foot > span:last-child { display: none; }
 }
