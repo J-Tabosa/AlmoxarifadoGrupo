@@ -20,38 +20,83 @@
       </div>
     </div>
 
-    <div class="consultation-search-wrap">
-      <label class="consultation-search" for="pesquisa-fornecedores">
-        <span aria-hidden="true">⌕</span>
-        <input
-          id="pesquisa-fornecedores"
-          name="pesquisaFornecedores"
-          type="search"
-          [(ngModel)]="pesquisaFornecedores"
-          [placeholder]="modoApi ? 'Pesquisar por nome ou CNPJ...' : 'Pesquisar por nome fantasia, razão social ou CNPJ...'"
-        />
-      </label>
+    <div class="consultation-search-wrap supplier-filters">
+      <div class="field supplier-search-scope">
+        <label for="campo-pesquisa-fornecedores">Pesquisar em</label>
+        <select id="campo-pesquisa-fornecedores" [(ngModel)]="campoBusca" (ngModelChange)="voltarInicioLista()">
+          <option value="todos">Todos os campos</option>
+          <option value="nome">{{ modoApi ? 'Nome fantasia' : 'Nome fantasia ou razão social' }}</option>
+          <option value="cnpj">CNPJ</option>
+          <option value="municipio">Município / UF</option>
+        </select>
+      </div>
+      <div class="field supplier-search-field">
+        <label for="pesquisa-fornecedores">Pesquisar fornecedores</label>
+        <div class="consultation-search">
+          <span aria-hidden="true">⌕</span>
+          <input id="pesquisa-fornecedores" type="search" [(ngModel)]="pesquisaFornecedores"
+                 (ngModelChange)="voltarInicioLista()" placeholder="Nome, CNPJ, município ou UF…" />
+        </div>
+      </div>
+      <div class="field supplier-status-filter">
+        <label for="filtro-situacao-fornecedor">Situação</label>
+        <select id="filtro-situacao-fornecedor" [(ngModel)]="filtroSituacao" (ngModelChange)="voltarInicioLista()">
+          <option value="">Todas as situações</option>
+          <option value="A">Ativos</option>
+          <option value="I">Inativos</option>
+        </select>
+      </div>
+      <button class="btn" type="button" (click)="limparFiltros()" [disabled]="!temFiltros">Limpar filtros</button>
     </div>
 
     @if (carregandoFornecedores) {
-      <p class="empty-state">Consultando fornecedores…</p>
+      <p class="empty-state" role="status">Consultando fornecedores…</p>
     }
 
-    <div class="list-scroll-shell" [class.has-overflow]="fornecedoresFiltrados.length > 5">
-      <div class="table-scroller consultation-list-viewport">
+    @let filtrados = fornecedoresFiltrados;
+    <div class="list-scroll-shell">
+      <div #listaFornecedores class="table-scroller consultation-list-viewport" role="region"
+           aria-label="Lista de fornecedores cadastrados" tabindex="0">
         <table class="table suppliers-table consultation-table">
           <thead>
             <tr>
-              <th>ID</th>
-              <th>Nome fantasia</th>
-              @if (!modoApi) { <th>Razão social</th> }
-              <th>CNPJ</th>
-              <th>Situação</th>
+              <th scope="col" [attr.aria-sort]="estadoOrdem('id')">
+                <button class="supplier-column-sort" type="button" (click)="alternarOrdem('id')">
+                  ID <span aria-hidden="true">{{ indicadorOrdem('id') }}</span>
+                </button>
+              </th>
+              <th scope="col" [attr.aria-sort]="estadoOrdem('nome')">
+                <button class="supplier-column-sort" type="button" (click)="alternarOrdem('nome')">
+                  Nome fantasia <span aria-hidden="true">{{ indicadorOrdem('nome') }}</span>
+                </button>
+              </th>
+              @if (!modoApi) {
+                <th scope="col" [attr.aria-sort]="estadoOrdem('razaoSocial')">
+                  <button class="supplier-column-sort" type="button" (click)="alternarOrdem('razaoSocial')">
+                    Razão social <span aria-hidden="true">{{ indicadorOrdem('razaoSocial') }}</span>
+                  </button>
+                </th>
+              }
+              <th scope="col" [attr.aria-sort]="estadoOrdem('cnpj')">
+                <button class="supplier-column-sort" type="button" (click)="alternarOrdem('cnpj')">
+                  CNPJ <span aria-hidden="true">{{ indicadorOrdem('cnpj') }}</span>
+                </button>
+              </th>
+              <th scope="col" [attr.aria-sort]="estadoOrdem('municipio')">
+                <button class="supplier-column-sort" type="button" (click)="alternarOrdem('municipio')">
+                  Município / UF <span aria-hidden="true">{{ indicadorOrdem('municipio') }}</span>
+                </button>
+              </th>
+              <th scope="col" class="supplier-centered" [attr.aria-sort]="estadoOrdem('situacao')">
+                <button class="supplier-column-sort" type="button" (click)="alternarOrdem('situacao')">
+                  Situação <span aria-hidden="true">{{ indicadorOrdem('situacao') }}</span>
+                </button>
+              </th>
               <th class="actions-column">Ações</th>
             </tr>
           </thead>
           <tbody>
-            @for (fornecedor of fornecedoresFiltrados; track fornecedor.idFornecedor) {
+            @for (fornecedor of filtrados; track fornecedor.idFornecedor) {
               <tr>
                 <td class="code">{{ fornecedor.idFornecedor }}</td>
                 <td>
@@ -59,7 +104,8 @@
                 </td>
                 @if (!modoApi) { <td>{{ fornecedor.razaoSocial || 'Não informada' }}</td> }
                 <td class="code">{{ formatarCnpj(fornecedor.cnpj) }}</td>
-                <td>
+                <td>{{ municipioFornecedor(fornecedor) || 'Não informado' }}</td>
+                <td class="supplier-centered">
                   <span
                     class="tag"
                     [class.ok]="fornecedor.statusFo === 'A'"
@@ -68,32 +114,33 @@
                     {{ fornecedor.statusFo === 'A' ? 'Ativo' : 'Inativo' }}
                   </span>
                 </td>
-                <td class="row-actions item-row-actions">
-                  <button
-                    class="item-action-btn edit"
-                    type="button"
-                    (click)="abrirModalEdicaoFornecedor(fornecedor)"
-                    [attr.aria-label]="'Editar fornecedor ' + fornecedor.nomeFo"
-                  >
-                    Editar
-                  </button>
-                  <button
-                    class="item-action-btn delete"
-                    type="button"
-                    (click)="excluirFornecedor(fornecedor)"
-                    [attr.aria-label]="'Excluir fornecedor ' + fornecedor.nomeFo"
-                  >
-                    Excluir
-                  </button>
+                <td class="row-actions">
+                  <div class="supplier-row-actions">
+                    <button
+                      class="supplier-action-btn edit"
+                      type="button"
+                      (click)="abrirModalEdicaoFornecedor(fornecedor)"
+                      [attr.aria-label]="'Editar fornecedor ' + fornecedor.nomeFo"
+                    >
+                      Editar
+                    </button>
+                    <button
+                      class="supplier-action-btn delete"
+                      type="button"
+                      (click)="excluirFornecedor(fornecedor)"
+                      [attr.aria-label]="'Excluir fornecedor ' + fornecedor.nomeFo"
+                    >
+                      Excluir
+                    </button>
+                  </div>
                 </td>
               </tr>
             } @empty {
               <tr>
-                <td [attr.colspan]="modoApi ? 5 : 6" class="empty-state">
+                <td [attr.colspan]="modoApi ? 6 : 7" class="empty-state">
                   {{
-                    pesquisaFornecedores
-                      ? 'Nenhum fornecedor corresponde à pesquisa.'
-                      : 'Nenhum fornecedor cadastrado.'
+                    carregandoFornecedores ? 'Aguarde a consulta…'
+                      : temFiltros ? 'Nenhum fornecedor corresponde aos filtros.' : 'Nenhum fornecedor cadastrado.'
                   }}
                 </td>
               </tr>
@@ -103,8 +150,8 @@
       </div>
     </div>
     <div class="table-foot consultation-table-foot">
-      <span>{{ fornecedoresFiltrados.length }} de {{ fornecedores.length }} fornecedor(es)</span>
-      <span>{{ modoApi ? 'Pesquisa por nome ou CNPJ.' : 'Pesquisa por nome fantasia, razão social ou CNPJ.' }}</span>
+      <span aria-live="polite">{{ filtrados.length }} de {{ fornecedores.length }} fornecedor(es)</span>
+      <span>Clique no título de uma coluna para mudar a ordem.</span>
     </div>
   </section>
 </div>
