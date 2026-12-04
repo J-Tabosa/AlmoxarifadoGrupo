@@ -103,6 +103,17 @@ describe('Cadastro de item (F2) – limites totais', () => {
     expect(tela.temFiltros).toBe(false);
   });
 
+  it('mostra vários endereços em linhas separadas sem repetir o item', () => {
+    const { fixture } = montar(amostra);
+    const linhas = fixture.nativeElement.querySelectorAll('tbody tr');
+    expect(linhas).toHaveLength(4);
+    const enderecos = linhas[0].querySelectorAll('.item-locations li');
+    expect(enderecos).toHaveLength(2);
+    expect(enderecos[0].textContent).toContain('ID 24');
+    expect(enderecos[1].textContent).toContain('ID 15');
+    expect(linhas[2].querySelector('.item-locations').textContent).toContain('Não configurada');
+  });
+
   it('ordena pelos três cabeçalhos e mantém itens sem posição no fim', () => {
     const { fixture } = montar(amostra);
     const tela = fixture.componentInstance;

@@ -266,13 +266,13 @@ export class Item implements OnInit {
       .trim();
   }
 
-  localizacaoItem(item: ItemModel): string {
+  localizacoesItem(item: ItemModel): string[] {
     const locais = (item.estoques || []).map((estoque) => {
       const local = estoque.localizacao;
       if (!local) return `Localização #${estoque.idLocalizacao}`;
       return rotuloLocal(local);
     });
-    return locais.length ? [...new Set(locais)].join(' / ') : 'Não configurada';
+    return [...new Set(locais)];
   }
 
   abrirModalNovo(): void {

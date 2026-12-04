@@ -42,11 +42,13 @@
           <option value="I">Inativos</option>
         </select>
       </div>
-      <button class="btn" type="button" aria-haspopup="dialog" (click)="abrirFiltroEstantes()"
-              [class.primary]="estantesFiltradas.size > 0">
-        Localização{{ estantesFiltradas.size ? ' · ' + estantesFiltradas.size + ' estante(s)' : ' · Escolher estantes' }}
-      </button>
-      <button class="btn" type="button" (click)="limparFiltros()" [disabled]="!temFiltros">Limpar filtros</button>
+      <div class="item-filter-actions">
+        <button class="btn" type="button" aria-haspopup="dialog" (click)="abrirFiltroEstantes()"
+                [class.primary]="estantesFiltradas.size > 0">
+          Localização{{ estantesFiltradas.size ? ' · ' + estantesFiltradas.size + ' estante(s)' : ' · Escolher estantes' }}
+        </button>
+        <button class="btn" type="button" (click)="limparFiltros()" [disabled]="!temFiltros">Limpar filtros</button>
+      </div>
     </div>
 
     @if (carregando) {
@@ -95,7 +97,15 @@
                 </td>
                 <td>{{ categoriaItem(item) }}</td>
                 <td>{{ item.unidade }}</td>
-                <td>{{ localizacaoItem(item) }}</td>
+                <td>
+                  <ul class="item-locations" role="list">
+                    @for (local of localizacoesItem(item); track local) {
+                      <li>{{ local }}</li>
+                    } @empty {
+                      <li>Não configurada</li>
+                    }
+                  </ul>
+                </td>
                 <td class="numeric centered">{{ saldoItem(item) }}
                   @if (item.iMinimo || item.iMaximo) {
                     <small class="table-subline">Mín.: {{ item.iMinimo || '—' }} · Máx.: {{ item.iMaximo || '—' }}</small>
