@@ -4531,17 +4531,17 @@ body {
     }
 }
 
-/* F2: só a lista de itens rola. Mantém a navegação e o rodapé da aplicação fixos na área útil. */
-.app:has(> .work > app-item) {
+/* F2 e F3: só a lista rola, mantendo a navegação e o rodapé na área útil. */
+.app:has(> .work > :is(app-item, app-fornecedor)) {
     height: 100dvh;
     min-height: 510px;
 }
 
-.app:has(> .work > app-item) > :not(.work) {
+.app:has(> .work > :is(app-item, app-fornecedor)) > :not(.work) {
     flex-shrink: 0;
 }
 
-.app:has(> .work > app-item) > .work {
+.app:has(> .work > :is(app-item, app-fornecedor)) > .work {
     display: flex;
     flex: 1 1 0;
     min-height: 0;

@@ -1,5 +1,5 @@
 import { MODO_API } from '../../core/modo-api';
-import { ChangeDetectorRef, Component, inject, HostListener, OnDestroy, OnInit } from '@angular/core';
+import { ChangeDetectorRef, Component, ElementRef, inject, HostListener, OnDestroy, OnInit, ViewChild } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { mensagemErro } from '../../core/app-error';
 import { DialogoService } from '../../core/dialogo.service';
@@ -8,17 +8,26 @@ import { FornecedorModel, FornecedorPayload } from '../../models/fornecedor.mode
 import { FornecedoresService } from '../../services/fornecedores.service';
 import { ConsultaCadastroService } from '../../services/consulta-cadastro.service';
 
+type CampoFornecedor = 'id' | 'nome' | 'razaoSocial' | 'cnpj' | 'municipio' | 'situacao';
+type CampoBuscaFornecedor = 'todos' | 'nome' | 'cnpj' | 'municipio';
+const colacaoFornecedor = new Intl.Collator('pt-BR', { numeric: true, sensitivity: 'base' });
+
 @Component({
   selector: 'app-fornecedor',
   standalone: true,
   imports: [FormsModule],
-  styleUrl: './fornecedor.css',
+  styleUrls: ['./fornecedor.css', './fornecedor-lista.css'],
   templateUrl: './fornecedor.html',
 })
 export class Fornecedor implements OnInit, OnDestroy {
   readonly modoApi = inject(MODO_API);
   fornecedores: FornecedorModel[] = [];
   pesquisaFornecedores = '';
+  campoBusca: CampoBuscaFornecedor = 'todos';
+  filtroSituacao: '' | 'A' | 'I' = '';
+  ordem: CampoFornecedor = 'id';
+  crescente = true;
+  @ViewChild('listaFornecedores') private lista?: ElementRef<HTMLElement>;
   modalFornecedorAberto = false;
   idFornecedorEditando: number | null = null;
   nomeFo = '';
@@ -50,18 +59,73 @@ export class Fornecedor implements OnInit, OnDestroy {
     if (this.modalFornecedorAberto && !this.salvandoFornecedor) this.fecharModalFornecedor();
   }
 
+  get temFiltros(): boolean {
+    return !!(this.pesquisaFornecedores.trim() || this.filtroSituacao || this.campoBusca !== 'todos');
+  }
+
   get fornecedoresFiltrados(): FornecedorModel[] {
     const termo = this.normalizar(this.pesquisaFornecedores);
-    if (!termo) return this.fornecedores;
-    const termoNumerico = termo.replace(/\D/g, '');
+    const digitos = /^[0-9.\/\s-]+$/.test(termo) ? termo.replace(/\D/g, '') : '';
+    const contem = (valor: string | undefined | null) => this.normalizar(valor ?? '').includes(termo);
+    const campo = this.campoBusca;
+    return this.fornecedores.filter(fornecedor => {
+      if (this.filtroSituacao && fornecedor.statusFo !== this.filtroSituacao) return false;
+      if (!termo) return true;
 
-    return this.fornecedores.filter((fornecedor) => {
-      const dadosTexto = [fornecedor.nomeFo, fornecedor.razaoSocial || ''].some((valor) =>
-        this.normalizar(valor).includes(termo),
-      );
-      const cnpj = (fornecedor.cnpj || '').replace(/\D/g, '');
-      return dadosTexto || (!!termoNumerico && cnpj.includes(termoNumerico));
+      const nome = contem(fornecedor.nomeFo) || (!this.modoApi && contem(fornecedor.razaoSocial));
+      const cnpj = !!digitos && fornecedor.cnpj.replace(/\D/g, '').includes(digitos);
+      const municipio = contem(this.municipioFornecedor(fornecedor));
+      if (campo === 'nome') return nome;
+      if (campo === 'cnpj') return cnpj;
+      if (campo === 'municipio') return municipio;
+      return nome || cnpj || municipio || contem(fornecedor.contato) || contem(String(fornecedor.idFornecedor));
+    }).sort((a,b) => {
+      const direcao = this.crescente ? 1 : -1;
+      if (this.ordem === 'id') return direcao * (a.idFornecedor - b.idFornecedor);
+      const chaveA = this.chaveOrdenacao(a), chaveB = this.chaveOrdenacao(b);
+      if (!chaveA || !chaveB) return Number(!chaveA) - Number(!chaveB) || a.idFornecedor - b.idFornecedor;
+      return direcao * colacaoFornecedor.compare(chaveA, chaveB) || a.idFornecedor - b.idFornecedor;
     });
+  }
+
+  private chaveOrdenacao(fornecedor: FornecedorModel): string {
+    switch (this.ordem) {
+      case 'nome': return fornecedor.nomeFo.trim();
+      case 'razaoSocial': return fornecedor.razaoSocial?.trim() ?? '';
+      case 'cnpj': return fornecedor.cnpj.replace(/\D/g, '');
+      case 'municipio': return this.municipioFornecedor(fornecedor);
+      case 'situacao': return fornecedor.statusFo === 'A' ? 'Ativo' : 'Inativo';
+      default: return '';
+    }
+  }
+
+  municipioFornecedor(fornecedor: FornecedorModel): string {
+    return [fornecedor.endereco?.cidade?.trim(), fornecedor.endereco?.estado?.trim()].filter(Boolean).join(' / ');
+  }
+
+  alternarOrdem(campo: CampoFornecedor): void {
+    this.crescente = this.ordem === campo ? !this.crescente : true;
+    this.ordem = campo;
+    this.voltarInicioLista();
+  }
+
+  estadoOrdem(campo: CampoFornecedor): 'ascending' | 'descending' | null {
+    return this.ordem === campo ? (this.crescente ? 'ascending' : 'descending') : null;
+  }
+
+  indicadorOrdem(campo: CampoFornecedor): string {
+    return this.ordem === campo ? (this.crescente ? '↑' : '↓') : '↕';
+  }
+
+  voltarInicioLista(): void {
+    if (this.lista) this.lista.nativeElement.scrollTop = 0;
+  }
+
+  limparFiltros(): void {
+    this.pesquisaFornecedores = '';
+    this.campoBusca = 'todos';
+    this.filtroSituacao = '';
+    this.voltarInicioLista();
   }
 
   private normalizar(valor: string): string {
