@@ -185,12 +185,12 @@ public class AlertasController : ControllerBase
             if (alerta == null) return NotFound("Alerta não encontrado.");
             var descricao = dto.Descricao.Trim();
             var responsavel = dto.Responsavel.Trim();
-            var chave = dto.ChaveOperacao.HasValue && dto.ChaveOperacao.Value != Guid.Empty ? dto.ChaveOperacao.Value.ToString("D") : null;
+            var chave = dto.ChaveOperacao == Guid.Empty ? null : dto.ChaveOperacao;
 
             if (chave != null)
             {
                 var anterior = await db.Set<ContramedidaMovimento>().AsNoTracking().Include(m => m.Contramedida)
-                    .SingleOrDefaultAsync(m => m.ChaveOperacao == chave);
+                    .SingleOrDefaultAsync(m => m.ChaveOperacao == chave.Value);
                 if (anterior != null)
                 {
                     var medida = anterior.Contramedida;
@@ -232,7 +232,7 @@ public class AlertasController : ControllerBase
                 if (restante <= 0 || dto.Quantidade.Value > restante)
                     return BadRequest("A quantidade ultrapassa a diferença pendente.");
                 estoque.Saldo = checked((uint)(saldo + sinal * (long)dto.Quantidade.Value));
-                contramedida.Movimento = new ContramedidaMovimento { ChaveOperacao = chave, Quantidade = dto.Quantidade.Value };
+                contramedida.Movimento = new ContramedidaMovimento { ChaveOperacao = chave.Value, Quantidade = dto.Quantidade.Value };
                 if (estoque.Saldo == alvo)
                 {
                     alerta.Estado = "resolvido"; alerta.ResolvidoEm = DateTime.Now;

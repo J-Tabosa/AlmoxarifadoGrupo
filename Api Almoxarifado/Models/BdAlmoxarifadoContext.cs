@@ -488,7 +488,8 @@ public partial class BdAlmoxarifadoContext : DbContext
             entity.ToTable("contramedida_movimento");
             entity.HasKey(m => m.IdContramedida);
             entity.Property(m => m.IdContramedida).HasColumnName("id_contramedida").ValueGeneratedNever();
-            entity.Property(m => m.ChaveOperacao).HasColumnName("chave_operacao").HasMaxLength(36).IsFixedLength();
+            // MySqlConnector lê CHAR(36) como Guid. Use o mesmo tipo no modelo.
+            entity.Property(m => m.ChaveOperacao).HasColumnName("chave_operacao").HasColumnType("char(36)");
             entity.Property(m => m.Quantidade).HasColumnName("quantidade");
             entity.HasIndex(m => m.ChaveOperacao).IsUnique();
         });

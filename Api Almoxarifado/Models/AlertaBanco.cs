@@ -43,7 +43,7 @@ public class ContramedidaBanco
 public class ContramedidaMovimento
 {
     public int IdContramedida { get; set; }
-    public string ChaveOperacao { get; set; } = "";
+    public Guid ChaveOperacao { get; set; }
     public int Quantidade { get; set; }
     public ContramedidaBanco Contramedida { get; set; } = null!;
 }
