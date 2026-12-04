@@ -346,97 +346,11 @@
   text-align: center;
 }
 
-.suppliers-table {
-  min-width: 760px;
-}
-
-.list-scroll-shell.has-overflow::after {
-  position: absolute;
-  z-index: 3;
-  right: 0;
-  bottom: 0;
-  left: 0;
-  height: 28px;
-  content: '';
-  pointer-events: none;
-  background: linear-gradient(to bottom, rgba(250, 246, 239, 0), var(--paper));
-}
-
-body.dark .list-scroll-shell.has-overflow::after {
-  background: linear-gradient(to bottom, rgba(37, 52, 67, 0), var(--paper));
-}
-
 .consultation-table-foot {
   min-height: 38px;
   padding: 8px 14px;
   border-top: 1px solid var(--line);
   background: var(--paper2);
-}
-
-/* Modal de fornecedor segue o mesmo desenho do modal de item. */
-.supplier-modal-overlay {
-  z-index: 120;
-}
-
-.supplier-dialog {
-  display: flex;
-  width: min(900px, calc(100vw - 36px));
-  max-height: 92vh;
-  flex-direction: column;
-  border: 0;
-  outline: 0;
-  box-shadow: 0 24px 68px rgba(26, 10, 15, 0.38);
-}
-
-.supplier-dialog::before {
-  display: none;
-  content: none;
-}
-
-.supplier-dialog .dialog-head {
-  flex: 0 0 auto;
-  min-height: 48px;
-  font-size: 15px;
-}
-
-.supplier-dialog .dialog-head button {
-  font-size: 17px;
-  line-height: 1;
-}
-
-.supplier-modal-form {
-  display: flex;
-  min-height: 0;
-  flex-direction: column;
-}
-
-.supplier-dialog-body {
-  min-height: 0;
-  padding: 20px 22px;
-  overflow: auto;
-}
-
-.supplier-dialog-body .form-grid {
-  gap: 14px 18px;
-}
-
-.supplier-dialog-body .record-divider {
-  margin-top: 17px;
-}
-
-.supplier-dialog-actions {
-  flex: 0 0 auto;
-  align-items: center;
-  justify-content: space-between;
-  gap: 14px;
-}
-
-.supplier-dialog-actions > .hint {
-  flex: 1;
-}
-
-.supplier-dialog-actions .actions {
-  justify-content: flex-end;
 }
 
 @media (max-width: 720px) {
@@ -453,23 +367,5 @@ body.dark .list-scroll-shell.has-overflow::after {
   .consultation-list-viewport {
     height: 250px;
     max-height: 250px;
-  }
-
-  .supplier-dialog {
-    width: calc(100vw - 20px);
-    max-height: 96vh;
-  }
-
-  .supplier-dialog-body {
-    padding: 15px;
-  }
-
-  .supplier-dialog-actions {
-    align-items: stretch;
-    flex-direction: column;
-  }
-
-  .supplier-dialog-actions .actions {
-    justify-content: flex-end;
   }
 }

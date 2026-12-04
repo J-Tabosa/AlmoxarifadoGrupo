@@ -4530,3 +4530,19 @@ body {
         padding: 10px 22px 12px;
     }
 }
+
+/* F2: só a lista de itens rola. Mantém a navegação e o rodapé da aplicação fixos na área útil. */
+.app:has(> .work > app-item) {
+    height: 100dvh;
+    min-height: 510px;
+}
+
+.app:has(> .work > app-item) > :not(.work) {
+    flex-shrink: 0;
+}
+
+.app:has(> .work > app-item) > .work {
+    display: flex;
+    flex: 1 1 0;
+    min-height: 0;
+}
