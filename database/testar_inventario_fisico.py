@@ -149,6 +149,17 @@ liberado = recibo(sobra, ajustar(sobra, 2, "entrada", chave_final))
 assert liberado["estado"] == "resolvido" and not liberado["estanteBloqueada"]
 assert recibo(sobra, ajustar(sobra, 2, "entrada", chave_final))["contramedidas"][0]["id"] == liberado["contramedidas"][0]["id"]
 assert call("Inventario/bloqueios") == []
+
+# Reabrir a Central após o último ajuste não pode perder os registros nem
+# recriar ocorrências que a contagem já publicou.
+salvos = call("Alertas")
+recarregados = call("Alertas/sincronizar", "POST", {})
+for lista in (salvos, recarregados):
+    encerrados = [a for a in lista if a.get("idInventario") == id_a]
+    assert {a["id"] for a in encerrados} == {falta["id"], sobra["id"]} and len(encerrados) == 2
+    assert all(a["estado"] == "resolvido" and not a["estanteBloqueada"] for a in encerrados)
+    assert sum(len(a["contramedidas"]) for a in encerrados) == 3
+
 final = call(f"Inventario/{id_a}")
 assert final["status"] == "F" and final["dataFim"]
 saldos = {r["idLocalizacao"]: r["saldo"] for r in call(f"Item/{item}")["estoque"]}

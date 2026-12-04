@@ -1,7 +1,7 @@
 import { ChangeDetectorRef, Component, HostListener, OnInit, inject } from '@angular/core';
 import { DatePipe, NgTemplateOutlet } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
-import { TimeoutError, finalize, throwIfEmpty, timeout } from 'rxjs';
+import { TimeoutError, catchError, finalize, map, of, throwIfEmpty, timeout } from 'rxjs';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { mensagemErro } from '../../core/app-error';
@@ -25,6 +25,8 @@ export class Divergencias implements OnInit {
   selecionado: AlertaModel | null = null;
   erro = '';
   carregando = false;
+  dadosCarregados = false;
+  avisoAtualizacao = '';
   salvando = false;
   editandoMedida = false;
   mensagem = '';
@@ -91,17 +93,33 @@ export class Divergencias implements OnInit {
   }
 
   carregar(): void {
+    if (this.carregando) return;
     this.carregando = true;
-    this.erro = '';
-    this.api.listar().subscribe({
-      next: dados => {
+    this.avisoAtualizacao = '';
+    this.api.listar().pipe(
+      timeout({ first: 12_000 }),
+      map(dados => ({ dados, aviso: '' })),
+      catchError(erro => {
+        const detalhe = mensagemErro(erro);
+        return this.api.listarSalvos().pipe(
+          timeout({ first: 8_000 }),
+          map(dados => ({ dados, aviso: 'A atualização falhou. Mostrando os alertas já gravados. ' + detalhe })),
+          catchError(falha => {
+            if (this.dadosCarregados) return of({ dados: this.alertas, aviso:
+              'A atualização falhou. Mostrando a última lista carregada, que pode estar desatualizada. ' + detalhe });
+            throw new Error('Não foi possível carregar os alertas. ' + detalhe + ' A consulta de registros salvos também falhou: ' + mensagemErro(falha));
+          }),
+        );
+      }),
+      finalize(() => { this.carregando = false; this.cdr.markForCheck(); }),
+    ).subscribe({
+      next: ({ dados, aviso }) => {
         this.alertas = dados;
-        this.carregando = false;
-        if (this.selecionado) this.selecionado = dados.find(a => a.id === this.selecionado?.id) ?? null;
-        this.cdr.markForCheck();
+        this.dadosCarregados = true;
+        this.avisoAtualizacao = aviso;
+        if (this.selecionado && !this.editandoMedida) this.selecionado = dados.find(a => a.id === this.selecionado?.id) ?? null;
       },
-      error: e => { this.erro = mensagemErro(e); this.carregando = false;
-        this.cdr.markForCheck(); }
+      error: e => { this.avisoAtualizacao = mensagemErro(e); },
     });
   }
 

@@ -23,14 +23,18 @@ const sobra: AlertaModel = {
 describe('Divergências do inventário', () => {
   let component: Divergencias;
   let fixture: ComponentFixture<Divergencias>;
+  let listar: ReturnType<typeof vi.fn>;
+  let listarSalvos: ReturnType<typeof vi.fn>;
   let registrar: ReturnType<typeof vi.fn>;
 
   beforeEach(async () => {
     registrar = vi.fn(() => of([falta, sobra]));
+    listar = vi.fn(() => of([falta, sobra, { ...falta, id: 3, idInventario: 5 }]));
+    listarSalvos = vi.fn(() => of([sobra]));
     await TestBed.configureTestingModule({
       imports: [Divergencias],
       providers: [provideRouter([]), { provide: AlertasService, useValue: {
-        listar: () => of([falta, sobra, { ...falta, id: 3, idInventario: 5 }]), registrarContramedida: registrar,
+        listar, listarSalvos, registrarContramedida: registrar,
       }}],
     }).compileComponents();
 
@@ -127,5 +131,36 @@ describe('Divergências do inventário', () => {
     expect(dialogo().querySelector('[role=status]')?.textContent).toContain('estantes foram liberadas');
     expect(component.gruposInventario[0].encerrado).toBe(true);
     expect(component.filtroEstado).toBe('todos');
+  });
+
+  it('mostra alertas e contramedidas salvos quando a sincronização falha', () => {
+    listar.mockReturnValueOnce(throwError(() => new HttpErrorResponse({ status: 500 })));
+    component.carregar();
+    fixture.detectChanges();
+    expect(listarSalvos).toHaveBeenCalledTimes(1);
+    expect(component.alertas).toEqual([sobra]);
+    expect(fixture.nativeElement.textContent).toContain('Mostrando os alertas já gravados');
+    expect(fixture.nativeElement.textContent).toContain('Primeira correção');
+  });
+
+  it('preserva a última lista se as duas consultas falharem', () => {
+    const erro = throwError(() => new HttpErrorResponse({ status: 500 }));
+    listar.mockReturnValueOnce(erro);
+    listarSalvos.mockReturnValueOnce(erro);
+    component.carregar();
+    expect(component.alertas).toHaveLength(3);
+    expect(component.avisoAtualizacao).toContain('última lista carregada');
+    expect(component.carregando).toBe(false);
+  });
+
+  it('não mostra zero como se a consulta inicial tivesse dado certo', () => {
+    const erro = throwError(() => new HttpErrorResponse({ status: 500 }));
+    listar.mockReturnValueOnce(erro);
+    listarSalvos.mockReturnValueOnce(erro);
+    const inicial = TestBed.createComponent(Divergencias);
+    inicial.detectChanges();
+    expect(inicial.nativeElement.textContent).toContain('Total indisponível');
+    expect(inicial.nativeElement.querySelector('.alert-metric strong').textContent.trim()).toBe('—');
+    expect(inicial.nativeElement.textContent).not.toContain('0 alerta(s) encontrado(s)');
   });
 });

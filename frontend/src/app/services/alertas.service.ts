@@ -18,6 +18,12 @@ export class AlertasService {
     return this.banco!.alterar(d => this.sincronizar(d), true);
   }
 
+  listarSalvos(): Observable<AlertaModel[]> {
+    return this.remoto
+      ? this.remoto.get<AlertaModel[]>('Alertas')
+      : this.banco!.ler(d => d.alertas ?? []);
+  }
+
   registrarContramedida(id: number, dados: ContramedidaPayload): Observable<AlertaModel[]> {
     if (this.remoto) return this.remoto.post<AlertaModel[]>('Alertas/' + id + '/contramedidas', dados);
     return this.banco!.alterar(d => {
