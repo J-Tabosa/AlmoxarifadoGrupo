@@ -23,6 +23,24 @@
 
 .items-table .centered, .items-table .item-actions-cell { text-align: center; }
 
+.item-filter-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-inline-start: auto;
+  max-width: 100%;
+}
+
+.item-locations {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
 .items-panel .table-foot { flex-wrap: wrap; }
 
 .item-column-sort {
