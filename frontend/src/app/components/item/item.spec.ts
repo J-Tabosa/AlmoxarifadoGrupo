@@ -23,8 +23,8 @@ describe('Cadastro de item (F2) – limites totais', () => {
   });
   const amostra: ItemModel[] = [
     { ...catalogo, idItem: 1, descricaoItem: 'Papel', estoques: [estoque('2', 2, 24), estoque('1', 2, 15)] },
-    { ...catalogo, idItem: 2, idCategoria: 1, descricaoItem: 'Álcool', estoques: [estoque('1', 10, 30)] },
-    { ...catalogo, idItem: 3, descricaoItem: 'Envelope' },
+    { ...catalogo, idItem: 2, idCategoria: 1, descricaoItem: 'Álcool', unidade: 'L', estoques: [estoque('1', 10, 30)] },
+    { ...catalogo, idItem: 3, descricaoItem: 'Envelope', statusIt: 'I' },
     { ...catalogo, idItem: 4, descricaoItem: 'Cola', estoques: [estoque('1', 2, 15)] },
   ];
 
@@ -68,24 +68,39 @@ describe('Cadastro de item (F2) – limites totais', () => {
     expect(erro).toHaveBeenCalledWith(expect.any(String), 'Limites totais inválidos');
   });
 
-  it('combina descrição sem acentos, categoria exata e localização por grupo e estante', () => {
+  it('combina pesquisa por categoria sem acentos, situação e localização', () => {
     const { fixture } = montar(amostra);
     const tela = fixture.componentInstance;
     tela.pesquisaItens = 'alcool';
     tela.campoPesquisa = 'descricao';
     expect(tela.itensFiltrados.map(i => i.idItem)).toEqual([2]);
-    tela.pesquisaItens = 'papéis';
-    tela.campoPesquisa = 'todos';
-    tela.filtroCategoria = 2;
+    tela.pesquisaItens = 'papei';
+    tela.campoPesquisa = 'categoria';
     expect(tela.itensFiltrados.map(i => i.idItem)).toEqual([1, 3, 4]);
     tela.estantesFiltradas = new Set(['anexo:2']);
     expect(tela.itensFiltrados.map(i => i.idItem)).toEqual([1]);
     tela.estantesFiltradas.add('principal:2');
     expect(tela.itensFiltrados.map(i => i.idItem)).toEqual([1, 4]);
-    tela.filtroCategoria = 1;
+    tela.filtroSituacao = 'I';
     expect(tela.itensFiltrados).toEqual([]);
+    tela.estantesFiltradas.clear();
+    expect(tela.itensFiltrados.map(i => i.idItem)).toEqual([3]);
+    tela.filtroSituacao = 'A';
+    expect(tela.itensFiltrados.map(i => i.idItem)).toEqual([1, 4]);
     tela.limparFiltros();
     expect(tela.itensFiltrados).toHaveLength(4);
+  });
+
+  it('permite pesquisar unidade sem buscar a mesma letra na descrição', () => {
+    const { fixture } = montar(amostra);
+    const tela = fixture.componentInstance;
+    tela.campoPesquisa = 'unidade';
+    tela.pesquisaItens = ' l ';
+    expect(tela.itensFiltrados.map(i => i.idItem)).toEqual([2]);
+    tela.pesquisaItens = '';
+    expect(tela.temFiltros).toBe(true);
+    tela.limparFiltros();
+    expect(tela.temFiltros).toBe(false);
   });
 
   it('ordena pelos três cabeçalhos e mantém itens sem posição no fim', () => {

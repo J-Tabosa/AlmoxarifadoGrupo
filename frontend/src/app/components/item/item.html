@@ -15,30 +15,31 @@
       </div>
     </div>
 
-    <div class="consultation-search-wrap items-filters">
-      <div class="field item-search-scope">
-        <label for="campo-pesquisa-itens">Pesquisar em</label>
+    <div class="consultation-search-wrap">
+      <div class="field consultation-search-scope">
+        <label for="campo-pesquisa-itens">Pesquisar por:</label>
         <select id="campo-pesquisa-itens" [(ngModel)]="campoPesquisa" (ngModelChange)="voltarInicioLista()">
           <option value="todos">Todos os campos</option>
+          <option value="categoria">Categoria</option>
           <option value="descricao">Descrição</option>
+          <option value="unidade">Unidade</option>
         </select>
       </div>
-      <div class="field item-search-field">
+      <div class="field consultation-search-field">
         <label for="pesquisa-itens">Pesquisar itens</label>
-        <label class="consultation-search" for="pesquisa-itens">
+        <div class="consultation-search">
           <span aria-hidden="true">⌕</span>
           <input id="pesquisa-itens" name="pesquisaItens" type="search"
                  [(ngModel)]="pesquisaItens" (ngModelChange)="voltarInicioLista()"
-                 [placeholder]="campoPesquisa === 'descricao' ? 'Descreva o item…' : 'ID, descrição, categoria ou localização…'" />
-        </label>
+                 [placeholder]="placeholderPesquisa[campoPesquisa]" />
+        </div>
       </div>
-      <div class="field item-category-filter">
-        <label for="filtro-categoria-itens">Categoria</label>
-        <select id="filtro-categoria-itens" [(ngModel)]="filtroCategoria" (ngModelChange)="voltarInicioLista()">
-          <option [ngValue]="null">Todas as categorias</option>
-          @for (c of categoriasOrdenadas; track c.idCategoria) {
-            <option [ngValue]="c.idCategoria">{{ c.tipo }}</option>
-          }
+      <div class="field consultation-status-filter">
+        <label for="filtro-situacao-itens">Situação</label>
+        <select id="filtro-situacao-itens" [(ngModel)]="filtroSituacao" (ngModelChange)="voltarInicioLista()">
+          <option value="">Ambos</option>
+          <option value="A">Ativos</option>
+          <option value="I">Inativos</option>
         </select>
       </div>
       <button class="btn" type="button" aria-haspopup="dialog" (click)="abrirFiltroEstantes()"

@@ -20,9 +20,9 @@
       </div>
     </div>
 
-    <div class="consultation-search-wrap supplier-filters">
-      <div class="field supplier-search-scope">
-        <label for="campo-pesquisa-fornecedores">Pesquisar em</label>
+    <div class="consultation-search-wrap">
+      <div class="field consultation-search-scope">
+        <label for="campo-pesquisa-fornecedores">Pesquisar por:</label>
         <select id="campo-pesquisa-fornecedores" [(ngModel)]="campoBusca" (ngModelChange)="voltarInicioLista()">
           <option value="todos">Todos os campos</option>
           <option value="nome">{{ modoApi ? 'Nome fantasia' : 'Nome fantasia ou razão social' }}</option>
@@ -30,7 +30,7 @@
           <option value="municipio">Município / UF</option>
         </select>
       </div>
-      <div class="field supplier-search-field">
+      <div class="field consultation-search-field">
         <label for="pesquisa-fornecedores">Pesquisar fornecedores</label>
         <div class="consultation-search">
           <span aria-hidden="true">⌕</span>
@@ -38,10 +38,10 @@
                  (ngModelChange)="voltarInicioLista()" placeholder="Nome, CNPJ, município ou UF…" />
         </div>
       </div>
-      <div class="field supplier-status-filter">
+      <div class="field consultation-status-filter">
         <label for="filtro-situacao-fornecedor">Situação</label>
         <select id="filtro-situacao-fornecedor" [(ngModel)]="filtroSituacao" (ngModelChange)="voltarInicioLista()">
-          <option value="">Todas as situações</option>
+          <option value="">Ambos</option>
           <option value="A">Ativos</option>
           <option value="I">Inativos</option>
         </select>

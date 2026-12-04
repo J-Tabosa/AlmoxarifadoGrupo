@@ -13,6 +13,8 @@ import { CategoriasService } from '../../services/categorias.service';
 import { ItensService } from '../../services/itens.service';
 import { Grupo, PlantaService, Posicao } from '../../services/planta';
 
+type CampoPesquisaItem = 'todos' | 'categoria' | 'descricao' | 'unidade';
+
 type OrdemItens = 'id' | 'descricao' | 'categoria' | 'localizacao';
 const colacao = new Intl.Collator('pt-BR', { numeric: true, sensitivity: 'base' });
 const chaveEstante = (grupo: Grupo, estante: number) => grupo.key + ':' + estante;
@@ -28,7 +30,7 @@ interface EstoqueLinhaForm {
   selector: 'app-item',
   standalone: true,
   imports: [FormsModule],
-  styleUrls: ['./item.css', './item-list.css'],
+  styleUrls: ['./item.css', './item-list.css', '../consultation-filters.css'],
   templateUrl: './item.html',
 })
 export class Item implements OnInit {
@@ -37,8 +39,14 @@ export class Item implements OnInit {
   categorias: CategoriaModel[] = [];
   localizacoes: LocalizacaoModel[] = [];
   pesquisaItens = '';
-  campoPesquisa: 'todos' | 'descricao' = 'todos';
-  filtroCategoria: number | null = null;
+  campoPesquisa: CampoPesquisaItem = 'todos';
+  filtroSituacao: '' | 'A' | 'I' = '';
+  readonly placeholderPesquisa: Record<CampoPesquisaItem, string> = {
+    todos: 'ID, descrição, categoria, unidade ou localização…',
+    categoria: 'Digite o nome da categoria…',
+    descricao: 'Digite a descrição do item…',
+    unidade: 'Digite a unidade (ex.: UN, CX, KG)…',
+  };
   ordemItens: OrdemItens = 'id';
   ordemAscendente = true;
   estantesFiltradas = new Set<string>();
@@ -122,13 +130,13 @@ export class Item implements OnInit {
   }
 
   get temFiltros(): boolean {
-    return !!(this.pesquisaItens.trim() || this.filtroCategoria !== null || this.estantesFiltradas.size);
+    return !!(this.pesquisaItens.trim() || this.filtroSituacao || this.campoPesquisa !== 'todos' || this.estantesFiltradas.size);
   }
 
   get itensFiltrados(): ItemModel[] {
     const termo = this.normalizar(this.pesquisaItens);
     const locaisPorId = new Map(this.localizacoes.map(l => [l.idLocalizacao, l]));
-    const candidatos = this.itens.filter(item => this.filtroCategoria === null || item.idCategoria === this.filtroCategoria);
+    const candidatos = this.itens.filter(item => !this.filtroSituacao || item.statusIt === this.filtroSituacao);
     const linhas = candidatos.map(item => {
       const locais = (item.estoques ?? []).map(e => {
         const local = e.localizacao ?? locaisPorId.get(e.idLocalizacao);
@@ -143,7 +151,9 @@ export class Item implements OnInit {
       })) return false;
       if (!termo) return true;
 
-      const campos = this.campoPesquisa === 'descricao' ? [item.descricaoItem] : [
+      const campos = this.campoPesquisa === 'categoria' ? [this.categoriaItem(item)]
+        : this.campoPesquisa === 'descricao' ? [item.descricaoItem]
+        : this.campoPesquisa === 'unidade' ? [item.unidade] : [
         item.idItem, item.descricaoItem, this.categoriaItem(item), item.unidade, item.statusIt,
         ...(item.estoques ?? []).map(e => e.idLocalizacao),
         ...locais.flatMap(l => l ? [l.sala, l.andar, l.posicao, l.idEstante, rotuloLocal(l)] : []),
@@ -197,7 +207,7 @@ export class Item implements OnInit {
   limparFiltros(): void {
     this.pesquisaItens = '';
     this.campoPesquisa = 'todos';
-    this.filtroCategoria = null;
+    this.filtroSituacao = '';
     this.estantesFiltradas = new Set();
     this.voltarInicioLista();
   }
