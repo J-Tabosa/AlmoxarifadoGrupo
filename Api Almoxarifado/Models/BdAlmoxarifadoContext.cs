@@ -261,7 +261,7 @@ public partial class BdAlmoxarifadoContext : DbContext
             entity.Property(e => e.Unidade)
                 .HasMaxLength(2)
                 .IsFixedLength()
-                .HasComment("UN, CX, PC, L e KG")
+                .HasComment("Sigla de unidade com ate dois caracteres")
                 .HasColumnName("unidade");
 
             entity.HasOne(d => d.Categoria).WithMany(p => p.Items)

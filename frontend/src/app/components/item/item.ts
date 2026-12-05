@@ -7,7 +7,7 @@ import { mensagemErro } from '../../core/app-error';
 import { DialogoService } from '../../core/dialogo.service';
 import { CategoriaModel } from '../../models/categoria.model';
 import { EstoqueModel, EstoqueConfiguracaoPayload } from '../../models/estoque.model';
-import { ItemModel, ItemPayload, UnidadeItem } from '../../models/item.model';
+import { ItemModel, ItemPayload } from '../../models/item.model';
 import { LocalizacaoModel } from '../../models/localizacao.model';
 import { CategoriasService } from '../../services/categorias.service';
 import { ItensService } from '../../services/itens.service';
@@ -57,20 +57,81 @@ export class Item implements OnInit {
   readonly planta = inject(PlantaService);
   @ViewChild('mapaFiltro', { static: true }) private mapaFiltro!: ElementRef<HTMLDialogElement>;
   @ViewChild('listaItens', { static: true }) private listaItens!: ElementRef<HTMLDivElement>;
-  novaCategoria = '';
-  criandoCategoria = false;
-  criarCategoria(): void {
-    const tipo = this.novaCategoria.trim();
-    if (!tipo || this.criandoCategoria) return;
-    this.criandoCategoria = true;
-    this.categoriasApi.criar({ tipo }).pipe(finalize(() => this.cdr.markForCheck())).subscribe({ next: c => { this.criandoCategoria = false; this.idCategoria = c.idCategoria; this.novaCategoria = ''; this.carregarCategorias(); }, error: e => { this.criandoCategoria = false; this.dialogo.erro(mensagemErro(e)); } });
+  categoriaDigitada = '';
+  unidade = 'UN';
+  private unidadeConfirmada = '';
+  acaoCatalogo = false;
+  estoqueLimitado = false;
+  private readonly unidadesPadrao = ['UN', 'CX', 'PC', 'L', 'KG'];
+
+  get categoriaSelecionada(): CategoriaModel | undefined {
+    const nome = this.normalizar(this.categoriaDigitada);
+    return nome ? this.categorias.find(c => this.normalizar(c.tipo) === nome) : undefined;
+  }
+
+  get categoriaNova(): boolean {
+    const nome = this.categoriaDigitada.trim();
+    return !!nome && nome.length <= 45 && !this.categoriaSelecionada;
+  }
+
+  get codigoUnidade(): string {
+    return this.unidade.trim().toUpperCase();
+  }
+
+  get unidades(): string[] {
+    return [...new Set([...this.unidadesPadrao, ...this.itens.map(i => i.unidade.trim().toUpperCase()),
+      ...(this.unidadeConfirmada ? [this.unidadeConfirmada] : [])])].sort(colacao.compare);
+  }
+
+  get unidadeNova(): boolean {
+    return /^[A-Z][A-Z0-9]?$/.test(this.codigoUnidade) && !this.unidades.includes(this.codigoUnidade);
+  }
+
+  get podeSalvar(): boolean {
+    return !this.salvando && !this.acaoCatalogo && !!this.descricaoItem.trim() &&
+      !!this.categoriaSelecionada && this.unidades.includes(this.codigoUnidade);
+  }
+
+  async criarCategoria(): Promise<void> {
+    if (!this.categoriaNova || this.acaoCatalogo || this.salvando) return;
+    const tipo = this.categoriaDigitada.trim();
+    this.acaoCatalogo = true;
+    if (!await this.dialogo.confirmar(`Cadastrar a categoria “${tipo}”?`, 'Nova categoria', 'Adicionar')) {
+      this.acaoCatalogo = false;
+      this.cdr.markForCheck();
+      return;
+    }
+    this.categoriasApi.criar({ tipo }).pipe(takeUntilDestroyed(this.destroyRef), finalize(() => {
+      this.acaoCatalogo = false;
+      this.cdr.markForCheck();
+    })).subscribe({
+      next: categoria => {
+        this.categorias = [...this.categorias.filter(c => c.idCategoria !== categoria.idCategoria), categoria];
+        this.categoriaDigitada = categoria.tipo;
+      },
+      error: e => this.dialogo.erro(mensagemErro(e), 'Erro ao cadastrar categoria'),
+    });
+  }
+
+  async adicionarUnidade(): Promise<void> {
+    if (!this.unidadeNova || this.acaoCatalogo || this.salvando) return;
+    const codigo = this.codigoUnidade;
+    this.acaoCatalogo = true;
+    const confirmou = await this.dialogo.confirmar(
+      `Usar “${codigo}” como unidade? Ela ficará disponível no catálogo ao salvar o item.`,
+      'Nova unidade', 'Adicionar',
+    );
+    if (confirmou) {
+      this.unidadeConfirmada = codigo;
+      this.unidade = codigo;
+    }
+    this.acaoCatalogo = false;
+    this.cdr.markForCheck();
   }
 
   modalAberto = false;
   idEditando: number | null = null;
-  idCategoria: number | null = null;
   descricaoItem = '';
-  unidade: UnidadeItem = 'UN';
   statusIt = 'A';
   iMinimo: number | null = 0;
   iMaximo: number | null = 0;
@@ -78,7 +139,6 @@ export class Item implements OnInit {
   carregando = false;
   salvando = false;
 
-  readonly unidades: UnidadeItem[] = ['UN', 'CX', 'PC', 'L', 'KG'];
 
   constructor(
     private readonly api: ItensService,
@@ -94,7 +154,7 @@ export class Item implements OnInit {
 
   @HostListener('document:keydown.escape')
   fecharComEscape(): void {
-    if (this.modalAberto && !this.salvando) this.fecharModal();
+    if (this.modalAberto && !this.salvando && !this.acaoCatalogo) this.fecharModal();
   }
 
   carregarCategorias(): void {
@@ -282,14 +342,18 @@ export class Item implements OnInit {
 
   abrirModalEdicao(item: ItemModel): void {
     this.idEditando = item.idItem;
-    this.idCategoria = item.idCategoria;
+    const categoria = this.categorias.find(c => c.idCategoria === item.idCategoria) ?? item.categoria;
+    if (categoria && !this.categorias.some(c => c.idCategoria === categoria.idCategoria)) {
+      this.categorias = [...this.categorias, categoria];
+    }
+    this.categoriaDigitada = categoria?.tipo ?? '';
     this.descricaoItem = item.descricaoItem;
-    this.unidade = this.unidades.includes(item.unidade as UnidadeItem)
-      ? (item.unidade as UnidadeItem)
-      : 'UN';
+    this.unidade = item.unidade.trim().toUpperCase();
+    this.unidadeConfirmada = this.unidade;
     this.statusIt = item.statusIt;
     this.iMinimo = item.iMinimo ?? 0;
     this.iMaximo = item.iMaximo ?? 0;
+    this.estoqueLimitado = this.iMinimo > 0 || this.iMaximo > 0;
     this.estoques = (item.estoques || []).map((estoque: EstoqueModel) => ({
       idLocalizacao: estoque.idLocalizacao,
       eMinimo: estoque.eMinimo,
@@ -300,7 +364,7 @@ export class Item implements OnInit {
   }
 
   fecharModal(): void {
-    if (this.salvando) return;
+    if (this.salvando || this.acaoCatalogo) return;
     this.modalAberto = false;
     this.limpar();
   }
@@ -318,10 +382,11 @@ export class Item implements OnInit {
   }
 
   salvar(): void {
-    if (this.salvando || this.criandoCategoria || this.idCategoria === null) return;
+    const categoria = this.categoriaSelecionada;
+    if (!categoria || !this.podeSalvar) return;
 
-    const iMinimo = this.iMinimo ?? 0;
-    const iMaximo = this.iMaximo ?? 0;
+    const iMinimo = this.estoqueLimitado ? (this.iMinimo ?? 0) : 0;
+    const iMaximo = this.estoqueLimitado ? (this.iMaximo ?? 0) : 0;
     if (![iMinimo, iMaximo].every(x => Number.isInteger(x) && x >= 0 && x <= 2147483647) ||
         (iMaximo > 0 && iMaximo < iMinimo)) {
       this.dialogo.erro('Informe limites totais inteiros e não negativos. Se definido, o máximo deve ser pelo menos o mínimo.', 'Limites totais inválidos');
@@ -351,9 +416,9 @@ export class Item implements OnInit {
     }));
 
     const payload: ItemPayload = {
-      idCategoria: Number(this.idCategoria),
+      idCategoria: categoria.idCategoria,
       descricaoItem: this.descricaoItem.trim(),
-      unidade: this.unidade,
+      unidade: this.codigoUnidade,
       statusIt: this.statusIt,
       iMinimo,
       iMaximo,
@@ -410,8 +475,9 @@ export class Item implements OnInit {
 
   limpar(): void {
     this.idEditando = null;
-    this.novaCategoria = '';
-    this.idCategoria = null;
+    this.categoriaDigitada = '';
+    this.unidadeConfirmada = '';
+    this.estoqueLimitado = false;
     this.descricaoItem = '';
     this.unidade = 'UN';
     this.statusIt = 'A';
