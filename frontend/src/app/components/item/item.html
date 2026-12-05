@@ -232,7 +232,7 @@
         <button
           type="button"
           (click)="fecharModal()"
-          [disabled]="salvando"
+          [disabled]="salvando || acaoCatalogo"
           aria-label="Fechar janela"
         >
           ✕
@@ -241,131 +241,160 @@
 
       <form class="item-modal-form" (ngSubmit)="salvar()">
         <div class="dialog-body item-dialog-body">
-          <div class="form-grid">
-            <div class="field">
-              <label for="idCategoria">Categoria <span class="req">*</span></label>
-              <select id="idCategoria" name="idCategoria" required [(ngModel)]="idCategoria">
-                <option [ngValue]="null">Selecione uma categoria</option>
-                @for (categoria of categorias; track categoria.idCategoria) {
-                  <option [ngValue]="categoria.idCategoria">{{ categoria.tipo }}</option>
-                }
-              </select>
-              <div class="actions" style="margin-top: 6px">
-                <input name="novaCategoria" aria-label="Nova categoria" placeholder="Nova categoria" maxlength="45" [(ngModel)]="novaCategoria">
-                <button type="button" class="btn small" [disabled]="criandoCategoria || !novaCategoria.trim()" (click)="criarCategoria()">Adicionar categoria</button>
+          <fieldset class="item-form-block">
+            <legend>[1] Cadastro</legend>
+            <div class="form-grid">
+              <div class="field wide">
+                <label for="descricaoItem">Descrição do item <span class="req">*</span></label>
+                <input id="descricaoItem" name="descricaoItem" required maxlength="100"
+                       [(ngModel)]="descricaoItem" placeholder="Ex.: Papel A4, pacote com 500 folhas" />
               </div>
-            </div>
-            <div class="field">
-              <label for="unidade">Unidade <span class="req">*</span></label>
-              <select id="unidade" name="unidade" required [(ngModel)]="unidade">
-                @for (u of unidades; track u) {
-                  <option [value]="u">{{ u }}</option>
-                }
-              </select>
-            </div>
-            <div class="field wide">
-              <label for="descricaoItem">Descrição do item <span class="req">*</span></label>
-              <input
-                id="descricaoItem"
-                name="descricaoItem"
-                required
-                maxlength="100"
-                [(ngModel)]="descricaoItem"
-                placeholder="Ex.: Papel A4, pacote com 500 folhas"
-              />
-            </div>
-            <div class="field">
-              <label for="statusIt">Situação</label>
-              <select id="statusIt" name="statusIt" [(ngModel)]="statusIt">
-                <option value="A">A · Ativo</option>
-                <option value="I">I · Inativo</option>
-              </select>
-            </div>
-          </div>
-
-          <div class="record-divider">Estoque total · todas as localizações</div>
-          <div class="form-grid">
-            <div class="field">
-              <label for="iMinimo">Estoque total mínimo (i-mínimo)</label>
-              <input id="iMinimo" name="iMinimo" type="number" min="0" max="2147483647" step="1" [(ngModel)]="iMinimo" />
-            </div>
-            <div class="field">
-              <label for="iMaximo">Estoque total máximo (i-máximo)</label>
-              <input id="iMaximo" name="iMaximo" type="number" min="0" max="2147483647" step="1" [(ngModel)]="iMaximo" />
-            </div>
-          </div>
-          <p class="hint item-stock-hint">Use 0 para não definir o limite. O i-mínimo avalia a soma do saldo em todo o depósito.</p>
-
-          <div class="record-divider">Estoque local · localização e limites</div>
-          <p class="hint item-stock-hint">
-            Adicione as posições onde o item será controlado. O saldo não pode ser alterado aqui: é
-            mantido pelas movimentações registradas.
-          </p>
-
-          @for (linha of estoques; track $index; let i = $index) {
-            <div class="stock-config-row">
               <div class="field">
-                <label [for]="'local-' + i">Localização</label>
-                <select [id]="'local-' + i" [name]="'local-' + i" [(ngModel)]="linha.idLocalizacao">
-                  <option [ngValue]="null">Selecione</option>
-                  @for (local of localizacoes; track local.idLocalizacao) {
-                    <option [ngValue]="local.idLocalizacao">{{ localizacaoLabel(local) }}</option>
-                  }
+                <label for="categoriaItem">Categoria <span class="req">*</span></label>
+                <div class="item-catalog-field">
+                  <input id="categoriaItem" name="categoriaItem" list="categorias-item" required maxlength="45"
+                         [(ngModel)]="categoriaDigitada" [disabled]="acaoCatalogo || salvando"
+                         aria-describedby="aviso-categoria-item" autocomplete="off" placeholder="Digite ou escolha uma categoria" />
+                  <datalist id="categorias-item">
+                    @for (categoria of categoriasOrdenadas; track categoria.idCategoria) {
+                      <option [value]="categoria.tipo"></option>
+                    }
+                  </datalist>
+                  <button type="button" class="btn item-catalog-add" aria-label="Adicionar categoria"
+                          [class.primary]="categoriaNova" [disabled]="!categoriaNova || acaoCatalogo || salvando"
+                          (click)="criarCategoria()">＋</button>
+                </div>
+                <small class="item-catalog-hint" id="aviso-categoria-item" aria-live="polite">
+                  {{ categoriaNova ? 'Categoria não cadastrada. Use + para adicionar.' : '' }}
+                </small>
+              </div>
+              <div class="field">
+                <label for="unidade">Unidade <span class="req">*</span></label>
+                <div class="item-catalog-field">
+                  <input id="unidade" name="unidade" list="unidades-item" required maxlength="2"
+                         [(ngModel)]="unidade" [disabled]="acaoCatalogo || salvando"
+                         aria-describedby="aviso-unidade-item" autocomplete="off" placeholder="Ex.: UN" />
+                  <datalist id="unidades-item">
+                    @for (u of unidades; track u) {
+                      <option [value]="u"></option>
+                    }
+                  </datalist>
+                  <button type="button" class="btn item-catalog-add" aria-label="Adicionar unidade"
+                          [class.primary]="unidadeNova" [disabled]="!unidadeNova || acaoCatalogo || salvando"
+                          (click)="adicionarUnidade()">＋</button>
+                </div>
+                <small class="item-catalog-hint" id="aviso-unidade-item" aria-live="polite">
+                  {{ unidadeNova ? 'Unidade nova. Use + para confirmar.' : 'Use uma sigla de até dois caracteres (ex.: M2).' }}
+                </small>
+              </div>
+              <div class="field">
+                <label for="statusIt">Situação</label>
+                <select id="statusIt" name="statusIt" [(ngModel)]="statusIt">
+                  <option value="A">Ativo</option>
+                  <option value="I">Inativo</option>
                 </select>
               </div>
               <div class="field">
-                <label [for]="'min-' + i">Estoque mínimo</label>
-                <input
-                  [id]="'min-' + i"
-                  [name]="'min-' + i"
-                  type="number"
-                  min="0"
-                  step="1"
-                  [(ngModel)]="linha.eMinimo"
-                />
+                <label for="estoqueLimitado">Estoque limitado</label>
+                <select id="estoqueLimitado" name="estoqueLimitado" [(ngModel)]="estoqueLimitado">
+                  <option [ngValue]="false">Não</option>
+                  <option [ngValue]="true">Sim</option>
+                </select>
               </div>
-              <div class="field">
-                <label [for]="'max-' + i">Estoque máximo</label>
-                <input
-                  [id]="'max-' + i"
-                  [name]="'max-' + i"
-                  type="number"
-                  min="0"
-                  step="1"
-                  [(ngModel)]="linha.eMaximo"
-                />
-              </div>
-              <div class="field">
-                <label [for]="'saldo-' + i">Saldo atual</label>
-                <input [id]="'saldo-' + i" [value]="linha.saldo ?? 0" readonly />
-              </div>
-              <button
-                class="btn danger small remove-stock"
-                type="button"
-                (click)="removerLocalizacao(i)"
-              >
-                Remover
-              </button>
             </div>
-          } @empty {
-            <p class="empty-state inset">Nenhuma localização configurada para este item.</p>
-          }
+          </fieldset>
 
-          <div class="actions section-gap item-location-actions">
-            <button
-              class="btn"
-              type="button"
-              (click)="adicionarLocalizacao()"
-              [disabled]="localizacoes.length === 0"
-            >
-              ＋ Adicionar localização
-            </button>
-            @if (localizacoes.length === 0) {
-              <span class="hint"
-                >Não há localizações ativas disponíveis para vincular ao estoque.</span
-              >
+          <fieldset class="item-form-block">
+            <legend>[2] Estoque total</legend>
+            @if (estoqueLimitado) {
+              <div class="form-grid">
+                <div class="field">
+                  <label for="iMinimo">Estoque total mínimo (i-mínimo)</label>
+                  <input id="iMinimo" name="iMinimo" type="number" min="0" max="2147483647" step="1" [(ngModel)]="iMinimo" />
+                </div>
+                <div class="field">
+                  <label for="iMaximo">Estoque total máximo (i-máximo)</label>
+                  <input id="iMaximo" name="iMaximo" type="number" min="0" max="2147483647" step="1" [(ngModel)]="iMaximo" />
+                </div>
+              </div>
+              <p class="hint item-total-hint">Use 0 para deixar aquele limite em aberto. O i-mínimo considera a soma do saldo de todas as localizações.</p>
+            } @else {
+              <p class="hint item-stock-hint">Sem limites totais. Os limites por localização continuam valendo.</p>
             }
-          </div>
+          </fieldset>
+
+          <fieldset class="item-form-block">
+            <legend>[3] Localização</legend>
+            <p class="hint item-stock-hint">
+              Adicione as posições onde o item será controlado. O saldo não pode ser alterado aqui: é
+              mantido pelas movimentações registradas.
+            </p>
+
+            @for (linha of estoques; track $index; let i = $index) {
+              <div class="stock-config-row">
+                <div class="field">
+                  <label [for]="'local-' + i">Localização</label>
+                  <select [id]="'local-' + i" [name]="'local-' + i" [(ngModel)]="linha.idLocalizacao">
+                    <option [ngValue]="null">Selecione</option>
+                    @for (local of localizacoes; track local.idLocalizacao) {
+                      <option [ngValue]="local.idLocalizacao">{{ localizacaoLabel(local) }}</option>
+                    }
+                  </select>
+                </div>
+                <div class="field">
+                  <label [for]="'min-' + i">Estoque mínimo</label>
+                  <input
+                    [id]="'min-' + i"
+                    [name]="'min-' + i"
+                    type="number"
+                    min="0"
+                    step="1"
+                    [(ngModel)]="linha.eMinimo"
+                  />
+                </div>
+                <div class="field">
+                  <label [for]="'max-' + i">Estoque máximo</label>
+                  <input
+                    [id]="'max-' + i"
+                    [name]="'max-' + i"
+                    type="number"
+                    min="0"
+                    step="1"
+                    [(ngModel)]="linha.eMaximo"
+                  />
+                </div>
+                <div class="field">
+                  <label [for]="'saldo-' + i">Saldo atual</label>
+                  <input [id]="'saldo-' + i" [value]="linha.saldo ?? 0" readonly />
+                </div>
+                <button
+                  class="btn danger small remove-stock"
+                  type="button"
+                  (click)="removerLocalizacao(i)"
+                >
+                  Remover
+                </button>
+              </div>
+            } @empty {
+              <p class="empty-state inset">Nenhuma localização configurada para este item.</p>
+            }
+
+            <div class="actions section-gap item-location-actions">
+              <button
+                class="btn"
+                type="button"
+                (click)="adicionarLocalizacao()"
+                [disabled]="localizacoes.length === 0"
+              >
+                ＋ Adicionar localização
+              </button>
+              @if (localizacoes.length === 0) {
+                <span class="hint"
+                  >Não há localizações ativas disponíveis para vincular ao estoque.</span
+                >
+              }
+            </div>
+          </fieldset>
         </div>
 
         <footer class="dialog-actions item-dialog-actions">
@@ -375,7 +404,7 @@
               : 'Alterando o cadastro do item #' + idEditando + '.'
           }}</span>
           <div class="actions">
-            <button class="btn primary" type="submit" [disabled]="salvando || criandoCategoria">
+            <button class="btn primary" type="submit" [disabled]="!podeSalvar">
               {{
                 salvando
                   ? 'Salvando…'
@@ -384,7 +413,7 @@
                     : 'Salvar alterações'
               }}
             </button>
-            <button class="btn" type="button" (click)="fecharModal()" [disabled]="salvando">
+            <button class="btn" type="button" (click)="fecharModal()" [disabled]="salvando || acaoCatalogo">
               Cancelar
             </button>
           </div>

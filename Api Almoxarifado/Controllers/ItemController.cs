@@ -166,7 +166,7 @@ namespace Api_Almoxarifado.Controllers
         private async Task<string?> ValidarCadastro(ItemPostDTO dto)
         {
             if (string.IsNullOrWhiteSpace(dto.descricaoItem) || dto.descricaoItem.Trim().Length > 100 ||
-                !new[] { "UN", "CX", "PC", "L", "KG" }.Contains(dto.Unidade) ||
+                !System.Text.RegularExpressions.Regex.IsMatch(dto.Unidade ?? "", @"\A[A-Z][A-Z0-9]?\z") ||
                 !new[] { "A", "I" }.Contains(dto.statusIt))
                 return "Informe descrição, unidade e situação válidas.";
             if (!await _context.Categoria.AnyAsync(c => c.Idcategoria == dto.idCategoria))

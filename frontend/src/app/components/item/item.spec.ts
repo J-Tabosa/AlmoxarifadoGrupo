@@ -31,21 +31,23 @@ describe('Cadastro de item (F2) – limites totais', () => {
   function montar(itens: ItemModel[] = [catalogo]) {
     const gravar = vi.fn(() => of(catalogo));
     const erro = vi.fn();
+    const confirmar = vi.fn(async (_mensagem: string) => true);
+    const criarCategoria = vi.fn(({ tipo }: { tipo: string }) => of({ idCategoria: 7, tipo }));
     TestBed.configureTestingModule({ imports: [Item], providers: [
       { provide: ItensService, useValue: {
         listar: () => of(itens), listarLocalizacoes: () => of([]), atualizar: gravar, criar: gravar,
       } },
-      { provide: CategoriasService, useValue: { listar: () => of([{ idCategoria: 2, tipo: 'Papéis' }, { idCategoria: 1, tipo: 'Limpeza' }]) } },
+      { provide: CategoriasService, useValue: { criar: criarCategoria, listar: () => of([{ idCategoria: 2, tipo: 'Papéis' }, { idCategoria: 1, tipo: 'Limpeza' }]) } },
       { provide: PlantaService, useValue: {
         groups: grupos, plantaGerada: true, showBlocked: true,
         situacao: () => 'good', carregarBanco: () => of(true),
         grupoDoLocal: (l: { sala: string }) => grupos.find(g => g.numero === Number(l.sala)),
       } },
-      { provide: DialogoService, useValue: { erro, sucesso: vi.fn() } },
+      { provide: DialogoService, useValue: { erro, confirmar, sucesso: vi.fn() } },
     ] });
     const fixture = TestBed.createComponent(Item);
     fixture.detectChanges();
-    return { fixture, gravar, erro };
+    return { fixture, gravar, erro, confirmar, criarCategoria };
   }
 
   it('edita os limites totais e aceita máximo zero como não definido', async () => {
@@ -66,6 +68,65 @@ describe('Cadastro de item (F2) – limites totais', () => {
     fixture.componentInstance.salvar();
     expect(gravar).not.toHaveBeenCalled();
     expect(erro).toHaveBeenCalledWith(expect.any(String), 'Limites totais inválidos');
+  });
+
+  it('bloqueia categoria nova até confirmar e gravar o nome digitado', async () => {
+    const { fixture, confirmar, criarCategoria, gravar } = montar();
+    const tela = fixture.componentInstance;
+    fixture.nativeElement.querySelector('.consultation-actions .primary').click();
+    await fixture.whenStable();
+    const digitar = (id: string, valor: string) => {
+      const input = fixture.nativeElement.querySelector(id) as HTMLInputElement;
+      input.value = valor;
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+    };
+    digitar('#descricaoItem', 'Lona');
+    digitar('#categoriaItem', '  Materiais Técnicos  ');
+    await fixture.whenStable();
+    expect(fixture.nativeElement.querySelector('.item-dialog button[type="submit"]').disabled).toBe(true);
+    expect(fixture.nativeElement.querySelector('#aviso-categoria-item').textContent).toContain('Use +');
+    confirmar.mockResolvedValueOnce(false);
+    await tela.criarCategoria();
+    expect(criarCategoria).not.toHaveBeenCalled();
+    expect(tela.podeSalvar).toBe(false);
+    await tela.criarCategoria();
+    expect(confirmar).toHaveBeenLastCalledWith('Cadastrar a categoria “Materiais Técnicos”?', 'Nova categoria', 'Adicionar');
+    expect(criarCategoria).toHaveBeenCalledWith({ tipo: 'Materiais Técnicos' });
+    expect(tela.podeSalvar).toBe(true);
+    tela.salvar();
+    expect(gravar).toHaveBeenCalledWith(expect.objectContaining({ idCategoria: 7 }));
+  });
+
+  it('aceita uma nova sigla confirmada e envia zero para ambos os limites totais desativados', async () => {
+    const { fixture, gravar } = montar();
+    const tela = fixture.componentInstance;
+    fixture.nativeElement.querySelector('button.edit').click();
+    await fixture.whenStable();
+    expect(tela.estoqueLimitado).toBe(true);
+    const limite = fixture.nativeElement.querySelector('#estoqueLimitado') as HTMLSelectElement;
+    limite.selectedIndex = 0;
+    limite.dispatchEvent(new Event('change', { bubbles: true }));
+    const unidade = fixture.nativeElement.querySelector('#unidade') as HTMLInputElement;
+    unidade.value = 'm2';
+    unidade.dispatchEvent(new Event('input', { bubbles: true }));
+    await fixture.whenStable();
+    expect(fixture.nativeElement.querySelector('#iMaximo')).toBeNull();
+    expect(tela.podeSalvar).toBe(false);
+    await tela.adicionarUnidade();
+    expect(tela.podeSalvar).toBe(true);
+    tela.salvar();
+    expect(gravar).toHaveBeenCalledWith(1, expect.objectContaining({ unidade: 'M2', iMinimo: 0, iMaximo: 0 }));
+  });
+
+  it('reaproveita siglas já usadas sem exigir nova confirmação', () => {
+    const { fixture } = montar([{ ...catalogo, unidade: 'RL' }]);
+    const tela = fixture.componentInstance;
+    tela.abrirModalNovo();
+    tela.descricaoItem = 'Bobina';
+    tela.categoriaDigitada = 'papeis';
+    tela.unidade = 'RL';
+    expect(tela.podeSalvar).toBe(true);
+    expect(tela.unidadeNova).toBe(false);
   });
 
   it('combina pesquisa por categoria sem acentos, situação e localização', () => {
