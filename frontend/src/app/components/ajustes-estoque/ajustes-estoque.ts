@@ -1,3 +1,4 @@
+import { AjusteInventario } from '../../models/ajuste-inventario.model';
 import { DatePipe } from '@angular/common';
 import { ChangeDetectorRef, Component, DestroyRef, inject, input, OnInit } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
@@ -8,19 +9,7 @@ import { ApiService } from '../../core/api.service';
 import { MODO_API } from '../../core/modo-api';
 
 type TipoAjuste = 'entrada' | 'saida';
-interface AjusteEstoque {
-  idContramedida: number;
-  idInventario: number;
-  idItem: number;
-  descricaoItem: string;
-  idLocalizacao: number;
-  endereco: string;
-  tipo: TipoAjuste;
-  quantidade: number;
-  unidade?: string;
-  dataRegistro: string;
-  responsavel: string;
-}
+
 
 @Component({
   selector: 'app-ajustes-estoque',
@@ -34,13 +23,13 @@ export class AjustesEstoque implements OnInit {
   private readonly api = this.modoApi ? inject(ApiService) : null;
   private readonly cdr = inject(ChangeDetectorRef);
   private readonly destroyRef = inject(DestroyRef);
-  ajustes: AjusteEstoque[] = [];
+  ajustes: AjusteInventario[] = [];
   carregando = false;
   erro = '';
 
   ngOnInit(): void { this.carregar(); }
 
-  get registros(): AjusteEstoque[] {
+  get registros(): AjusteInventario[] {
     return this.ajustes.filter(a => a.tipo === this.tipo()).slice(0, 12);
   }
 
@@ -48,7 +37,7 @@ export class AjustesEstoque implements OnInit {
     if (!this.api || this.carregando) return;
     this.carregando = true;
     this.erro = '';
-    this.api.get<AjusteEstoque[]>('Alertas/movimentos-inventario').pipe(
+    this.api.get<AjusteInventario[]>('Alertas/movimentos-inventario').pipe(
       takeUntilDestroyed(this.destroyRef),
       finalize(() => {
         this.carregando = false;

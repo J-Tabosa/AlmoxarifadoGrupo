@@ -1,4 +1,4 @@
-import { ChangeDetectorRef, Component, OnInit, inject } from '@angular/core';
+import { ChangeDetectorRef, Component, OnInit } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { finalize, forkJoin, timeout } from 'rxjs';
@@ -18,12 +18,15 @@ interface InventarioBanco {
 @Component({ selector: 'app-banco-operacional', imports: [FormsModule, RouterLink],
   templateUrl: './banco-operacional.html', styleUrl: './banco-operacional.css' })
 export class BancoOperacional implements OnInit {
-  private api = inject(ApiService);
-  private readonly cdr = inject(ChangeDetectorRef);
+  constructor(
+    private api: ApiService,
+    private cdr: ChangeDetectorRef,
+    private itensApi: ItensService,
+    private funcionariosApi: FuncionariosService,
+    private setoresApi: SetoresService
+  ) {}
+
   falhaConsulta = false;
-  private itensApi = inject(ItensService);
-  private funcionariosApi = inject(FuncionariosService);
-  private setoresApi = inject(SetoresService);
   readonly titulo = 'Funcionários e setores';
   locais: LocalizacaoModel[] = [];
   funcionarios: FuncionarioModel[] = [];
@@ -32,14 +35,18 @@ export class BancoOperacional implements OnInit {
   nomeSetor = '';
   funcionarioEditando: FuncionarioModel | null = null;
   funcionarioForm: FuncionarioPayload = this.novoFuncionario();
-  carregando = false; salvando = false; erro = '';
+  carregando = false;
+  salvando = false;
+  erro = '';
   ngOnInit() { this.carregar(); }
   get ativo() { return this.inventarios.find(i => !i.dataFim); }
   get locaisLegados() { return this.locais.filter(l => !l.grupoKey); }
   label(l: LocalizacaoModel) { return (l.descricaoL || l.sala + ' / ' + l.andar + ' / ' + l.posicao) + ' · #' + l.idLocalizacao; }
   carregar() {
     if (this.carregando) return;
-    this.carregando = true; this.erro = ''; this.falhaConsulta = false;
+    this.carregando = true;
+    this.erro = '';
+    this.falhaConsulta = false;
     this.cdr.markForCheck();
     forkJoin({ locais: this.itensApi.listarLocalizacoes(),
       funcionarios: this.funcionariosApi.listar(), setores: this.setoresApi.listar(),
@@ -60,7 +67,15 @@ export class BancoOperacional implements OnInit {
   criarSetor() {
     if (!this.nomeSetor.trim() || this.salvando) return;
     this.salvando = true;
-    this.setoresApi.criar({ nomeSetor: this.nomeSetor.trim() }).subscribe({next: () => { this.salvando = false; this.nomeSetor = ''; this.carregar(); this.cdr.markForCheck(); }, error: e => {this.falha(e); this.cdr.markForCheck();}});
+    this.setoresApi.criar({ nomeSetor: this.nomeSetor.trim() }).subscribe({
+      next: () => {
+        this.salvando = false;
+        this.nomeSetor = '';
+        this.carregar();
+        this.cdr.markForCheck();
+      },
+      error: e => this.falha(e)
+    });
   }
   novoFuncionario(): FuncionarioPayload { return { idSetor: 0, nomeFu: '', cargo: '', statusFu: 'A', senha: '' }; }
   limparFuncionario() { this.funcionarioEditando = null; this.funcionarioForm = this.novoFuncionario(); }
@@ -76,7 +91,15 @@ export class BancoOperacional implements OnInit {
     this.salvando = true;
     const f = this.funcionarioEditando;
     const req = f ? this.funcionariosApi.atualizarChave(f.idFuncionario, f.idSetor, p) : this.funcionariosApi.criar(p);
-    req.subscribe({next: () => { this.salvando = false; this.limparFuncionario(); this.carregar(); this.cdr.markForCheck(); }, error: e => {this.falha(e); this.cdr.markForCheck();}});
+    req.subscribe({
+      next: () => {
+        this.salvando = false;
+        this.limparFuncionario();
+        this.carregar();
+        this.cdr.markForCheck();
+      },
+      error: e => this.falha(e)
+    });
   }
   falha(e: unknown) { this.salvando = false; this.erro = mensagemErro(e); this.cdr.markForCheck(); }
 }

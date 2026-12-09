@@ -1,7 +1,6 @@
 import { PlantaService } from './services/planta';
 import { inject } from '@angular/core';
 import { MODO_API } from './core/modo-api';
-import { DialogoService } from './core/dialogo.service';
 import { Routes, Router } from '@angular/router';
 import { Painel } from './components/painel/painel';
 import { Item } from './components/item/item';
@@ -16,11 +15,6 @@ import { Relatorios } from './components/relatorios/relatorios';
 import { Configuracoes } from './components/configuracoes/configuracoes';
 import { BancoOperacional } from './components/banco-operacional/banco-operacional';
 
-function apenasDemo() {
-  if (!inject(MODO_API)) return true;
-  inject(DialogoService).erro('Esta tela ainda não foi integrada ao banco real. Para usar o protótipo, abra a demonstração no rodapé.', 'Integração pendente');
-  return inject(Router).createUrlTree(['/item']);
-}
 function carregarPlanta() { return inject(MODO_API) ? inject(PlantaService).carregarBanco() : true; }
 function carregarPlantaEntrada() {
   if (!inject(MODO_API)) return true;
@@ -43,7 +37,7 @@ export const routes: Routes = [
   { path: 'conferencia/contagem/:id', component: InventarioFisico, canMatch: [bancoReal], canActivate: [carregarPlanta],
     canDeactivate: [(component: InventarioFisico) => component.podeSair()] },
   { path: 'conferencia', component: InventarioFisico, canMatch: [bancoReal], canActivate: [carregarPlanta] },
-  { path: 'conferencia', component: Conferencia, canActivate: [apenasDemo] },
+  { path: 'conferencia', component: Conferencia },
   { path: 'divergencias', component: Divergencias },
   { path: 'relatorios', component: Relatorios },
   { path: 'configuracoes', component: Configuracoes, canActivate: [carregarPlanta], canDeactivate: [(component: Configuracoes) => component.canLeave()] },

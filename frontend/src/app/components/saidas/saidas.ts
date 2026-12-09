@@ -1,3 +1,5 @@
+import { AjustesEstoque } from '../ajustes-estoque/ajustes-estoque';
+import { normalizarPesquisa, dataHoraLocal } from '../../shared/formulario';
 import { rotuloLocal } from '../../core/endereco-planta';
 import { MODO_API } from '../../core/modo-api';
 import { ChangeDetectorRef, Component, DestroyRef, HostListener, OnInit, inject } from '@angular/core';
@@ -21,7 +23,6 @@ interface LinhaRequisicaoForm {
   idLocalizacao?: number;
 }
 
-import { AjustesEstoque } from '../ajustes-estoque/ajustes-estoque';
 
 @Component({
   selector: 'app-saidas',
@@ -44,7 +45,7 @@ export class Saidas implements OnInit {
   private requisicaoOriginal: RequisicaoModel | null = null;
   get edicaoSemBaixa(): boolean { return !!this.requisicaoOriginal && !this.requisicaoOriginal.baixaAplicada; }
 
-  dataHoraS = this.dataHoraLocalAtual();
+  dataHoraS = dataHoraLocal();
   justificativa = 'Consumo interno';
   tipoS = 'consumo';
   linhas: LinhaRequisicaoForm[] = [{ idItem: null, quantidadeS: 1 }];
@@ -114,11 +115,6 @@ export class Saidas implements OnInit {
       });
   }
 
-  private dataHoraLocalAtual(): string {
-    const agora = new Date();
-    const local = new Date(agora.getTime() - agora.getTimezoneOffset() * 60000);
-    return local.toISOString().slice(0, 16);
-  }
 
   private carregarFuncionarios(): void {
     this.funcionariosApi.listar().pipe(finalize(() => this.cdr.markForCheck())).subscribe({
@@ -176,7 +172,7 @@ export class Saidas implements OnInit {
   }
 
   itensFiltradosModal(): ItemModel[] {
-    const termo = this.normalizarPesquisa(this.pesquisaItemModal);
+    const termo = normalizarPesquisa(this.pesquisaItemModal);
     return this.itensCatalogo
       .filter(item => item.statusIt === 'A')
       .filter(item => {
@@ -190,7 +186,7 @@ export class Saidas implements OnInit {
           String(item.saldoTotal ?? ''),
           item.statusIt,
         ];
-        return atributos.some(valor => this.normalizarPesquisa(valor).includes(termo));
+        return atributos.some(valor => normalizarPesquisa(valor).includes(termo));
       });
   }
 
@@ -231,13 +227,6 @@ export class Saidas implements OnInit {
     return true;
   }
 
-  private normalizarPesquisa(valor: string): string {
-    return (valor ?? '')
-      .normalize('NFD')
-      .replace(/[\u0300-\u036f]/g, '')
-      .toLocaleLowerCase('pt-BR')
-      .trim();
-  }
 
   itemSelecionado(idItem: number | null): ItemModel | undefined {
     return this.itensCatalogo.find(item => item.idItem === idItem);
@@ -283,7 +272,7 @@ export class Saidas implements OnInit {
     this.idSolicitanteEditando = requisicao.idFuncionario;
     this.idSolicitanteForm = requisicao.idFuncionario;
     this.idAlmoxarifeForm = requisicao.idAlmoxarife;
-    this.dataHoraS = this.paraDateTimeLocal(requisicao.dataHoraS);
+    this.dataHoraS = dataHoraLocal(requisicao.dataHoraS);
     this.tipoS = requisicao.tipoS || 'consumo';
     this.justificativa = requisicao.justificativa || '';
     this.linhas = (requisicao.itens || []).map(item => ({
@@ -299,13 +288,6 @@ export class Saidas implements OnInit {
     if (this.linhas.length === 0) this.linhas = [{ idItem: null, quantidadeS: 1 }];
   }
 
-  private paraDateTimeLocal(valor: string): string {
-    if (!valor) return this.dataHoraLocalAtual();
-    const data = new Date(valor);
-    if (Number.isNaN(data.getTime())) return valor.slice(0, 16);
-    const local = new Date(data.getTime() - data.getTimezoneOffset() * 60000);
-    return local.toISOString().slice(0, 16);
-  }
 
   salvar(): void {
     if (this.salvando) return;
@@ -387,7 +369,7 @@ export class Saidas implements OnInit {
     this.idEditando = null;
     this.idSolicitanteEditando = null;
     this.requisicaoOriginal = null;
-    this.dataHoraS = this.dataHoraLocalAtual();
+    this.dataHoraS = dataHoraLocal();
     this.justificativa = 'Consumo interno';
     this.tipoS = 'consumo';
     this.linhas = [{ idItem: null, quantidadeS: 1 }];

@@ -2,7 +2,7 @@ import { Observable, map } from 'rxjs';
 import { MODO_API } from '../core/modo-api';
 import { ApiService } from '../core/api.service';
 import { Injectable, inject } from '@angular/core';
-import { BancoLocalService } from '../core/banco-local.service';
+import { BancoLocalService, proximoId } from '../core/banco-local.service';
 import { FuncionarioModel, FuncionarioPayload } from '../models/funcionario.model';
 
 @Injectable({ providedIn: 'root' })
@@ -19,12 +19,11 @@ export class FuncionariosService {
   }
 
   consultarChave(idFuncionario: number, idSetor: number): Observable<FuncionarioModel> {
-    if (this.remoto) return this.listar().pipe(map(lista => { const f = lista.find(x => x.idFuncionario === idFuncionario && x.idSetor === idSetor); if (!f) throw new Error('Funcionário não encontrado.'); return f; }));
-    return this.banco!.ler(d => {
-      const f = d.funcionarios.find(x => x.idFuncionario === idFuncionario && x.idSetor === idSetor);
-      if (!f) throw new Error('Funcionário não encontrado.');
-      return { ...f, setor: d.setores.find(s => s.idSetor === f.idSetor) ?? null };
-    });
+    return this.listar().pipe(map(lista => {
+      const funcionario = lista.find(f => f.idFuncionario === idFuncionario && f.idSetor === idSetor);
+      if (!funcionario) throw new Error('Funcionário não encontrado.');
+      return funcionario;
+    }));
   }
 
   criar(payload: FuncionarioPayload): Observable<FuncionarioModel> {
@@ -32,7 +31,7 @@ export class FuncionariosService {
     return this.banco!.alterar(d => {
       if (!d.setores.some(s => s.idSetor === payload.idSetor)) throw new Error('Selecione um setor válido.');
       const registro: FuncionarioModel = {
-        idFuncionario: this.proximoId(d.funcionarios.map(f => f.idFuncionario)),
+        idFuncionario: proximoId(d.funcionarios.map(f => f.idFuncionario)),
         idSetor: payload.idSetor, nomeFu: payload.nomeFu.trim(), cargo: payload.cargo.trim(), statusFu: payload.statusFu,
       };
       d.funcionarios.push(registro);
@@ -64,5 +63,4 @@ export class FuncionariosService {
     });
   }
 
-  private proximoId(ids: number[]): number { return ids.length ? Math.max(...ids) + 1 : 1; }
 }

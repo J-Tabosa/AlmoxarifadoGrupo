@@ -32,6 +32,11 @@ export function validarMovimentacaoPermitida(dados: Pick<BancoLocal, 'inventario
   if (ativo) throw new Error('Movimentações e alterações de estoque estão bloqueadas durante o inventário #' + ativo.idInventario + '. Finalize o inventário para liberar o estoque.');
 }
 
+// IDs locais não são usados para cadastrar registros no MySQL.
+export function proximoId(ids: number[]): number {
+  return ids.length ? Math.max(...ids) + 1 : 1;
+}
+
 function clonar<T>(valor: T): T {
   if (valor === undefined || valor === null) return valor;
   return JSON.parse(JSON.stringify(valor)) as T;

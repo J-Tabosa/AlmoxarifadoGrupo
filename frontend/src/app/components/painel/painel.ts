@@ -1,3 +1,4 @@
+import { reposicionarZoom } from '../../shared/map-zoom';
 import { mensagemErro } from '../../core/app-error';
 import { ChangeDetectorRef, Component, ElementRef, HostListener, inject, OnDestroy } from '@angular/core';
 import { NgClass } from '@angular/common';
@@ -95,16 +96,10 @@ export class Painel implements OnDestroy {
 
     private setMapZoom(next: number, viewport: HTMLElement, x: number, y: number): void {
         if (next === this.mapZoom) return;
-        const grid = viewport.querySelector<HTMLElement>('#addressGrid');
-        if (!grid) return;
-        const before = grid.getBoundingClientRect();
-        const fx = before.width ? (x - before.left) / before.width : 0;
-        const fy = before.height ? (y - before.top) / before.height : 0;
-        this.mapZoom = next;
-        this.cdr.detectChanges();
-        const after = grid.getBoundingClientRect();
-        viewport.scrollLeft += after.left + fx * after.width - x;
-        viewport.scrollTop += after.top + fy * after.height - y;
+        reposicionarZoom(viewport, '#addressGrid', x, y, () => {
+            this.mapZoom = next;
+            this.cdr.detectChanges();
+        });
     }
 
     match(s: Posicao): boolean { return this.planta.matchingRack(s, this.query, this.mode); }

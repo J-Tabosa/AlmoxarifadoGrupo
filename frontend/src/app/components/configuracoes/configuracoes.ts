@@ -1,9 +1,9 @@
+import { reposicionarZoom } from '../../shared/map-zoom';
 import { mensagemErro } from '../../core/app-error';
-import { Estado } from '../../services/planta';
 import { ChangeDetectorRef, Component, HostListener, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
-import { Grupo, PlantaService, Posicao } from '../../services/planta';
+import { Estado, Grupo, PlantaService, Posicao } from '../../services/planta';
 import { MapPan } from '../../shared/map-pan';
 
 type Aba = 'enderecamento' | 'aparencia' | 'usuarios' | 'seguranca' | 'backup';
@@ -167,17 +167,10 @@ export class Configuracoes {
 
     private setMapZoom(next: number, viewport: HTMLElement, x: number, y: number): void {
         if (next === this.mapZoom || this.drag) return;
-        const grid = viewport.querySelector<HTMLElement>('.preview-location-grid');
-        if (!grid) return;
-        const before = grid.getBoundingClientRect();
-        const fx = before.width ? (x - before.left) / before.width : 0;
-        const fy = before.height ? (y - before.top) / before.height : 0;
-        this.mapZoom = next;
-        // Atualiza o tamanho real da grade antes de reposicionar as barras de rolagem.
-        this.cdr.detectChanges();
-        const after = grid.getBoundingClientRect();
-        viewport.scrollLeft += after.left + fx * after.width - x;
-        viewport.scrollTop += after.top + fy * after.height - y;
+        reposicionarZoom(viewport, '.preview-location-grid', x, y, () => {
+            this.mapZoom = next;
+            this.cdr.detectChanges();
+        });
     }
 
     /** Clique simples pelo teclado ou por tecnologias assistivas. O mouse e toque

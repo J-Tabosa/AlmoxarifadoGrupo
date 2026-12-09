@@ -2,7 +2,7 @@ import { Observable } from 'rxjs';
 import { MODO_API } from '../core/modo-api';
 import { ItensApiService } from './itens-api.service';
 import { Injectable, inject } from '@angular/core';
-import { BancoLocalService, validarMovimentacaoPermitida } from '../core/banco-local.service';
+import { BancoLocalService, validarMovimentacaoPermitida, proximoId } from '../core/banco-local.service';
 import { EstoqueModel, EstoqueConfiguracaoPayload } from '../models/estoque.model';
 import { ItemModel, ItemPayload } from '../models/item.model';
 import { LocalizacaoModel } from '../models/localizacao.model';
@@ -25,14 +25,17 @@ export class ItensService {
     })));
   }
 
-  listarLocalizacoes(): Observable<LocalizacaoModel[]> { return this.remoto ? this.remoto.listarLocalizacoes() : this.banco!.ler(d => d.localizacoes); }
+  listarLocalizacoes(): Observable<LocalizacaoModel[]> {
+    if (this.remoto) return this.remoto.listarLocalizacoes();
+    return this.banco!.ler(d => d.localizacoes);
+  }
 
   criar(payload: ItemPayload): Observable<ItemModel> {
     if (this.remoto) return this.remoto.criar(payload);
     return this.banco!.alterar(d => {
       validarMovimentacaoPermitida(d);
       if (!d.categorias.some(c => c.idCategoria === payload.idCategoria)) throw new Error('Selecione uma categoria válida.');
-      const idItem = this.proximoId(d.itens.map(x => x.idItem));
+      const idItem = proximoId(d.itens.map(x => x.idItem));
       const estoques = this.montarEstoques(payload.estoques, idItem, d.localizacoes, []);
       const registro: ItemModel = {
         idItem, idCategoria: payload.idCategoria, descricaoItem: payload.descricaoItem.trim(),
@@ -98,5 +101,4 @@ export class ItensService {
     });
   }
 
-  private proximoId(ids: number[]): number { return ids.length ? Math.max(...ids) + 1 : 1; }
 }

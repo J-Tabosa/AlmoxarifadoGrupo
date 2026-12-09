@@ -1,12 +1,12 @@
+import { normalizarPesquisa, dataHoraLocal } from '../../shared/formulario';
 import { rotuloLocal } from '../../core/endereco-planta';
-import { ChangeDetectorRef } from '@angular/core';
 import { finalize } from 'rxjs';
 import { MODO_API } from '../../core/modo-api';
 import { ApiService } from '../../core/api.service';
 import { FuncionariosService } from '../../services/funcionarios.service';
 import { FuncionarioModel } from '../../models/funcionario.model';
 import { LocalizacaoModel } from '../../models/localizacao.model';
-import { Component, HostListener, OnInit, inject } from '@angular/core';
+import { ChangeDetectorRef, Component, HostListener, OnInit, inject } from '@angular/core';
 import { DatePipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, RouterLink } from '@angular/router';
@@ -55,7 +55,7 @@ export class Entradas implements OnInit {
   quantidade: number | null = null;
   eMinimo: number | null = 0;
   eMaximo: number | null = 0;
-  dataHoraE = this.agora();
+  dataHoraE = dataHoraLocal();
   lote = '';
   validade = '';
   grupoKey = '';
@@ -151,10 +151,6 @@ export class Entradas implements OnInit {
     } else this.api!.listar().pipe(finalize(() => this.cdr.markForCheck())).subscribe({ next: d => this.entradas = d, error: e => this.erro = mensagemErro(e) });
   }
 
-  private agora(): string {
-    const d = new Date();
-    return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
-  }
 
   get item() { return this.itens.find(i => i.idItem === this.idItem); }
   get fornecedor() { return this.fornecedores.find(f => f.idFornecedor === this.idFornecedor); }
@@ -248,7 +244,7 @@ export class Entradas implements OnInit {
   }
 
   itensFiltradosModal(): ItemModel[] {
-    const termo = this.normalizarPesquisa(this.pesquisaItemModal);
+    const termo = normalizarPesquisa(this.pesquisaItemModal);
     return this.itens.filter(item => {
       if (!termo) return true;
       return [
@@ -258,7 +254,7 @@ export class Entradas implements OnInit {
         item.unidade,
         this.localizacaoItem(item),
         String(item.saldoTotal ?? ''),
-      ].some(valor => this.normalizarPesquisa(valor).includes(termo));
+      ].some(valor => normalizarPesquisa(valor).includes(termo));
     });
   }
 
@@ -271,7 +267,7 @@ export class Entradas implements OnInit {
   }
 
   fornecedoresFiltradosModal(): FornecedorModel[] {
-    const termo = this.normalizarPesquisa(this.pesquisaFornecedorModal);
+    const termo = normalizarPesquisa(this.pesquisaFornecedorModal);
     const termoNumerico = termo.replace(/\D/g, '');
     return this.fornecedores.filter(fornecedor => {
       if (!termo) return true;
@@ -282,19 +278,12 @@ export class Entradas implements OnInit {
         fornecedor.cnpj ?? '',
         fornecedor.contato ?? '',
       ];
-      const correspondeTexto = texto.some(valor => this.normalizarPesquisa(valor).includes(termo));
+      const correspondeTexto = texto.some(valor => normalizarPesquisa(valor).includes(termo));
       const cnpjNumerico = (fornecedor.cnpj ?? '').replace(/\D/g, '');
       return correspondeTexto || (!!termoNumerico && cnpjNumerico.includes(termoNumerico));
     });
   }
 
-  private normalizarPesquisa(valor: string): string {
-    return (valor ?? '')
-      .normalize('NFD')
-      .replace(/[\u0300-\u036f]/g, '')
-      .toLocaleLowerCase('pt-BR')
-      .trim();
-  }
 
   escolherPosicao(n: number | null): void {
     if (this.posicao !== n) this.limparLimites();
@@ -406,7 +395,7 @@ export class Entradas implements OnInit {
     this.limparLimites();
     this.idEstante = this.prateleira = this.posicao = null;
     this.grupoKey = this.lote = this.validade = this.erro = '';
-    this.dataHoraE = this.agora();
+    this.dataHoraE = dataHoraLocal();
     this.fecharMapa();
     this.fecharModalSelecao();
   }

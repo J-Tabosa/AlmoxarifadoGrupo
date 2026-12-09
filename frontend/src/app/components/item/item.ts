@@ -1,3 +1,4 @@
+import { normalizarPesquisa } from '../../shared/formulario';
 import { decodificarLocal, rotuloLocal } from '../../core/endereco-planta';
 import { finalize } from 'rxjs';
 import { ChangeDetectorRef, Component, DestroyRef, ElementRef, HostListener, OnInit, ViewChild, inject } from '@angular/core';
@@ -65,8 +66,8 @@ export class Item implements OnInit {
   private readonly unidadesPadrao = ['UN', 'CX', 'PC', 'L', 'KG'];
 
   get categoriaSelecionada(): CategoriaModel | undefined {
-    const nome = this.normalizar(this.categoriaDigitada);
-    return nome ? this.categorias.find(c => this.normalizar(c.tipo) === nome) : undefined;
+    const nome = normalizarPesquisa(this.categoriaDigitada);
+    return nome ? this.categorias.find(c => normalizarPesquisa(c.tipo) === nome) : undefined;
   }
 
   get categoriaNova(): boolean {
@@ -194,7 +195,7 @@ export class Item implements OnInit {
   }
 
   get itensFiltrados(): ItemModel[] {
-    const termo = this.normalizar(this.pesquisaItens);
+    const termo = normalizarPesquisa(this.pesquisaItens);
     const locaisPorId = new Map(this.localizacoes.map(l => [l.idLocalizacao, l]));
     const candidatos = this.itens.filter(item => !this.filtroSituacao || item.statusIt === this.filtroSituacao);
     const linhas = candidatos.map(item => {
@@ -218,7 +219,7 @@ export class Item implements OnInit {
         ...(item.estoques ?? []).map(e => e.idLocalizacao),
         ...locais.flatMap(l => l ? [l.sala, l.andar, l.posicao, l.idEstante, rotuloLocal(l)] : []),
       ];
-      return campos.some(valor => this.normalizar(String(valor ?? '')).includes(termo));
+      return campos.some(valor => normalizarPesquisa(String(valor ?? '')).includes(termo));
     });
 
     const direcao = this.ordemAscendente ? 1 : -1;
@@ -318,13 +319,6 @@ export class Item implements OnInit {
     this.mapaFiltro.nativeElement.close();
   }
 
-  private normalizar(valor: string): string {
-    return valor
-      .normalize('NFD')
-      .replace(/[\u0300-\u036f]/g, '')
-      .toLocaleLowerCase('pt-BR')
-      .trim();
-  }
 
   localizacoesItem(item: ItemModel): string[] {
     const locais = (item.estoques || []).map((estoque) => {

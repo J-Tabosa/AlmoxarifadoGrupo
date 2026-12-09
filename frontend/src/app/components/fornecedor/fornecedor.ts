@@ -1,3 +1,4 @@
+import { normalizarPesquisa } from '../../shared/formulario';
 import { MODO_API } from '../../core/modo-api';
 import { ChangeDetectorRef, Component, ElementRef, inject, HostListener, OnDestroy, OnInit, ViewChild } from '@angular/core';
 import { FormsModule } from '@angular/forms';
@@ -64,9 +65,9 @@ export class Fornecedor implements OnInit, OnDestroy {
   }
 
   get fornecedoresFiltrados(): FornecedorModel[] {
-    const termo = this.normalizar(this.pesquisaFornecedores);
+    const termo = normalizarPesquisa(this.pesquisaFornecedores);
     const digitos = /^[0-9.\/\s-]+$/.test(termo) ? termo.replace(/\D/g, '') : '';
-    const contem = (valor: string | undefined | null) => this.normalizar(valor ?? '').includes(termo);
+    const contem = (valor: string | undefined | null) => normalizarPesquisa(valor ?? '').includes(termo);
     const campo = this.campoBusca;
     return this.fornecedores.filter(fornecedor => {
       if (this.filtroSituacao && fornecedor.statusFo !== this.filtroSituacao) return false;
@@ -128,13 +129,6 @@ export class Fornecedor implements OnInit, OnDestroy {
     this.voltarInicioLista();
   }
 
-  private normalizar(valor: string): string {
-    return valor
-      .normalize('NFD')
-      .replace(/[\u0300-\u036f]/g, '')
-      .toLocaleLowerCase('pt-BR')
-      .trim();
-  }
 
   formatarCnpj(valor: string): string {
     const numeros = (valor || '').replace(/\D/g, '');

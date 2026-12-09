@@ -1,3 +1,4 @@
+import { AjusteInventario } from '../../models/ajuste-inventario.model';
 import { MODO_API } from '../../core/modo-api';
 import { ChangeDetectorRef, Component, OnInit, inject } from '@angular/core';
 import { DatePipe } from '@angular/common';
@@ -17,20 +18,7 @@ type Campo = 'todos' | 'registro' | 'item' | 'responsavel' | 'origem' | 'local';
 type EntradaHistorico = Pick<EntradaModel, 'idEntrada' | 'idItem' | 'quantidade' | 'dataHoraE'> &
   Partial<Pick<EntradaModel, 'idLocalizacao' | 'descricaoItem' | 'unidade' | 'nomeFornecedor' | 'endereco'>> &
   { idFuncionario?: number; idFornecedor?: number | null; tipoE?: string; nomeFuncionario?: string };
-interface AjusteInventario {
-  idContramedida: number;
-  idInventario: number;
-  idItem: number;
-  descricaoItem: string;
-  idLocalizacao: number;
-  endereco: string;
-  tipo: 'entrada' | 'saida';
-  quantidade: number;
-  unidade?: string;
-  dataRegistro: string;
-  responsavel: string;
-  descricao: string;
-}
+
 interface LinhaHistorico {
   chave: string;
   id: number;

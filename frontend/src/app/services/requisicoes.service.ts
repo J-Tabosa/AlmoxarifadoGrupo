@@ -3,7 +3,7 @@ import { ApiService } from '../core/api.service';
 import { inject } from '@angular/core';
 import { Observable, map } from 'rxjs';
 import { Injectable } from '@angular/core';
-import { BancoLocalService, BancoLocal, validarMovimentacaoPermitida } from '../core/banco-local.service';
+import { BancoLocalService, BancoLocal, validarMovimentacaoPermitida, proximoId } from '../core/banco-local.service';
 import { FuncionarioModel } from '../models/funcionario.model';
 import { RequisicaoItemModel, RequisicaoModel, RequisicaoPayload } from '../models/requisicao.model';
 import { PlantaService } from './planta';
@@ -40,7 +40,7 @@ export class RequisicoesService {
       const itens = this.validarItens(payload, d);
       this.movimentar([], itens, d);
       const registro: RequisicaoModel = {
-        idRequisicao: this.proximoId(d.requisicoes.map(r => r.idRequisicao)),
+        idRequisicao: proximoId(d.requisicoes.map(r => r.idRequisicao)),
         idFuncionario: payload.idFuncionario,
         idAlmoxarife: payload.idAlmoxarife,
         dataHoraS: payload.dataHoraS,
@@ -207,7 +207,4 @@ export class RequisicoesService {
     };
   }
 
-  private proximoId(ids: number[]): number {
-    return ids.length ? Math.max(...ids) + 1 : 1;
-  }
 }
