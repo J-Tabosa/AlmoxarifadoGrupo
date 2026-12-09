@@ -1,3 +1,4 @@
+import { prepararBancoDeTeste } from '../../core/banco-local.fixture';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Conferencia } from './conferencia';
 import { InventariosService } from '../../services/inventarios.service';
@@ -8,6 +9,7 @@ describe('Conferencia', () => {
 
   beforeEach(async () => {
     localStorage.clear();
+    prepararBancoDeTeste();
     await TestBed.configureTestingModule({ imports: [Conferencia] }).compileComponents();
     fixture = TestBed.createComponent(Conferencia);
     component = fixture.componentInstance;

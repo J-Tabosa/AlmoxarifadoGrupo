@@ -1,3 +1,4 @@
+import { prepararBancoDeTeste } from '../core/banco-local.fixture';
 import { TestBed } from '@angular/core/testing';
 import { validarMovimentacaoPermitida } from '../core/banco-local.service';
 import { InventarioModel } from '../models/inventario.model';
@@ -12,6 +13,7 @@ describe('InventariosService', () => {
 
   beforeEach(() => {
     localStorage.clear();
+    prepararBancoDeTeste();
     TestBed.configureTestingModule({ providers: [InventariosService] });
     service = TestBed.inject(InventariosService);
     planta = TestBed.inject(PlantaService);

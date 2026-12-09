@@ -9,7 +9,7 @@ import { DialogoService } from '../../core/dialogo.service';
   selector: 'app-ficha-item',
   imports: [RouterLink],
   templateUrl: './ficha-item.html',
-  styleUrls: ['../item/item.css', './ficha-item.css']
+  styleUrl: './ficha-item.css'
 })
 export class FichaItem {
   private readonly host: HTMLElement = inject(ElementRef<HTMLElement>).nativeElement;

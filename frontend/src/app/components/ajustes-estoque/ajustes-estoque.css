@@ -1,0 +1,9 @@
+.ajustes-panel {
+  margin-block: 16px;
+}
+
+.ajustes-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}

@@ -197,7 +197,7 @@ export class PlantaService {
 
     constructor() {
         this.state = this.modoApi ? this.createInitial() : this.load() ?? this.createInitial();
-        if (!this.modoApi) { this.removeDemoData(); this.refreshStock(); }
+        if (!this.modoApi) this.refreshStock();
         try {
             document.body.classList.toggle('dark', localStorage.getItem('pqn-angular-tema') === 'dark');
         } catch { /* O tema padrão permanece disponível. */ }
@@ -256,31 +256,6 @@ export class PlantaService {
         } catch { return null; }
     }
 
-    /** Remove somente os registros fictícios da versão anterior, sem apagar a planta salva. */
-    private removeDemoData(): void {
-        const demoCodes = new Set(['MAT-001', 'MAT-015', 'MAT-021', 'MAT-032', 'MAT-044', 'MAT-053']);
-        let changed = false;
-
-        for (const group of this.groups) {
-            for (const slot of [...group.slots, ...group.archived]) {
-                const contents = slot.contents.filter(p => !demoCodes.has(p.itemCode));
-                if (contents.length !== slot.contents.length) {
-                    slot.contents = contents;
-                    changed = true;
-                }
-
-                // A única marca de conferência simulada era a posição 01-05 do grupo central.
-                if (group.key === 'central' && slot.idlocalizacao === 5 &&
-                    slot.r === 1 && slot.c === 5 && slot.review && !slot.contents.length) {
-                    slot.review = false;
-                    changed = true;
-                }
-            }
-        }
-
-        if (changed) this.persist();
-    }
-
     /** Projeção do estoque do catálogo para o mapa. Não soma novamente as entradas.
      * Localizações antigas sem vínculo explícito não são atribuídas a estantes por suposição.
      */
@@ -299,7 +274,8 @@ export class PlantaService {
                 for (const group of this.groups) {
                     for (const slot of [...group.slots, ...group.archived]) {
                         // A projeção é reconstruída; a planta continua sendo a fonte da geometria.
-                        slot.contents = slot.contents.filter(p => !/^ITEM-\d+$/.test(p.itemCode));
+                        slot.contents = [];
+                        slot.review = false;
                     }
                 }
                 for (const item of d.itens) {

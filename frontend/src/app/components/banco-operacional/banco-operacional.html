@@ -1,6 +1,6 @@
 <div class="path">Sistema / <em>{{ titulo }}</em></div>
 <section class="panel">
-  <div class="panel-head"><div><h2 class="panel-title">{{ titulo }}</h2><p>Dados do banco bd_almoxarifado · endereçamento por sala, andar e posição.</p></div><button class="btn" type="button" (click)="carregar()" [disabled]="carregando || salvando">Atualizar</button></div>
+  <div class="panel-head"><div><h2 class="panel-title">{{ titulo }}</h2><p>Gerencie os cadastros de funcionários, setores e endereços anteriores.</p></div><button class="btn" type="button" (click)="carregar()" [disabled]="carregando || salvando">Atualizar</button></div>
   @if (erro) { <div class="panel-pad banco-erro" role="alert">{{ erro }}</div> }
   @if (carregando) { <p class="panel-pad">Consultando API...</p> }
   @else if (falhaConsulta) {
@@ -10,39 +10,7 @@
     </div>
   }
   @else {
-  @switch (tela) {
-    @case ('painel') {
-      <div class="panel-pad banco-filtros"><div class="field"><label>Pesquisar endereço ou material</label><input type="search" [(ngModel)]="pesquisa"></div><div class="field"><label>Sala</label><select [(ngModel)]="sala"><option value="">Todas</option>@for (s of salas; track s) { <option [value]="s">{{ s }}</option> }</select></div><button class="btn primary" routerLink="/entradas">Nova entrada</button><button class="btn" routerLink="/configuracoes">Localizações</button></div>
-      <div class="panel-pad">
-        <p class="hint">Visão por endereços reais, sem presumir a geometria de uma planta. Verde: com saldo · vermelho: abaixo do mínimo · amarelo: inventário · cinza: vazio/inativo.</p>
-        @for (s of salas; track s) {
-          @if (!sala || sala === s) {
-            <h3>Sala {{ s }}</h3>
-            <div class="banco-grid">
-            @for (l of filtrados; track l.idLocalizacao) {
-              @if (l.sala === s) {
-                <button class="banco-tile" [class]="estado(l)" [class.selecionado]="selecionado === l.idLocalizacao" type="button" (click)="selecionado = l.idLocalizacao">
-                  <strong>{{ l.descricaoL || l.andar + ' / ' + l.posicao }}</strong><small>#{{ l.idLocalizacao }} · {{ l.andar }} / {{ l.posicao }}</small><small>{{ estoques(l.idLocalizacao).length }} item(ns)</small>
-                </button>
-              }
-            }
-            </div>
-          }
-        } @empty { <p>Nenhuma localização cadastrada. Cadastre em Configurações.</p> }
-      </div>
-      @if (localSelecionado; as l) {
-        <div class="panel-pad"><h3>{{ label(l) }}</h3>
-          <div class="table-scroller"><table class="table"><thead><tr><th>Material</th><th>Saldo</th><th>Mínimo / máximo</th><th>Ações</th></tr></thead><tbody>
-          @for (e of estoques(l.idLocalizacao); track e.idItem) {
-            <tr><td>{{ e.item.descricaoItem }}</td><td>{{ e.saldo }} {{ e.item.unidade }}</td><td>{{ e.eMinimo }} / {{ e.eMaximo || 'Sem limite' }}</td>
-            <td><button class="btn small" routerLink="/entradas" [queryParams]="{item: e.idItem, localizacao: l.idLocalizacao}" [disabled]="l.statusL !== 'A' || e.item.statusIt !== 'A' || !!ativo">Entrada</button> <button class="btn small" routerLink="/saidas" [queryParams]="{item: e.idItem, localizacao: l.idLocalizacao}" [disabled]="!e.saldo || l.statusL !== 'A' || e.item.statusIt !== 'A' || !!ativo">Saída</button></td></tr>
-          } @empty { <tr><td colspan="4">Nenhum material vinculado.</td></tr> }
-          </tbody></table></div>
-          <button class="btn" routerLink="/entradas" [queryParams]="{localizacao: l.idLocalizacao}" [disabled]="l.statusL !== 'A' || !!ativo">Adicionar entrada</button>
-        </div>
-      }
-    }
-    @case ('configuracoes') {
+
       <div class="panel-pad"><p>As localizações do mapa são geradas automaticamente em Configurações.</p><button class="btn primary" routerLink="/configuracoes">Voltar à planta visual</button></div>
       @if (locaisLegados.length) {
         <div class="panel-pad"><h3>Endereços anteriores fora do mapa</h3><p class="hint">Estes endereços não foram associados automaticamente a uma estante.</p></div>
@@ -64,31 +32,6 @@
         <p class="hint">Senhas novas são armazenadas como hash. Redefina senhas antigas. O setor faz parte da chave e não é alterado na edição.</p>
         @for (f of funcionarios; track f.idFuncionario + ':' + f.idSetor) { <p>#{{ f.idFuncionario }} · {{ f.nomeFu }} · {{ f.cargo }} · {{ f.setor?.nomeSetor }} · {{ f.statusFu }} <button type="button" class="btn small" (click)="editarFuncionario(f)">Editar</button></p> }
       </div>
-    }
-    @case ('conferencia') {
-      <div class="panel-pad">
-        @if (ativo; as i) {
-          <h3>Contagem #{{ i.idInventario }} · {{ nomeLocal(i.idLocalizacao) }}</h3>
-          <p class="note">Movimentações bloqueadas até concluir ou cancelar. Confirme a quantidade física de cada material.</p>
-          <div class="table-scroller"><table class="table"><thead><tr><th>Material</th><th>Saldo do sistema</th><th>Contagem física</th><th>Observação</th></tr></thead><tbody>
-          @for (c of contagens; track c.idItem) { <tr><td>{{ c.nome }}</td><td>{{ c.saldo }}</td><td><input type="number" min="0" step="1" [(ngModel)]="c.saldoFisico"></td><td><input maxlength="500" [(ngModel)]="c.observacao"></td></tr> } @empty { <tr><td colspan="4">Nenhum material vinculado. Confirme que o endereço está vazio. Material desconhecido precisa de regularização antes da contagem.</td></tr> }
-          </tbody></table></div>
-          <div class="banco-filtros"><button type="button" class="btn" (click)="salvarContagem(false)" [disabled]="salvando">Salvar ocorrências</button><button type="button" class="btn primary" (click)="salvarContagem(true)" [disabled]="salvando || !contagemCompleta">Concluir inventário</button><button type="button" class="btn danger" (click)="cancelar()" [disabled]="salvando">Cancelar inventário</button></div>
-        } @else {
-          <form class="banco-filtros" (ngSubmit)="iniciar()"><div class="field"><label>Localização a auditar</label><select name="loc" required [(ngModel)]="idLocalizacao"><option [ngValue]="null">Selecione</option>@for (l of locais; track l.idLocalizacao) { @if (l.statusL === 'A') { <option [ngValue]="l.idLocalizacao">{{ label(l) }}</option> } }</select></div><div class="field"><label>Responsável</label><select name="responsavel" required [(ngModel)]="idFuncionario"><option [ngValue]="null">Selecione</option>@for (f of funcionarios; track f.idFuncionario) { @if (f.statusFu === 'A') { <option [ngValue]="f.idFuncionario">{{ f.nomeFu }}</option> } }</select></div><button type="submit" class="btn primary" [disabled]="salvando || !idFuncionario || !idLocalizacao">Iniciar inventário</button></form>
-          <p class="hint">O banco atual guarda uma localização e um responsável por inventário.</p>
-        }
-      </div>
-      <div class="table-scroller"><table class="table"><thead><tr><th>ID</th><th>Localização</th><th>Responsável</th><th>Início</th><th>Fim</th><th>Status</th><th>Divergências</th></tr></thead><tbody>
-      @for (i of inventarios; track i.idInventario) { <tr><td>#{{ i.idInventario }}</td><td>{{ nomeLocal(i.idLocalizacao) }}</td><td>{{ nomeFuncionario(i.idFuncionario) }}</td><td>{{ i.dataInicio | date:'dd/MM/yyyy HH:mm' }}</td><td>{{ i.dataFim | date:'dd/MM/yyyy HH:mm' }}</td><td>{{ i.status === 'A' ? 'Em andamento' : i.status === 'F' ? 'Finalizado' : i.status === 'C' ? 'Cancelado' : i.status }}</td><td>{{ i.divergencias.length }}</td></tr> }
-      </tbody></table></div>
-    }
-    @case ('relatorios') {
-      <div class="panel-pad"><h3>Posição atual de estoque</h3><p class="hint">{{ itens.length }} materiais · {{ locais.length }} endereços · {{ estoqueBaixo.length }} abaixo do mínimo</p></div>
-      <div class="table-scroller"><table class="table"><thead><tr><th>Material</th><th>Localização</th><th>Saldo</th><th>Mínimo</th><th>Máximo</th></tr></thead><tbody>
-      @for (e of estoqueRelatorio; track e.idItem + ':' + e.idLocalizacao) { <tr><td>{{ e.item.descricaoItem }}</td><td>{{ label(e.local) }}</td><td>{{ e.saldo }} {{ e.item.unidade }}</td><td>{{ e.eMinimo }}</td><td>{{ e.eMaximo || 'Sem limite' }}</td></tr> } @empty { <tr><td colspan="5">Nenhum estoque cadastrado.</td></tr> }
-      </tbody></table></div>
-    }
-  }
+    
   }
 </section>

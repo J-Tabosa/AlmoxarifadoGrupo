@@ -26,7 +26,7 @@ interface AjusteEstoque {
   selector: 'app-ajustes-estoque',
   imports: [DatePipe, RouterLink],
   templateUrl: './ajustes-estoque.html',
-  styles: ['.ajustes-panel { margin-block: 16px; } .ajustes-actions { display: flex; gap: 8px; flex-wrap: wrap; }'],
+  styleUrl: './ajustes-estoque.css',
 })
 export class AjustesEstoque implements OnInit {
   readonly tipo = input.required<TipoAjuste>();

@@ -1,3 +1,4 @@
+import { prepararBancoDeTeste } from '../../core/banco-local.fixture';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Painel } from './painel';
 import { provideRouter } from '@angular/router';
@@ -9,6 +10,7 @@ describe('Painel', () => {
   let fixture: ComponentFixture<Painel>;
 
   beforeEach(async () => {
+    prepararBancoDeTeste();
     await TestBed.configureTestingModule({
       imports: [Painel],
       providers: [provideRouter([])],

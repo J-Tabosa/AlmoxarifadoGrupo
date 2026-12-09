@@ -28,10 +28,9 @@ function carregarPlantaEntrada() {
   return planta.prontoBanco && inject(Router).url.split('?')[0] === '/painel' ? true : planta.carregarBanco();
 }
 function bancoReal() { return inject(MODO_API); }
-function inicio() { return 'painel'; }
 // Cada rota renderiza uma página independente no router-outlet principal.
 export const routes: Routes = [
-  { path: '', redirectTo: inicio, pathMatch: 'full' },
+  { path: '', redirectTo: 'painel', pathMatch: 'full' },
   { path: 'painel', component: Painel, canActivate: [carregarPlanta], canDeactivate: [(component: Painel) => !component.planta.salvandoBanco] },
   { path: 'item', component: Item },
   { path: 'fornecedor', component: Fornecedor },
@@ -48,6 +47,6 @@ export const routes: Routes = [
   { path: 'divergencias', component: Divergencias },
   { path: 'relatorios', component: Relatorios },
   { path: 'configuracoes', component: Configuracoes, canActivate: [carregarPlanta], canDeactivate: [(component: Configuracoes) => component.canLeave()] },
-  { path: 'cadastros-banco', component: BancoOperacional, canMatch: [bancoReal], data: { tela: 'configuracoes' } },
-  { path: '**', redirectTo: inicio },
+  { path: 'cadastros-banco', component: BancoOperacional, canMatch: [bancoReal] },
+  { path: '**', redirectTo: 'painel' },
 ];

@@ -1,8 +1,9 @@
 import { TestBed } from '@angular/core/testing';
-import { BancoLocal, BancoLocalService, removerEstoquesDemonstrativos } from './banco-local.service';
+import { BancoLocalService } from './banco-local.service';
 import { ItensService } from '../services/itens.service';
+import { CategoriasService } from '../services/categorias.service';
 
-describe('Limpeza de estoques de demonstração', () => {
+describe('Banco local sem cadastros de exemplo', () => {
   const key = 'almoxarifado.crud.local.v1';
   let anterior: string | null;
 
@@ -10,48 +11,39 @@ describe('Limpeza de estoques de demonstração', () => {
     anterior = localStorage.getItem(key);
     localStorage.removeItem(key);
   });
-  afterEach(() => anterior === null ? localStorage.removeItem(key) : localStorage.setItem(key, anterior));
 
-  function legado(): BancoLocal {
-    let dados!: BancoLocal;
-    TestBed.inject(BancoLocalService).ler(d => d).subscribe(d => dados = d);
-    dados.localizacoes = [
-      { idLocalizacao: 1, sala: 'Almoxarifado', andar: 'Térreo', statusL: 'A', posicao: 'A-01' },
-      { idLocalizacao: 3, sala: 'Depósito Principal', andar: '', statusL: 'A', posicao: '01-01 / P1 / Pos. 1',
-        grupoKey: 'central', idEstante: 1, prateleira: 1, posicaoInterna: 1 }
-    ];
-    dados.itens[0].estoques = [
-      { idItem: 1, idLocalizacao: 1, saldo: 25, eMinimo: 5, eMaximo: 100 },
-      { idItem: 1, idLocalizacao: 3, saldo: 50, eMinimo: 0, eMaximo: 0 }
-    ];
-    dados.itens[0].saldoTotal = 75;
-    return dados;
-  }
-
-  it('inicia sem saldos fictícios e cadastra novos itens sem estoque', () => {
-    const api = TestBed.inject(ItensService);
-    api.listar().subscribe(itens => expect(itens.every(i => i.saldoTotal === 0 && !i.estoques?.length)).toBe(true));
-    api.listarLocalizacoes().subscribe(locais => expect(locais).toEqual([]));
-    api.criar({ idCategoria: 1, descricaoItem: 'Material novo', unidade: 'UN', statusIt: 'A', estoques: [] })
-      .subscribe(item => { expect(item.estoques).toEqual([]); expect(item.saldoTotal).toBe(0); });
+  afterEach(() => {
+    if (anterior === null) localStorage.removeItem(key);
+    else localStorage.setItem(key, anterior);
   });
 
-  it('remove o saldo demonstrativo de 25 e conserva as 50 unidades reais', () => {
-    const dados = legado();
-    expect(removerEstoquesDemonstrativos(dados)).toBe(true);
-    expect(dados.itens[0].saldoTotal).toBe(50);
-    expect(dados.itens[0].estoques!.map(e => e.idLocalizacao)).toEqual([3]);
-    expect(dados.localizacoes.map(l => l.idLocalizacao)).toEqual([3]);
-    expect(removerEstoquesDemonstrativos(dados)).toBe(false);
+  it('inicia todos os cadastros vazios', () => {
+    TestBed.inject(BancoLocalService).ler(d => d).subscribe(d => {
+      expect(d.itens).toEqual([]);
+      expect(d.funcionarios).toEqual([]);
+      expect(d.categorias).toEqual([]);
+      expect(d.setores).toEqual([]);
+      expect(d.localizacoes).toEqual([]);
+    });
   });
 
-  it('preserva saldos modificados ou vinculados a movimentações', () => {
-    const dados = legado();
-    dados.itens[0].estoques![0].saldo = 20;
-    expect(removerEstoquesDemonstrativos(dados)).toBe(false);
-    dados.itens[0].estoques![0].saldo = 25;
-    dados.requisicoes.push({ idRequisicao: 1, idFuncionario: 2, idAlmoxarife: 1, dataHoraS: '2026-11-26',
-      justificativa: '', tipoS: 'consumo', itens: [{ idItem: 1, idLocalizacao: 1, quantidadeS: 1 }] });
-    expect(removerEstoquesDemonstrativos(dados)).toBe(false);
+  it('permite cadastrar um item real após criar sua categoria', () => {
+    const categorias = TestBed.inject(CategoriasService);
+    const itens = TestBed.inject(ItensService);
+    categorias.criar({ tipo: 'Categoria de teste' }).subscribe(c => {
+      itens.criar({ idCategoria: c.idCategoria, descricaoItem: 'Material novo', unidade: 'UN', statusIt: 'A', estoques: [] })
+        .subscribe(i => {
+          expect(i.saldoTotal).toBe(0);
+          expect(i.estoques).toEqual([]);
+        });
+    });
+  });
+
+  it('preserva dados gravados anteriormente', () => {
+    localStorage.setItem(key, JSON.stringify({ setores: [{ idSetor: 17, nomeSetor: 'Setor existente' }] }));
+    TestBed.inject(BancoLocalService).ler(d => d).subscribe(d => {
+      expect(d.setores).toEqual([{ idSetor: 17, nomeSetor: 'Setor existente' }]);
+      expect(d.itens).toEqual([]);
+    });
   });
 });

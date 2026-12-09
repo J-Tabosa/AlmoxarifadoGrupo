@@ -1,3 +1,4 @@
+import { prepararBancoDeTeste } from '../core/banco-local.fixture';
 import { TestBed } from '@angular/core/testing';
 import { BancoLocalService } from '../core/banco-local.service';
 import { AlertasService } from './alertas.service';
@@ -11,6 +12,7 @@ describe('AlertasService', () => {
   beforeEach(() => {
     previous = keys.map(k => localStorage.getItem(k));
     keys.forEach(k => localStorage.removeItem(k));
+    prepararBancoDeTeste();
     banco = TestBed.inject(BancoLocalService);
     banco.alterar(d => {
       d.localizacoes.push({ idLocalizacao: 1, sala: 'Depósito de teste', andar: '', posicao: 'P1 / Pos. 1',

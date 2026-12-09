@@ -1,5 +1,101 @@
 @import "../crud-shared.css";
 
+/* Estilos desta tela */
+.legacy-record {
+    background: transparent;
+}
+
+.record-top {
+    display: flex;
+    gap: 16px;
+    align-items: center;
+    margin-bottom: 14px;
+}
+
+.record-mini-image {
+    width: 72px;
+    height: 66px;
+    flex: none;
+    border: 1px solid #aaa;
+    background: linear-gradient(140deg,#e2e6e7,#f8faf9);
+    display: grid;
+    place-items: center;
+    color: #385d7e;
+    box-shadow: inset 1px 1px 0 #fff;
+}
+
+.record-mini-image svg {
+    height: 38px;
+    width: 38px;
+}
+
+.record-overline {
+    color: #66727f;
+    font-size: 9px;
+    font-weight: 800;
+    letter-spacing: .7px;
+}
+
+.record-top h2 {
+    margin: 3px 0 3px;
+    font-size: 21px;
+    color: #243446;
+}
+
+.record-top small {
+    font-size: 10px;
+    color: #63717f;
+}
+
+.record-divider {
+    font-weight: 800;
+    font-size: 10px;
+    color: #fff;
+    background: linear-gradient(180deg,#8b2c40,#5d1728);
+    border: 1px solid #541727;
+    padding: 5px 9px;
+    margin: 14px 0 9px;
+    letter-spacing: .5px;
+}
+
+.legacy-info {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    border: 1px solid #a7adb2;
+    background: #e2e6e7;
+    padding: 9px 11px;
+    margin-top: 15px;
+    font-size: 10px;
+    color: #415462;
+}
+
+.legacy-info svg {
+    color: #7f2235;
+    flex: none;
+}
+
+:host-context(body.dark) .record-top h2 {
+    color: #eef4fb;
+}
+
+:host-context(body.dark) .record-top small,
+:host-context(body.dark) .record-overline {
+    color: #b4c9d9;
+}
+
+:host-context(body.dark) .record-mini-image {
+    background: #354c60;
+    border-color: #637386;
+    color: #b9d5ec;
+}
+
+:host-context(body.dark) .legacy-info {
+    background: #344756;
+    border-color: #5b7180;
+    color: #d7e4ec;
+}
+
 .section-heading {
   display: flex;
   align-items: center;

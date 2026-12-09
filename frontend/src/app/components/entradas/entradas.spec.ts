@@ -1,3 +1,4 @@
+import { prepararBancoDeTeste } from '../../core/banco-local.fixture';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { Entradas } from './entradas';
@@ -14,6 +15,7 @@ describe('Entradas', () => {
   beforeEach(async () => {
     previous = keys.map(key => localStorage.getItem(key));
     keys.forEach(key => localStorage.removeItem(key));
+    prepararBancoDeTeste();
     await TestBed.configureTestingModule({ imports: [Entradas], providers: [provideRouter([])] }).compileComponents();
     fixture = TestBed.createComponent(Entradas);
     component = fixture.componentInstance;

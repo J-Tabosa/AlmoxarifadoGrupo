@@ -1,5 +1,255 @@
 @import "../crud-shared.css";
 
+/* Estilos desta tela */
+.inventory-table td input {
+    width: 95px;
+    height: 34px;
+    padding: 6px 10px;
+    border: 1px solid var(--line);
+    background: var(--field);
+}
+
+.difference {
+    font-size: 11px;
+    font-weight: 800;
+}
+
+.difference.neg {
+    color: var(--red);
+}
+
+.difference.pos {
+    color: var(--ok);
+}
+
+.address-grid {
+    display: grid;
+    grid-template-columns: repeat(6,minmax(0,1fr));
+    gap: 5px;
+    max-width: 760px;
+}
+
+.address-tile {
+    height: 53px;
+    border: 1px solid rgba(0,0,0,.26);
+    box-shadow: inset 1px 1px 0 rgba(255,255,255,.14),inset -1px -1px 0 rgba(0,0,0,.13);
+    color: white;
+    background: #537a62;
+    font-family: Roboto,Arial,sans-serif;
+    font-size: 12px;
+    font-weight: 800;
+    letter-spacing: .3px;
+    display: grid;
+    place-items: center;
+    position: relative;
+    min-width: 0;
+}
+
+.address-tile:hover {
+    filter: brightness(1.11);
+    outline: 2px solid var(--blue);
+    outline-offset: 1px;
+    z-index: 2;
+}
+
+.address-tile.chosen {
+    outline: 3px solid #295c9d;
+    outline-offset: 1px;
+    z-index: 3;
+    box-shadow: inset 0 0 0 2px rgba(255,255,255,.6);
+}
+
+.address-tile.good {
+    background: linear-gradient(180deg,#5b9a70,#347b52);
+}
+
+.address-tile.low {
+    background: linear-gradient(180deg,#ba4b55,#973039);
+}
+
+.address-tile.empty {
+    background: linear-gradient(180deg,#9fa8ad,#74828b);
+}
+
+.address-tile.review {
+    background: linear-gradient(180deg,#e9c75d,#d3a52e);
+    border-color: #a47b20;
+    color: #352b14;
+}
+
+.address-tile .mini-corner {
+    position: absolute;
+    bottom: 3px;
+    right: 4px;
+    font-size: 9px;
+    font-weight: 900;
+    opacity: .88;
+}
+
+@media(max-width:1100px) {
+.address-tile {
+        height: 48px;
+    }
+}
+
+@media(max-width:760px) {
+.address-grid {
+        grid-template-columns: repeat(5,minmax(0,1fr));
+    }
+
+.address-tile {
+        height: 45px;
+        font-size: 11px;
+    }
+}
+
+@media(max-width:420px) {
+.address-grid {
+        grid-template-columns: repeat(4,minmax(0,1fr));
+    }
+
+.address-tile {
+        height: 42px;
+    }
+}
+
+.rack-mini-count {
+    display: block;
+    font-size: 9px;
+    line-height: 1.15;
+    font-weight: 700;
+    opacity: .9;
+    padding: 0 3px 2px;
+}
+
+.address-tile.has-estante {
+    cursor: pointer;
+}
+
+.address-grid {
+    max-width: none;
+    min-width: max-content;
+    gap: 5px;
+}
+
+.address-tile {
+    min-width: 43px;
+    height: 54px;
+    grid-template-rows: 1fr auto;
+    padding: 6px 2px 3px;
+}
+
+.address-tile .tile-position {
+    font-size: 11px;
+    align-self: end;
+}
+
+.address-tile .tile-id {
+    font-size: 9px;
+    align-self: start;
+    opacity: .9;
+}
+
+@media(max-width:760px) {
+.address-grid {
+        grid-template-columns: none;
+    }
+
+.address-tile {
+        height: 49px;
+    }
+}
+
+.address-tile.masked {
+    background: repeating-linear-gradient(135deg,#eeeae2 0,#eeeae2 7px,#cbd2d5 7px,#cbd2d5 9px) !important;
+    border: 1px dashed #aeb6bd !important;
+    color: #778590 !important;
+    box-shadow: none !important;
+    cursor: default;
+    opacity: .78;
+}
+
+.address-tile.masked .tile-position {
+    opacity: .65;
+}
+
+.address-tile.masked .tile-id {
+    opacity: .55;
+}
+
+.address-tile.masked .mini-corner {
+    display: none;
+}
+
+:host-context(body.dark) .address-tile.masked {
+    background: repeating-linear-gradient(135deg,#34404d 0,#34404d 7px,#4b5b6b 7px,#4b5b6b 9px) !important;
+    color: #bcc9d4 !important;
+    border-color: #708092 !important;
+}
+
+.address-tile.has-estante {
+    grid-template-rows: auto auto auto;
+    padding: 4px 2px;
+    height: 64px;
+}
+
+.address-tile .tile-position {
+    align-self: center;
+}
+
+.address-tile .tile-id {
+    align-self: center;
+}
+
+.rack-mini-count {
+    font-size: 9px;
+    white-space: nowrap;
+}
+
+.address-tile.has-estante {
+    height: 54px;
+    padding: 3px 2px;
+}
+
+.rack-mini-count {
+    font-size: 8px;
+}
+
+.address-tile.search-match {
+    z-index: 4;
+    outline: 2px solid #1ed9e8;
+    outline-offset: 1px;
+    box-shadow: inset 0 0 0 2px #e4fdff,0 0 9px 2px #20d5e3;
+    animation: pqnPulse 2s ease-in-out 3;
+}
+
+.address-tile.search-match.chosen {
+    outline: 3px solid #1ed9e8;
+    outline-offset: 2px;
+}
+
+.address-tile.search-match:after {
+    content: "✓";
+    position: absolute;
+    right: 3px;
+    top: 2px;
+    width: 13px;
+    height: 13px;
+    background: #bafaff;
+    color: #084653;
+    font-size: 10px;
+    line-height: 13px;
+    text-align: center;
+    border-radius: 50%;
+    box-shadow: 0 0 6px #20d5e3;
+}
+
+@media(prefers-reduced-motion:reduce) {
+.address-tile.search-match {
+        animation: none;
+    }
+}
+
 .inv-filtros, .inv-acoes, .inv-abas { display: flex; gap: 8px; flex-wrap: wrap; }
 .inv-filtros { align-items: end; }
 .inv-filtros .field { margin: 0; min-width: min(200px, 100%); }

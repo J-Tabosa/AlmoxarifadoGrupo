@@ -1,5 +1,5 @@
 import { decodificarLocal } from '../core/endereco-planta';
-import { Injectable, inject } from '@angular/core';
+import { Injectable } from '@angular/core';
 import { map, timeout } from 'rxjs';
 import { ApiService } from '../core/api.service';
 import { ItemModel, ItemPayload } from '../models/item.model';
@@ -8,8 +8,13 @@ interface EstoqueApi { idItem?: number; idLocalizacao?: number; iditem?: number;
 interface ItemApi { idItem: number; idCategoria: number; descricaoItem: string; unidade: string; statusIt: string; iMinimo?: number; iMaximo?: number; saldoTotal?: number; categoria: string | null; estoque: EstoqueApi[]; }
 @Injectable({ providedIn: 'root' })
 export class ItensApiService {
-  private readonly api = inject(ApiService);
-  listarLocalizacoes() { return this.api.get<LocalizacaoModel[]>('Localizacao').pipe(timeout(15000), map(locais => locais.map(decodificarLocal))); }
+  constructor(private api: ApiService) {}
+  listarLocalizacoes() {
+    return this.api.get<LocalizacaoModel[]>('Localizacao').pipe(
+      timeout(15000),
+      map(locais => locais.map(decodificarLocal))
+    );
+  }
   listar() {
     // O catálogo inclui os endereços dos próprios vínculos; não depende de GET /Localizacao.
     return this.api.get<ItemApi[]>('Item').pipe(timeout(15000), map((itens): ItemModel[] => itens.map(i => {
@@ -35,6 +40,12 @@ export class ItensApiService {
         unidade: payload.unidade, statusIt: payload.statusIt, iMinimo: payload.iMinimo ?? 0, iMaximo: payload.iMaximo ?? 0 } as ItemModel;
     }));
   }
-  atualizar(id: number, payload: ItemPayload) { return this.api.put<void>('Item/' + id, { ...payload, idItem: id }).pipe(map((): ItemModel => ({ ...payload, idItem: id, estoques: undefined }))); }
-  excluir(id: number) { return this.api.delete<void>('Item/' + id); }
+  atualizar(id: number, payload: ItemPayload) {
+    return this.api.put<void>('Item/' + id, { ...payload, idItem: id }).pipe(
+      map((): ItemModel => ({ ...payload, idItem: id, estoques: undefined }))
+    );
+  }
+  excluir(id: number) {
+    return this.api.delete<void>('Item/' + id);
+  }
 }

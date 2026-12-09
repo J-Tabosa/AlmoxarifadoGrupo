@@ -16,7 +16,7 @@ const colacaoFornecedor = new Intl.Collator('pt-BR', { numeric: true, sensitivit
   selector: 'app-fornecedor',
   standalone: true,
   imports: [FormsModule],
-  styleUrls: ['./fornecedor.css', './fornecedor-lista.css', '../consultation-filters.css'],
+  styleUrl: './fornecedor.css',
   templateUrl: './fornecedor.html',
 })
 export class Fornecedor implements OnInit, OnDestroy {

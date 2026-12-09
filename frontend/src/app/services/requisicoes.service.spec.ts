@@ -1,3 +1,4 @@
+import { prepararBancoDeTeste } from '../core/banco-local.fixture';
 import { TestBed } from '@angular/core/testing';
 import { firstValueFrom } from 'rxjs';
 import { BancoLocalService } from '../core/banco-local.service';
@@ -17,6 +18,7 @@ describe('RequisicoesService: baixa local', () => {
   beforeEach(async () => {
     previous = keys.map(k => localStorage.getItem(k));
     keys.forEach(k => localStorage.removeItem(k));
+    prepararBancoDeTeste();
     banco = TestBed.inject(BancoLocalService);
     planta = TestBed.inject(PlantaService);
     api = TestBed.inject(RequisicoesService);

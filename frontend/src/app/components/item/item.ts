@@ -30,7 +30,7 @@ interface EstoqueLinhaForm {
   selector: 'app-item',
   standalone: true,
   imports: [FormsModule],
-  styleUrls: ['./item.css', './item-list.css', '../consultation-filters.css'],
+  styleUrl: './item.css',
   templateUrl: './item.html',
 })
 export class Item implements OnInit {

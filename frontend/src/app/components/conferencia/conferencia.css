@@ -1,5 +1,27 @@
 @import "../crud-shared.css";
 
+/* Estilos desta tela */
+.inventory-table td input {
+    width: 95px;
+    height: 34px;
+    padding: 6px 10px;
+    border: 1px solid var(--line);
+    background: var(--field);
+}
+
+.difference {
+    font-size: 11px;
+    font-weight: 800;
+}
+
+.difference.neg {
+    color: var(--red);
+}
+
+.difference.pos {
+    color: var(--ok);
+}
+
 :host { display: block; }
 .inventory-panel { overflow: hidden; }
 .inventory-panel > .panel-head { gap: 14px; align-items: center; }
