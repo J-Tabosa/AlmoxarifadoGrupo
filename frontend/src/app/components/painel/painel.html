@@ -159,6 +159,19 @@
                     <div class="console-field"><label>Prateleiras sem saldo</label><strong>{{ planta.shelfCount(current) - occupiedLevels }}</strong></div>
                     <div class="console-field"><label>Configuração de prateleiras</label><strong>{{ current.shelfCount == null ? 'Padrão geral' : 'Individual' }}</strong></div>
                     <div class="console-field"><label>Situação</label><span class="tag" [ngClass]="tag(current)">{{ status(current) }}</span></div>
+                    <div class="console-field console-items">
+                        <label>Materiais na estante</label>
+                        <ul class="console-item-list">
+                            @for (p of current.contents; track entryKey(p)) {
+                                <li class="item-list">
+                                    <strong>{{ planta.material(p.itemCode)?.name ?? p.itemCode }}</strong>
+                                    <small>Prat. {{ pad(p.level) }} · Pos. {{ pad(p.position) }} · {{ p.qty }} {{ planta.material(p.itemCode)?.unit }}</small>
+                                </li>
+                            } @empty {
+                                <li class="hint">Nenhum material nesta estante.</li>
+                            }
+                        </ul>
+                    </div>
                 </div>
                 <div class="console-actions"><button class="btn primary" (click)="openRack(current)">Ficha da estante</button>
                     <button class="btn" type="button" routerLink="/entradas" [disabled]="planta.estanteEmInventario(current)" [queryParams]="{ grupo: group.key, estante: current.idlocalizacao }">Adicionar entrada</button></div>

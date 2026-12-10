@@ -435,6 +435,10 @@
     font-weight: 800;
 }
 
+.item-list{
+    list-style: none;
+}
+
 .rack-lookup-options { display: grid; gap: 6px; margin-top: 12px; max-height: 220px; overflow: auto; }
 .rack-lookup-options .rack-lookup-choice { display: flex; flex-direction: column; align-items: flex-start; height: auto; padding: 8px; text-align: left; white-space: normal; }
 .rack-lookup-choice small { color: var(--muted); }
