@@ -112,7 +112,25 @@ export class BancoOperacional implements OnInit {
   criarSetor() {
     if (!this.nomeSetor.trim() || this.salvando) return;
     this.salvando = true;
-    this.setoresApi.criar({ nomeSetor: this.nomeSetor.trim() }).subscribe({next: () => { this.salvando = false; this.nomeSetor = ''; this.carregar(); this.cdr.markForCheck(); }, error: e => {this.falha(e); this.cdr.markForCheck();}});
+    this.setoresApi.criar({ nomeSetor: this.nomeSetor.trim() }).subscribe({next: () => { this.salvando = false; this.nomeSetor = ''; this.carregar(); this.cdr.markForCheck(); this.carregar(); }, error: e => {this.falha(e); this.cdr.markForCheck();}});
+  }
+  excluirSetor(id: SetorModel) {
+    if (this.salvando) return;
+    if (!confirm('Deseja realmente excluir este setor?')) return;
+  
+    this.salvando = true;
+    this.setoresApi.excluir(id).subscribe({
+      next: () => {
+        this.salvando = false;
+        this.carregar();
+        this.cdr.markForCheck();
+      },
+      error: e => {
+        this.salvando = false;
+        this.falha(e);
+        this.cdr.markForCheck();
+      }
+    });
   }
   novoFuncionario(): FuncionarioPayload { return { idSetor: 0, nomeFu: '', cargo: '', statusFu: 'A', senha: '' }; }
   limparFuncionario() { this.funcionarioEditando = null; this.funcionarioForm = this.novoFuncionario(); }
