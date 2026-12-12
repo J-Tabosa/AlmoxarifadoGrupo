@@ -114,24 +114,28 @@ export class BancoOperacional implements OnInit {
     this.salvando = true;
     this.setoresApi.criar({ nomeSetor: this.nomeSetor.trim() }).subscribe({next: () => { this.salvando = false; this.nomeSetor = ''; this.carregar(); this.cdr.markForCheck(); this.carregar(); }, error: e => {this.falha(e); this.cdr.markForCheck();}});
   }
-  excluirSetor(id: SetorModel) {
-    if (this.salvando) return;
-    if (!confirm('Deseja realmente excluir este setor?')) return;
-  
-    this.salvando = true;
-    this.setoresApi.excluir(id).subscribe({
-      next: () => {
-        this.salvando = false;
-        this.carregar();
-        this.cdr.markForCheck();
-      },
-      error: e => {
-        this.salvando = false;
-        this.falha(e);
-        this.cdr.markForCheck();
-      }
-    });
+async excluirSetor(setor: SetorModel) {
+  if (this.salvando) return;
+  this.erro = '';
+
+  if (this.funcionarios.some(f => f.idSetor === setor.idSetor)) {
+    this.erro = `O setor "${setor.nomeSetor}" possui funcionários vinculados e não pode ser excluído.`;
+    this.cdr.markForCheck();
+    return;
   }
+
+  if (!await this.dialogo.confirmar(`Excluir o setor "${setor.nomeSetor}"?`, 'Excluir setor', 'Excluir')) return;
+
+  this.salvando = true;
+  this.setoresApi.excluir(setor.idSetor).subscribe({
+    next: () => {
+      this.salvando = false;
+      if (this.funcionarioForm.idSetor === setor.idSetor) this.funcionarioForm.idSetor = 0;
+      this.carregar();
+    },
+    error: e => this.falha(e)
+  });
+}
   novoFuncionario(): FuncionarioPayload { return { idSetor: 0, nomeFu: '', cargo: '', statusFu: 'A', senha: '' }; }
   limparFuncionario() { this.funcionarioEditando = null; this.funcionarioForm = this.novoFuncionario(); }
   editarFuncionario(f: FuncionarioModel) {

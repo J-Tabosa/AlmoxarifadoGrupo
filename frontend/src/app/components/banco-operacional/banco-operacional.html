@@ -46,9 +46,13 @@
       <div class="panel-pad"><p>As localizações do mapa são geradas automaticamente em Configurações.</p><button class="btn primary" routerLink="/configuracoes">Voltar à planta visual</button></div>
 
       <div class="panel-pad"><h3>Setores</h3><form class="banco-filtros" (ngSubmit)="criarSetor()"><div class="field"><label>Novo setor</label><input name="setor" maxlength="45" required [(ngModel)]="nomeSetor"></div><button type="submit" class="btn primary" [disabled]="salvando || !nomeSetor.trim()">Cadastrar setor</button></form>
-        @for (s of setores; track s.idSetor) { 
-          <p>#{{ s.idSetor }} · {{ s.nomeSetor }}</p>
-          <button type="button" class="btn small" (click)="excluirSetor(setor)" [disabled]="salvando">Excluir</button> 
+        @for (s of setores; track s.idSetor) {
+          <p>
+            #{{ s.idSetor }} · {{ s.nomeSetor }}
+            <button type="button" class="btn small" (click)="excluirSetor(s)" [disabled]="salvando">Excluir</button>
+          </p>
+        } @empty {
+          <p>Nenhum setor cadastrado.</p>
         }
         <h3>{{ funcionarioEditando ? 'Editar funcionário' : 'Cadastrar funcionário' }}</h3>
         <form class="banco-form" (ngSubmit)="salvarFuncionario()">
