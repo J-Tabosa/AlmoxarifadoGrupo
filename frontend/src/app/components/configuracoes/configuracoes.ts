@@ -6,7 +6,7 @@ import { Router, RouterLink } from '@angular/router';
 import { Grupo, PlantaService, Posicao } from '../../services/planta';
 import { MapPan } from '../../shared/map-pan';
 
-type Aba = 'enderecamento' | 'aparencia' | 'usuarios' | 'seguranca' | 'backup';
+type Aba = 'enderecamento' | 'aparencia' | 'usuarios' | 'catalogo' | 'seguranca' | 'backup';
 
 @Component({
     selector: 'app-configuracoes',
@@ -23,7 +23,8 @@ export class Configuracoes {
     readonly tabs: { key: Aba; label: string }[] = [
         { key: 'enderecamento', label: 'Grupos e posições' },
         { key: 'aparencia', label: 'Aparência' },
-        { key: 'usuarios', label: 'Usuários e perfis' },
+        { key: 'usuarios', label: 'Funcionários e setores' },
+        { key: 'catalogo', label: 'Categorias e unidades' },
         { key: 'seguranca', label: 'Segurança' },
         { key: 'backup', label: 'Exportar/Importar Backup' }
     ];

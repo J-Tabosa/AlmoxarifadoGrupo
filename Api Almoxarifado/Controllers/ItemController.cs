@@ -171,6 +171,9 @@ namespace Api_Almoxarifado.Controllers
                 return "Informe descrição, unidade e situação válidas.";
             if (!await _context.Categoria.AnyAsync(c => c.Idcategoria == dto.idCategoria))
                 return "Selecione uma categoria existente no banco.";
+            if (!await _context.Unidades.AnyAsync(u => u.Codigo == dto.Unidade))
+                return "Selecione uma unidade existente no catálogo.";
+
             var minimoTotal = dto.IMinimo ?? 0;
             var maximoTotal = dto.IMaximo ?? 0;
             if (minimoTotal < 0 || maximoTotal < 0 || (maximoTotal != 0 && maximoTotal < minimoTotal))

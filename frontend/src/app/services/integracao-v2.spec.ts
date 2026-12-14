@@ -58,7 +58,7 @@ describe('Integração com o banco v2', () => {
     const sync = http.expectOne('/api/Alertas/sincronizar');
     expect(sync.request.method).toBe('POST');
     sync.flush([]);
-    service.registrarContramedida(5, { descricao: 'Repor', responsavel: 'Teste', prazo: null, situacao: 'executada' }).subscribe();
+    service.registrarContramedida(5, { descricao: 'Repor', responsavel: 'Teste', tipo: 'entrada' }).subscribe();
     const acao = http.expectOne('/api/Alertas/5/contramedidas');
     expect(acao.request.method).toBe('POST');
     acao.flush([]);

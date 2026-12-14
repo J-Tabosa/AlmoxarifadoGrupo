@@ -407,7 +407,7 @@ export class Painel implements OnDestroy {
         this.cdr.detectChanges();
         const shelf = this.host.querySelector<HTMLElement>('[data-rack-level="' + n + '"]');
         shelf?.focus({ preventScroll: true });
-        shelf?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+        shelf?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
     }
 
     entryKey(p: Conteudo): string { return p.level + ':' + p.position + ':' + p.itemCode; }
@@ -427,7 +427,7 @@ export class Painel implements OnDestroy {
         const button = Array.from(this.host.querySelectorAll<HTMLButtonElement>('[data-rack-entry]'))
             .find(b => b.dataset['rackEntry'] === this.focusedItemKey);
         button?.focus({ preventScroll: true });
-        button?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+        button?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
     }
 
     isFocusedEntry(p: Conteudo): boolean {

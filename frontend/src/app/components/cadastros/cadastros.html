@@ -1,0 +1,76 @@
+<section class="view">
+  <div class="path">Sistema / Configurações / <em>Cadastros</em></div>
+  <div class="heading">
+    <div><h1>Cadastros administrativos</h1><p>Gerencie pessoas, departamentos e o catálogo de materiais.</p></div>
+    <button class="btn" type="button" routerLink="/configuracoes">Voltar às configurações</button>
+  </div>
+  <nav class="pill-tabs" aria-label="Tipos de cadastro">
+    @for (a of abas; track a.chave) {
+      <button type="button" [class.active]="aba === a.chave" [attr.aria-pressed]="aba === a.chave"
+        [disabled]="carregando || salvando || modal" (click)="trocar(a.chave)">{{ a.titulo }}</button>
+    }
+  </nav>
+  <section class="panel">
+    <div class="panel-head admin-header">
+      <div><h2 class="panel-title">{{ atual.titulo }}</h2><p>{{ atual.descricao }}</p></div>
+      <button class="btn primary" type="button" [disabled]="carregando || salvando || !!falha" (click)="abrir()">+ Novo cadastro</button>
+    </div>
+    <div class="panel-pad admin-filters">
+      <div class="field"><label for="adminBusca">Pesquisar</label><input id="adminBusca" type="search" [(ngModel)]="busca" placeholder="Buscar por ID, nome ou descrição"></div>
+      @if (aba === 'funcionarios') {
+        <div class="field"><label for="adminSituacao">Situação</label><select id="adminSituacao" [(ngModel)]="situacao">
+          <option value="">Todos</option><option value="A">Ativos</option><option value="I">Inativos</option>
+        </select></div>
+      }
+      <button class="btn" type="button" (click)="busca = ''; situacao = ''">Limpar filtros</button>
+      <button class="btn" type="button" [disabled]="carregando || salvando" (click)="carregar()">Atualizar</button>
+    </div>
+    @if (carregando) { <p class="panel-pad hint" role="status">Consultando banco...</p> }
+    @else if (falha) { <p class="panel-pad admin-error" role="alert">{{ falha }}. Verifique a conexão e tente atualizar.</p> }
+    @else {
+      <div class="admin-count">{{ filtrados.length }} de {{ registros.length }} registro(s)</div>
+      <div class="table-scroller"><table class="table">
+        <thead><tr><th>{{ aba === 'unidades' ? 'Sigla' : 'ID' }}</th><th>{{ aba === 'unidades' ? 'Descrição' : 'Nome' }}</th>
+          @if (aba === 'funcionarios') { <th>Cargo</th><th>Setor</th><th>Situação</th> }
+          <th>Ações</th></tr></thead>
+        <tbody>
+          @for (r of filtrados; track chave(r)) {
+            <tr><td class="code">{{ r.id }}</td><td><strong>{{ r.nome }}</strong></td>
+              @if (aba === 'funcionarios') { <td>{{ r.cargo }}</td><td>{{ r.setor }}</td><td><span class="tag" [class.ok]="r.status === 'A'" [class.bad]="r.status !== 'A'">{{ r.status === 'A' ? 'Ativo' : 'Inativo' }}</span></td> }
+              <td class="admin-actions"><button class="btn small" type="button" [disabled]="salvando" (click)="abrir(r)">Editar</button>
+                <button class="btn small danger" type="button" [disabled]="salvando" (click)="excluir(r)">Excluir</button></td>
+            </tr>
+          } @empty { <tr><td [attr.colspan]="aba === 'funcionarios' ? 6 : 3" class="admin-empty">Nenhum registro encontrado.</td></tr> }
+        </tbody>
+      </table></div>
+    }
+  </section>
+</section>
+@if (modal) {
+  <div class="admin-overlay" role="presentation" (click)="fechar()">
+    <section class="admin-modal" role="dialog" aria-modal="true" aria-labelledby="admin-modal-title" (click)="$event.stopPropagation()">
+      <header><h2 id="admin-modal-title">{{ editando ? 'Editar' : 'Cadastrar' }} {{ atual.singular }}</h2>
+        <button class="btn small" type="button" aria-label="Fechar formulário" [disabled]="salvando" (click)="fechar()">×</button></header>
+      <form (ngSubmit)="salvar()">
+        <div class="admin-fields">
+          @if (aba === 'unidades') {
+            <div class="field"><label for="adminCodigo">Sigla *</label><input id="adminCodigo" name="codigo" required maxlength="2" [(ngModel)]="codigo" [disabled]="!!editando || salvando" placeholder="Ex.: M2">
+              <small class="hint">Até dois caracteres; a sigla é fixa após o cadastro.</small></div>
+          }
+          <div class="field"><label for="adminNome">{{ aba === 'unidades' ? 'Descrição' : 'Nome' }} *</label><input id="adminNome" name="nome" required [maxLength]="maxNome" [(ngModel)]="nome" [disabled]="salvando"></div>
+          @if (aba === 'funcionarios') {
+            <div class="field"><label for="adminCargo">Cargo *</label><input id="adminCargo" name="cargo" maxlength="45" required [(ngModel)]="cargo" [disabled]="salvando"></div>
+            <div class="field"><label for="adminSetor">Setor *</label><select id="adminSetor" name="setor" [(ngModel)]="idSetor" [disabled]="!!editando || salvando"><option [ngValue]="0">Selecione</option>
+              @for (s of listaSetores; track s.idSetor) { <option [ngValue]="s.idSetor">{{ s.nomeSetor }}</option> }
+            </select><small class="hint">O setor integra a chave do funcionário e não pode ser alterado na edição.</small></div>
+            <div class="field"><label for="adminStatus">Situação</label><select id="adminStatus" name="status" [(ngModel)]="status" [disabled]="salvando"><option value="A">Ativo</option><option value="I">Inativo</option></select></div>
+            <div class="field"><label for="adminSenha">{{ editando ? 'Nova senha (opcional)' : 'Senha *' }}</label><input id="adminSenha" name="senha" type="password" autocomplete="new-password" minlength="8" maxlength="128" [required]="!editando" [(ngModel)]="senha" [disabled]="salvando">
+              <small class="hint">Mínimo de oito caracteres. A API armazena somente o hash.</small></div>
+          }
+        </div>
+        <footer><button class="btn" type="button" [disabled]="salvando" (click)="fechar()">Cancelar</button>
+          <button class="btn primary" type="submit" [disabled]="salvando || !valido">{{ salvando ? 'Salvando...' : 'Salvar' }}</button></footer>
+      </form>
+    </section>
+  </div>
+}
