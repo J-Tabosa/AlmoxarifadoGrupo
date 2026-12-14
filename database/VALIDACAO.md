@@ -27,3 +27,8 @@ Cadastre um item ativo sem localização. Confirme que GET /api/Item inclui o re
 
 - Instalação nova e atualização a partir do esquema 06 validada em MySQL 8.4.13. A migração foi reaplicada sobre a base de teste; conservou saldo, ID, rascunho de inventário aberto e o registro antigo de contramedida.
 - Para validar o fluxo de API e banco juntos, use a base **descartável** da sua máquina (não a base de trabalho). O script `python database/testar_inventario_fisico.py --help` descreve os argumentos. Cobre bloqueio de endereços, movimentações fora da auditoria, ajustes parciais, idempotência e liberação.
+
+## Cadastros administrativos (08)
+
+- Em uma base descartável com a migração 08 aplicada (ou instalação 00 atualizada), execute `python database/testar_cadastros.py http://127.0.0.1:13380 --base-descartavel`. O teste cobre criação, edição, consulta, exclusão, duplicidade e vínculos entre funcionários/setores e itens/categorias/unidades.
+- No frontend, execute `npm ci`, `npm run build` e `npm test -- --watch=false` em `frontend`. Confira os quatro cadastros, busca e filtro de situação, cancelamento de modal, confirmação de exclusão, erros do banco e o autocomplete de unidade no F2. A sigla da unidade e o setor de um funcionário são chaves imutáveis; cadastre uma nova unidade quando necessário.
