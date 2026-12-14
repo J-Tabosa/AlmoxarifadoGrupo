@@ -4546,3 +4546,18 @@ body {
     flex: 1 1 0;
     min-height: 0;
 }
+
+/* Relatórios (F9) — impressão do resumo e da página atual. */
+@media print {
+    body:has(app-relatorios), .app:has(app-relatorios), .work:has(app-relatorios) {
+        background: white;
+        padding: 0;
+        margin: 0;
+        width: 100%;
+        min-height: 0;
+        border: 0;
+        box-shadow: none;
+        print-color-adjust: exact;
+    }
+    .app:has(app-relatorios) > :is(app-menu, .foot) { display: none; }
+}

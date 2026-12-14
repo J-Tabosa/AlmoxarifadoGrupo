@@ -1,50 +1,228 @@
-<section class="view">
-  <div class="path">Sistema / Controle / <em>Relatórios</em></div>
-  <div class="heading">
-    <div><h1>Relatórios</h1><p>Indicadores e análises do almoxarifado no Microsoft Power BI.</p></div>
-    <button class="btn" type="button" (click)="configurando = true">Configurar Power BI</button>
-  </div>
-  <section class="panel">
-    <div class="panel-head report-header">
-      <div><h2 class="panel-title">Power BI — Almoxarifado</h2><p class="hint">Painel de análise integrado</p></div>
-      <div class="report-actions">
-        @if (link) {
-          <button class="btn" type="button" (click)="atualizar()">Recarregar painel</button>
-          <a class="btn" [href]="link" target="_blank" rel="noopener noreferrer">Abrir em nova aba</a>
-        }
-        <a class="btn" [href]="arquivoPbix" target="_blank" rel="noopener noreferrer">Arquivo PBIX</a>
-      </div>
+<section class="view section-report" [attr.aria-busy]="carregando()">
+  <div class="path">Controle / <em>Relatórios</em></div>
+  <header class="heading">
+    <div>
+      <h1>Relatórios do almoxarifado</h1>
+      <p aria-live="polite">{{ modoApi ? 'Banco real' : 'Demonstração local' }} ·
+        @if (carregando()) { Atualizando… }
+        @else if (hora() && base()) { Atualizado às {{ hora() }} · Automático a cada 5 min }
+        @else { Aguardando dados }
+      </p>
     </div>
-    @if (configurando) {
-      <div class="panel-pad report-config">
-        <h3>Configuração do relatório</h3>
-        <p>Abra o arquivo PBIX no Power BI Desktop, confira a fonte MySQL e publique no serviço Power BI em um workspace autorizado.</p>
-        <p>No relatório publicado, selecione <strong>Arquivo → Inserir relatório → Site ou portal</strong> e copie o link seguro.</p>
-        <form (ngSubmit)="salvar()">
-          <div class="field"><label for="powerbi-link">Link de incorporação segura</label>
-            <input id="powerbi-link" name="link" type="url" [(ngModel)]="entrada" placeholder="https://app.powerbi.com/reportEmbed?reportId=..." required>
-          </div>
-          @if (erro) { <p class="report-error" role="alert">{{ erro }}</p> }
-          <div class="report-actions">
-            <button type="submit" class="btn primary" [disabled]="!entrada.trim()">Salvar e exibir</button>
-            @if (link) {
-              <button type="button" class="btn" (click)="cancelar()">Cancelar</button>
-              <button type="button" class="btn danger" (click)="remover()">Desvincular</button>
-            }
-          </div>
-        </form>
-        <p class="hint">A preferência é salva neste navegador. O acesso ao relatório depende das permissões, da autenticação e da licença do Power BI. Não use a opção Publicar na Web.</p>
-      </div>
-    }
-    @if (aviso) { <p class="panel-pad hint" role="status">{{ aviso }}</p> }
-    @if (painel) {
-      <iframe class="report-frame" title="Relatório Power BI do almoxarifado" [src]="painel" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe>
-      <p class="panel-pad hint">Se o login não abrir dentro do painel, use Abrir em nova aba. Recarregar o painel não atualiza a fonte de dados.</p>
-    } @else {
-      <div class="report-empty">
-        <strong>Nenhum relatório vinculado</strong>
-        <p>Configure o link seguro acima para visualizar seu relatório sem sair do sistema.</p>
+    <div class="actions">
+      <button class="btn" type="button" [disabled]="carregando()" (click)="atualizar()">
+        <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6v6h-6M4 18v-6h6M5 8a8 8 0 0 1 15 4M19 16a8 8 0 0 1-15-4"/></svg>
+        Atualizar
+      </button>
+      <button class="btn" type="button" [disabled]="!base()" (click)="imprimir()">Imprimir</button>
+      <button class="btn primary" type="button" [disabled]="!linhas().length || carregando()" (click)="exportar()"
+        [title]="'Exportar todas as linhas da aba ' + selecao().aba">
+        <svg class="ico" aria-hidden="true"><use href="assets/icons.svg#i-download"/></svg>Exportar CSV
+      </button>
+    </div>
+  </header>
+
+  @let f = filtros();
+  <section class="panel filtros">
+    <div class="field">
+      <label for="periodo">Período</label>
+      <select id="periodo" [ngModel]="dias" (ngModelChange)="escolher($event)">
+        <option [ngValue]="7">Últimos 7 dias</option>
+        <option [ngValue]="30">Últimos 30 dias</option>
+        <option [ngValue]="90">Últimos 90 dias</option>
+        <option [ngValue]="365">Últimos 365 dias</option>
+        <option [ngValue]="0">Personalizado</option>
+      </select>
+    </div>
+    <div class="field">
+      <label for="categoria">Categoria</label>
+      <select id="categoria" [ngModel]="f.categoria" (ngModelChange)="filtrar({categoria:$event})">
+        <option value="">Todas as categorias</option>
+        @for (c of base()?.categorias; track c) { <option [value]="c">{{ c }}</option> }
+      </select>
+    </div>
+    <div class="field">
+      <label for="unidade">Unidade</label>
+      <select id="unidade" [ngModel]="f.unidade" (ngModelChange)="filtrar({unidade:$event})">
+        <option value="">Todas</option>
+        @for (u of base()?.unidades; track u) { <option [value]="u">{{ u }}</option> }
+      </select>
+    </div>
+    <div class="field pesquisa">
+      <label for="material">Material</label>
+      <input id="material" type="search" placeholder="Nome ou código" [ngModel]="busca" (ngModelChange)="pesquisar($event)">
+    </div>
+    <button class="btn" type="button" (click)="limpar()">Limpar filtros</button>
+    @if (!dias) {
+      <div class="actions personalizado">
+        <div class="field"><label for="de">De</label><input type="date" id="de" [max]="hoje" [(ngModel)]="rascunho.inicio"></div>
+        <div class="field"><label for="ate">Até</label><input type="date" id="ate" [max]="hoje" [(ngModel)]="rascunho.fim"></div>
+        <button class="btn primary" type="button" (click)="aplicar(rascunho)">Aplicar período</button>
+        @if (retorno) { <button class="btn" type="button" (click)="voltar()">Voltar ao período anterior</button> }
+        @if (validacao) { <span role="alert">{{ validacao }}</span> }
       </div>
     }
   </section>
+  @if (erro()) {
+    <div class="aviso panel" role="alert">
+      <strong>{{ base() ? 'Falha ao atualizar. Os últimos dados continuam visíveis.' : 'Não foi possível carregar os relatórios.' }}</strong>
+      {{ erro() }} <button class="btn" type="button" (click)="atualizar()">Tentar novamente</button>
+    </div>
+  }
+
+  @if (resumo(); as r) {
+    <div class="contexto">
+      <strong>{{ dataBR(periodo.inicio) }} a {{ dataBR(periodo.fim) }}</strong>
+      <span>Comparação com {{ comparacao() }}</span>
+      @if (contextoImpressao()) { <span class="impresso">{{ contextoImpressao() }}</span> }
+      <span>Estoque em {{ dataBR(r.base.d.hoje) }}</span>
+    </div>
+    <div class="indicadores">
+      <button type="button" class="panel" (click)="abrir('materiais', 'Com saldo', true)">
+        <svg class="ico lg" aria-hidden="true"><use href="assets/icons.svg#i-box"/></svg>
+        {{ f.unidade ? 'Saldo atual' : 'Materiais com saldo' }}
+        <strong>{{ numero(r.estoque) }} {{ f.unidade }}</strong>
+        <small>{{ numero(r.materiais.length) }} materiais no filtro</small>
+      </button>
+      <button type="button" class="panel entrada" (click)="abrir('entradas', '', true)">
+        <svg class="ico lg" aria-hidden="true"><use href="assets/icons.svg#i-entry"/></svg>
+        Entradas{{ f.unidade ? '' : ' · registros' }}
+        <strong>{{ numero(r.entradas.total) }} {{ f.unidade }}</strong>
+        <small>{{ r.entradas.delta }} · Antes {{ numero(r.entradas.anterior) }}</small>
+      </button>
+      <button type="button" class="panel saida" (click)="abrir('saidas', '', true)">
+        <svg class="ico lg" aria-hidden="true"><use href="assets/icons.svg#i-exit"/></svg>
+        Saídas{{ f.unidade ? '' : ' · registros' }}
+        <strong>{{ numero(r.saidas.total) }} {{ f.unidade }}</strong>
+        <small>{{ r.saidas.delta }} · Antes {{ numero(r.saidas.anterior) }}</small>
+      </button>
+      <button type="button" class="panel minimo" (click)="abrir('posicoes', 'Abaixo do mínimo', true)">
+        <svg class="ico lg" aria-hidden="true"><use href="assets/icons.svg#i-alert"/></svg>
+        Abaixo do mínimo
+        <strong>{{ numero(r.baixos) }}</strong>
+        <small>Posições · {{ numero(r.faltas) }} com saldo zero</small>
+      </button>
+      <button type="button" class="panel validade" (click)="abrir('lotes', '', true)">
+        <svg class="ico lg" aria-hidden="true"><use href="assets/icons.svg#i-clock"/></svg>
+        Lotes a vencer
+        <strong>{{ numero(r.lotes.length) }}</strong>
+        <small>Conferir nos próximos 30 dias</small>
+      </button>
+    </div>
+
+    <div class="graficos">
+      <app-evolucao class="panel" [pontos]="r.pontos" [passo]="r.passo" [unidade]="f.unidade" (recorte)="ampliar($event)"/>
+      <section class="panel ranking">
+        <header class="panel-head">
+          <div>
+            <h2 class="panel-title">Top 5</h2>
+            <p>@switch (ranking()) {
+              @case ('estados') { Fornecedores ativos · Cadastro geral }
+              @case ('categorias') { {{ f.unidade ? 'Saldo em ' + f.unidade : 'Materiais com saldo' }} }
+              @default { {{ f.unidade ? 'Quantidade em ' + f.unidade : 'Registros de material' }} }
+            }</p>
+          </div>
+          <select class="select" aria-label="Analisar por" [ngModel]="ranking()" (ngModelChange)="ranking.set($event)">
+            <option value="categorias">Estoque por categoria</option>
+            <option value="setores">Saídas por setor</option>
+            <option value="recebimentos">Entradas por fornecedor</option>
+            <option value="estados">Fornecedores por UF</option>
+          </select>
+        </header>
+        <div class="barras">
+          @for (b of barras(); track b.chave) {
+            <button type="button" [title]="b.nome" (click)="explorar(b)" [class.marcado]="ranking() === 'categorias' && f.categoria === b.chave">
+              <span>{{ b.nome }}</span><b>{{ numero(b.valor) }}</b>
+              <i><span [style.width.%]="100 * b.valor / barras()[0].valor"></span></i>
+            </button>
+          } @empty { <p>Sem dados para essa análise.</p> }
+        </div>
+      </section>
+      <app-distribuicao class="panel" [posicoes]="r.posicoes" (selecionar)="abrir('posicoes', $event, true)"/>
+    </div>
+
+    <div class="panel prioridades">
+      <strong><svg class="ico" aria-hidden="true"><use href="assets/icons.svg#i-clipboard"/></svg>Para conferir</strong>
+      <button type="button" (click)="abrir('materiais', coberturaCurta, true)"><b>{{ r.risco }}</b> Cobertura até 7 dias</button>
+      <button type="button" (click)="abrir('materiais', semConsumo, true)"><b>{{ r.parados }}</b> Com saldo e sem saída</button>
+      <button type="button" (click)="abrir('inventarios', 'Em aberto', true)"><b>{{ r.abertos }}</b> {{ r.filtrado ? 'Inventários abertos com divergência' : 'Inventários em aberto' }}</button>
+      <button type="button" (click)="abrir('inventarios', 'Com divergência', true)"><b>{{ r.divergencias }}</b> Divergências</button>
+    </div>
+
+    @if (tabela(); as t) {
+      @let s = selecao();
+      <section class="panel detalhes" id="detalhes-relatorio" tabindex="-1" aria-label="Detalhes do relatório">
+        <nav aria-label="Detalhar por">
+          @for (aba of abas; track aba[0]) {
+            <button type="button" [attr.aria-pressed]="s.aba === aba[0]" (click)="abrir(aba[0])">{{ aba[1] }}</button>
+          }
+        </nav>
+        <div class="info">
+          <div>
+            <strong aria-live="polite">{{ numero(t.linhas.length) }} {{ t.linhas.length === 1 ? 'linha' : 'linhas' }}</strong>
+            @if (s.grupo; as grupo) {
+              <button type="button" class="btn small" (click)="abrir(s.aba)" title="Remover filtro">{{ grupo.nome }} ×</button>
+            }
+            <p>{{ t.nota }}</p>
+          </div>
+          @if (s.aba === 'reposicao') {
+            <select class="select" aria-label="Horizonte de reposição" [ngModel]="horizonte()" (ngModelChange)="planejar($event)">
+              @for (n of [7, 15, 30]; track n) { <option [ngValue]="n">Próximos {{ n }} dias</option> }
+            </select>
+          }
+          @if (t.opcoes) {
+            <select class="select" aria-label="Filtrar detalhes" [ngModel]="s.filtro || ''" (ngModelChange)="abrir(s.aba, $event)">
+              <option value="">Todas as situações</option>
+              @for (o of t.opcoes; track o) { <option [value]="o">{{ o }}</option> }
+            </select>
+          }
+          <button class="btn small" type="button" [disabled]="!linhas().length || carregando()" (click)="exportar()">
+            <svg class="ico" aria-hidden="true"><use href="assets/icons.svg#i-download"/></svg>CSV
+          </button>
+        </div>
+        <div class="table-scroller">
+          <table class="table">
+            <thead><tr>
+              @for (c of t.colunas; track c; let j = $index) {
+                <th scope="col" [attr.aria-sort]="ordem().coluna === j ? (ordem().desc ? 'descending' : 'ascending') : null">
+                  <button type="button" (click)="ordenarPor(j)">{{ c }} {{ ordem().coluna === j ? (ordem().desc ? '↓' : '↑') : '' }}</button>
+                </th>
+              }
+            </tr></thead>
+            <tbody>
+              @for (linha of visiveis(); track linha) {
+                <tr>
+                  @for (v of linha; track $index; let j = $index) {
+                    <td [class.destaque]="t.colunas[j] === 'Material'">
+                      @if (t.colunas[j] === 'Situação') {
+                        <span class="tag" [class.bad]="v === 'Abaixo do mínimo'" [class.warn]="v === 'Acima do máximo'" [class.ok]="v === 'Regular'">{{ v }}</span>
+                      } @else { {{ exibir(v, t.colunas[j]) }} }
+                    </td>
+                  }
+                </tr>
+              } @empty {
+                <tr><td [attr.colspan]="t.colunas.length" class="vazio">Nenhum registro para esta seleção.</td></tr>
+              }
+            </tbody>
+          </table>
+        </div>
+        @if (paginas() > 1) {
+          <footer class="paginacao">
+            <button class="btn small" type="button" (click)="pagina.set(pagina() - 1)" [disabled]="pagina() <= 1">Anterior</button>
+            <span aria-live="polite">Página {{ pagina() }} de {{ paginas() }}</span>
+            <button class="btn small" type="button" (click)="pagina.set(pagina() + 1)" [disabled]="pagina() >= paginas()">Próxima</button>
+          </footer>
+        }
+      </section>
+    }
+    <details>
+      <summary>Como interpretar os indicadores</summary>
+      <p>Com todas as unidades, entradas e saídas contam linhas de material. Selecione uma unidade para comparar quantidades. A variação usa os mesmos dias corridos imediatamente anteriores ao período.</p>
+      <p>O saldo atual inclui todas as posições. Posições zeradas com mínimo configurado aparecem em “Abaixo do mínimo”. Os mínimos por posição consideram vínculos ativos com mínimo definido. A cobertura usa o consumo médio do intervalo, mesmo se ele for histórico.</p>
+      <p>As saídas consideram requisições com baixa confirmada. Ajustes de inventário afetam o saldo, mas ficam fora da série de recebimentos e consumo. Clique em uma data no gráfico para detalhar o intervalo ou em uma barra para abrir o grupo.</p>
+      <p>O CSV contém todas as linhas filtradas da aba selecionada. A impressão inclui o resumo e a página visível da tabela.</p>
+    </details>
+  } @else if (carregando()) {
+    <p role="status" class="panel vazio">Consultando estoque e movimentações…</p>
+  }
 </section>

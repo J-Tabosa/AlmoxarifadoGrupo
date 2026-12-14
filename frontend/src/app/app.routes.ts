@@ -12,7 +12,6 @@ import { Historico } from './components/historico/historico';
 import { InventarioFisico } from './components/inventario-fisico/inventario-fisico';
 import { Conferencia } from './components/conferencia/conferencia';
 import { Divergencias } from './components/divergencias/divergencias';
-import { Relatorios } from './components/relatorios/relatorios';
 import { Configuracoes } from './components/configuracoes/configuracoes';
 import { Cadastros } from './components/cadastros/cadastros';
 
@@ -46,7 +45,7 @@ export const routes: Routes = [
   { path: 'conferencia', component: InventarioFisico, canMatch: [bancoReal], canActivate: [carregarPlanta] },
   { path: 'conferencia', component: Conferencia, canActivate: [apenasDemo] },
   { path: 'divergencias', component: Divergencias },
-  { path: 'relatorios', component: Relatorios },
+  { path: 'relatorios', loadComponent: () => import('./components/relatorios/relatorios').then(m => m.Relatorios) },
   { path: 'configuracoes', component: Configuracoes, canActivate: [carregarPlanta], canDeactivate: [(component: Configuracoes) => component.canLeave()] },
   { path: 'cadastros-banco', component: Cadastros, canMatch: [bancoReal] },
   { path: '**', redirectTo: inicio },

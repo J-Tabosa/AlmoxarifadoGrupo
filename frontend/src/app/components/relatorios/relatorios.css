@@ -1,13 +1,98 @@
-.report-header { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; }
-.report-header p { margin: 4px 0 0; }
-.report-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-.report-actions a { text-decoration: none; display: inline-flex; align-items: center; }
-.report-config { display: grid; gap: 10px; border-bottom: 1px solid var(--line); }
-.report-config h3, .report-config p { margin: 0; }
-.report-config form { display: grid; gap: 12px; }
-.report-config input { width: 100%; }
-.report-error { color: var(--red); }
-.report-empty { padding: 48px 16px; text-align: center; color: var(--muted); }
-.report-empty p { margin: 8px 0 0; }
-.report-frame { display: block; width: 100%; height: max(560px, 72vh); border: 0; background: var(--paper); }
-@media (max-width: 600px) { .report-frame { height: 65vh; min-height: 420px; } }
+:host { display: block; min-width: 0; font-variant-numeric: tabular-nums; }
+h2, p { margin: 0; }
+button:disabled { opacity: .55; cursor: default; }
+.heading, .panel-head { flex-wrap: wrap; }
+.filtros, .indicadores, .graficos { display: grid; gap: 12px; }
+.filtros { grid-template-columns: 1fr 1.4fr .7fr 2fr auto; padding: 10px 14px; align-items: end; }
+.field { min-width: 0; gap: 4px; }
+.field input, .field select, .select { min-width: 0; min-height: 33px; height: 33px; padding: 0 9px; }
+.personalizado { grid-column: 1/-1; align-items: end; }
+.aviso { margin-top: 10px; padding: 14px; }
+[role=alert] { color: var(--red); }
+.contexto, .prioridades, .info, .paginacao, nav { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; }
+.contexto { color: var(--muted); font-size: 11px; margin: 10px 0 7px; }
+.contexto strong { color: var(--ink); }
+.contexto span:last-child { margin-left: auto; }
+.indicadores { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+.indicadores button { --cor: var(--blue); position: relative; text-align: left; padding: 12px 14px; border-left: 3px solid var(--cor); font-weight: 700; }
+.indicadores .entrada { --cor: var(--ok); }
+.indicadores .saida { --cor: var(--red); }
+.indicadores .minimo { --cor: var(--gold); }
+.indicadores .validade { --cor: var(--violet); }
+.indicadores button:hover { background: var(--field); border-color: var(--cor); }
+.indicadores svg { float: right; color: var(--cor); }
+.indicadores strong { display: block; font-size: clamp(20px, 1.9vw, 29px); line-height: 1.4; overflow-wrap: anywhere; }
+.indicadores small, .info p, details, .vazio, .barras p { font-size: 11px; color: var(--muted); font-weight: 400; }
+.graficos { grid-template-columns: 1.65fr 1.1fr 1fr; margin: 12px 0; }
+.barras { padding: 8px 12px; min-height: 200px; display: flex; flex-direction: column; }
+.barras p { margin: auto; }
+.barras button, nav button, .prioridades button, th button { border: 0; background: transparent; font-weight: 600; }
+.barras button { text-align: left; padding: 3px 4px 5px; display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 4px 10px; }
+.barras button:hover, .barras .marcado, .prioridades button:hover, nav button:hover { background: var(--paper2); }
+.barras span { text-overflow: ellipsis; white-space: nowrap; overflow: hidden; }
+.barras i { grid-column: 1/-1; background: var(--toolbar); }
+.barras i span { display: block; height: 6px; background: var(--blue); }
+.barras .marcado i span { background: var(--ok); }
+.prioridades { padding: 7px 14px; gap: 4px 12px; }
+.prioridades strong { display: inline-flex; align-items: center; gap: 6px; }
+.prioridades button { padding: 5px 8px; font-size: 11px; }
+.prioridades b { color: var(--blue); font-size: 14px; margin-right: 4px; }
+.detalhes { margin-top: 12px; scroll-margin: 10px; }
+nav { gap: 0; background: var(--paper2); border-bottom: 1px solid var(--line); }
+nav button { padding: 11px 14px; border-bottom: 3px solid transparent; }
+nav button[aria-pressed=true] { background: var(--paper); border-color: var(--blue); color: var(--blue); }
+.info { padding: 10px 14px; }
+.info > div { flex: 1 1 330px; }
+.info p { margin-top: 3px; }
+.info .btn { margin-left: 6px; }
+.table th { padding: 0; }
+th button { width: 100%; padding: 10px; text-align: left; font: inherit; text-transform: inherit; }
+th button:hover, th[aria-sort] { color: var(--blue); }
+.table td { padding: 7px 10px; }
+.destaque { font-weight: bold; }
+.tag { min-width: 0; white-space: nowrap; }
+.paginacao { justify-content: flex-end; padding: 9px; }
+.vazio { text-align: center; padding: 30px; }
+details { margin: 12px 0; }
+summary { cursor: pointer; font-weight: bold; }
+details p { margin-top: 6px; }
+.impresso { display: none; }
+@media(max-width: 1250px) {
+  .graficos { grid-template-columns: 1fr 1fr; }
+  app-evolucao { grid-column: 1/-1; }
+}
+@media(max-width: 1100px) {
+  .indicadores svg { display: none; }
+  .indicadores button { padding: 9px; }
+  .ranking .panel-head { gap: 4px; }
+  .filtros { grid-template-columns: repeat(3, minmax(0,1fr)); }
+  .pesquisa { grid-column: span 2; }
+}
+@media(max-width: 850px) {
+  .indicadores { grid-template-columns: repeat(3, minmax(0,1fr)); }
+  .graficos { grid-template-columns: minmax(0,1fr); }
+  .contexto { gap: 3px 8px; }
+  .contexto span:last-child { margin-left: 0; }
+}
+@media(max-width: 610px) {
+  .indicadores, .filtros { grid-template-columns: repeat(2, minmax(0,1fr)); gap: 7px; }
+  .pesquisa { grid-column: auto; }
+  .filtros > .btn, .indicadores button:first-child { grid-column: 1/-1; }
+  .prioridades { display: grid; }
+  .prioridades button { text-align: left; }
+  .indicadores button:first-child svg { display: block; }
+  nav button { padding: 8px; }
+  .info { gap: 6px; }
+  .info .select { max-width: 70%; }
+}
+@media print {
+  .impresso { display: inline; }
+  .info select { display: none; }
+  .graficos { gap: 6px; }
+  .heading .actions, .filtros, details, nav button[aria-pressed=false], .paginacao, .info .btn { display: none; }
+  .graficos { grid-template-columns: 1fr 1fr; break-inside: avoid; }
+  .indicadores { grid-template-columns: repeat(5,1fr); }
+  .table { min-width: 0; }
+  .table td, th button { padding: 4px; font-size: 9px; white-space: normal; }
+  .detalhes, tr { break-inside: avoid; }
+}

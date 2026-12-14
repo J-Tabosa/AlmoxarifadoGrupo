@@ -1,0 +1,19 @@
+<header class="panel-head">
+  <div>
+    <h2 class="panel-title">Situação das posições</h2>
+    <p>Por material e localização</p>
+  </div>
+</header>
+<div class="corpo">
+  <button type="button" class="anel" [style.background]="grupos().fundo" (click)="selecionar.emit('')"
+    aria-label="Ver todas as posições">
+    <span><b>{{ numero(posicoes().length) }}</b>Total</span>
+  </button>
+  <div class="lista">
+    @for (g of grupos().legenda; track g.nome) {
+      <button type="button" (click)="selecionar.emit(g.nome)" [title]="numero(g.percentual) + '%'">
+        <i [style.background]="g.cor"></i>{{ g.nome }}<b>{{ numero(g.valor) }}</b>
+      </button>
+    }
+  </div>
+</div>

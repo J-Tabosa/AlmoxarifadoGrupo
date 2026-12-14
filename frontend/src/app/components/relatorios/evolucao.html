@@ -1,0 +1,47 @@
+@let g = grafico();
+<header class="panel-head">
+  <div>
+    <h2 class="panel-title">Entradas e saídas</h2>
+    <p>{{ unidade() ? 'Quantidade em ' + unidade() : 'Registros de material' }} {{ passo() === 1 ? 'por dia' : 'a cada ' + passo() + ' dias' }}</p>
+  </div>
+  <div class="legenda"><span>Entradas</span><span>Saídas</span></div>
+</header>
+@if (g.max) {
+  <div class="area">
+    @for (n of g.niveis; track $index) {
+      <div class="nivel" [style.top.%]="$index * 25"><span>{{ n }}</span></div>
+    }
+    @if (g.serie.length > 1) {
+      <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+        <defs>
+          <linearGradient id="fundoEntrada" x2="0" y2="1">
+            <stop stop-color="var(--ok)" stop-opacity=".19"/>
+            <stop offset="1" stop-color="var(--ok)" stop-opacity=".01"/>
+          </linearGradient>
+        </defs>
+        <polygon [attr.points]="'0,100 ' + g.entradas + ' 100,100'" fill="url(#fundoEntrada)"/>
+        <polyline [attr.points]="g.entradas" stroke="var(--ok)" vector-effect="non-scaling-stroke"/>
+        <polyline [attr.points]="g.saidas" stroke="var(--red)" vector-effect="non-scaling-stroke"/>
+      </svg>
+    }
+    @for (p of g.serie; track p.inicio; let i = $index) {
+      @if (p.mostrar) { <span class="data" [style.left.%]="p.x">{{ p.rotulo }}</span> }
+      <button type="button" [style.left.%]="p.x" [style.width.%]="100 / (g.serie.length - 1 || 1)"
+        [class.ativo]="indice() === i"
+        [attr.aria-label]="p.intervalo + ', entradas ' + p.entradas + ', saídas ' + p.saidas + '. Filtrar período'"
+        (focus)="indice.set(i)" (blur)="indice.set(null)" (mouseenter)="indice.set(i)"
+        (mouseleave)="indice.set(null)" (click)="indice.set(null); recorte.emit({inicio:p.inicio, fim:p.fim})">
+        <i [style.top.%]="p.entrada"></i><i [style.top.%]="p.saida"></i>
+      </button>
+    }
+    @if (destaque(); as p) {
+      <div class="balao" [style.left.%]="p.x" [class.inverter]="p.x > 50">
+        <b>{{ p.intervalo }}</b>
+        <span>Entradas <b>{{ numero(p.entradas) }}</b></span>
+        <span>Saídas <b>{{ numero(p.saidas) }}</b></span>
+      </div>
+    }
+  </div>
+} @else {
+  <div class="vazio">Nenhuma movimentação no período selecionado.</div>
+}

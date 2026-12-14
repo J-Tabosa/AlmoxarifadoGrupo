@@ -6,6 +6,7 @@ Uso: python3 database/testar_inventario_fisico.py http://127.0.0.1:5182 --base-d
 """
 import argparse
 import json
+from datetime import date, timedelta
 from urllib.parse import urlsplit
 from urllib.error import HTTPError
 from urllib.request import Request, build_opener, ProxyHandler
@@ -54,15 +55,18 @@ ficha = call(f"Item/{item}")
 assert (ficha["iMinimo"], ficha["iMaximo"]) == (20, 90)
 
 
+dia = date.today()
+
+
 def entrada(local, qtd, code=200):
     return call("Movimentacoes/entradas", "POST", dict(
         idItem=item, idFuncionario=1, idFornecedor=1, idLocalizacao=local, quantidade=qtd,
-        dataHoraE="2026-12-03T11:00:00", lote="TESTE", tipoE="recebimento", eMinimo=2, eMaximo=20), code)
+        dataHoraE=f"{dia}T11:00:00", lote="TESTE", validade=str(dia + timedelta(days=30)), tipoE="recebimento", eMinimo=2, eMaximo=20), code)
 
 
 def saida(local, qtd, method="POST", req=None, code=200):
     path = "Movimentacoes/saidas" + (f"/{req}" if req else "")
-    return call(path, method, dict(idFuncionario=1, idAlmoxarife=1, dataHoraS="2026-12-03T12:00:00",
+    return call(path, method, dict(idFuncionario=1, idAlmoxarife=1, dataHoraS=f"{dia}T12:00:00",
                                    justificativa="Teste", tipoS="consumo",
                                    itens=[dict(idItem=item, idLocalizacao=local, quantidadeS=qtd)]), code)
 
@@ -168,3 +172,16 @@ movs = [m for m in call("Alertas/movimentos-inventario") if m["idInventario"] ==
 assert len(movs) == 3 and sum(m["quantidade"] for m in movs if m["tipo"] == "saida") == 3
 entrada(vazia, 1)  # primeira movimentação após a liberação
 print("OK: duas estantes e posições vazias travadas, estornos barrados, movimento fora do escopo, rascunho persistido, ajustes parciais e idempotentes, liberação e histórico.")
+
+# O F9 deve refletir os acertos no saldo, preservando os fluxos operacionais.
+rel = call(f"Relatorios?inicio={dia}&fim={dia}")
+assert sum(e["saldo"] for e in rel["estoques"] if e["item"] == item) == 23
+assert [(e["quantidade"], e["linhas"]) for e in rel["entradas"] if e["item"] == item] == [(27, 5)]
+assert [(s["quantidade"], s["linhas"]) for s in rel["saidas"] if s["item"] == item] == [(3, 2)]
+assert len([l for l in rel["lotes"] if l["item"] == item]) == 4  # lote repetido no mesmo local
+assert {i["id"] for i in rel["inventarios"]} == {id_a}  # cancelado excluído
+assert sorted(d["fisico"] - d["sistema"] for d in rel["inventarios"][0]["divergencias"]) == [-3, 2]
+assert "senha" not in json.dumps(rel).lower()
+call(f"Relatorios?inicio={dia - timedelta(days=366)}&fim={dia}", code=400)
+call(f"Relatorios?inicio={dia}&fim={dia - timedelta(days=1)}", code=400)
+print("OK: relatórios reconciliados com entradas, saídas, lotes, estoque e inventário.")
