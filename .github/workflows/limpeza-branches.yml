@@ -1,0 +1,52 @@
+name: Limpeza pontual de branches integradas
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/limpeza-branches.yml']
+permissions:
+  contents: write
+jobs:
+  limpar:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Excluir somente branches verificadas
+        shell: bash
+        run: |
+          set -euo pipefail
+          git fetch origin --prune
+          args=()
+          refs=()
+          while read -r branch esperado; do
+            ref="refs/remotes/origin/$branch"
+            if ! git show-ref --verify --quiet "$ref"; then
+              echo "Ja removida: $branch"; continue
+            fi
+            atual=$(git rev-parse "$ref")
+            if [ "$atual" != "$esperado" ] || ! git merge-base --is-ancestor "$atual" origin/main; then
+              echo "Preservada: $branch (mudou ou tem commits exclusivos)"
+              continue
+            fi
+            args+=("--force-with-lease=refs/heads/$branch:$esperado")
+            refs+=(":refs/heads/$branch")
+            echo "Confirmada para limpeza: $branch"
+          done <<'BRANCHES'
+          codex/ajuste-alertas-inventario dd88be168f0fbef3fc6ab6bdaa1154c2f9043cac
+          codex/alinhar-filtros-enderecos-item 26ce141504890fc0604f25afdefbe6d6d97b3b90
+          codex/corrigir-guid-alertas 47329196bfd38a30af32ec81658ef4674953a809
+          codex/ficha-item-cadastro-blocos bf7cc4a20ade9f7152962fff4ba626cc59363723
+          codex/filtros-lista-fornecedores-f3 d3cef0127f1a05ca70e9568921575fcfd1b3c79f
+          codex/filtros-lista-itens-f2 76b32f963cc7577527454f99dff8b2db8525995f
+          codex/historico-entradas-saidas a7a5a6f0435b96172c032e279737554a666415e1
+          codex/inventario-fisico cbb7d5fbfa42a190f8ecde9a0c79bcd29d5563e1
+          codex/localizacoes-numericas 19d9a23a8dd1ef5c9d7c30be9e0eec0c96c4cfb3
+          codex/localizacoes-sem-duplicatas e1072afae99b9710638c7a61eed3e7de073ecb1c
+          codex/recuperar-alertas b8884c720112d1f23f8de1e06c251c9a1c3dd991
+          codex/uniformizar-buscas-f2-f3 4c77831c143d5dd3bd7b73ac35c4bfb174c69771
+          feature/modal-selecao-itens-requisicao 8476333f9327c605fe697ea7b8f2433ca4414cc1
+          BRANCHES
+          if [ "${#refs[@]}" -gt 0 ]; then
+            git push --atomic "${args[@]}" origin "${refs[@]}"
+          fi
