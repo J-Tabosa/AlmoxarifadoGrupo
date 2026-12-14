@@ -30,7 +30,7 @@ describe('AlertasService', () => {
       expect(a[0].idLocalizacao).toBe(1);
       id = a[0].id;
     });
-    api.registrarContramedida(id, { descricao: 'Repor material', responsavel: 'Almoxarife', prazo: null, situacao: 'executada' }).subscribe(a => {
+    api.registrarContramedida(id, { descricao: 'Repor material', responsavel: 'Almoxarife', tipo: 'entrada' }).subscribe(a => {
       expect(a[0].estado).toBe('aberto');
       expect(a[0].contramedidas.length).toBe(1);
     });
