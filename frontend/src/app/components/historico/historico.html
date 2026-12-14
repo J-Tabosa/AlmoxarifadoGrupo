@@ -83,8 +83,10 @@
               </td>
               <td class="row-actions">
                 @if (linha.requisicao; as requisicao) {
-                  <button class="link-btn" type="button" [disabled]="modoApi && !requisicao.baixaAplicada" (click)="editar(requisicao)">Editar</button>
-                  <button class="link-btn danger-text" type="button" [disabled]="modoApi && !requisicao.baixaAplicada" (click)="excluir(requisicao)">Excluir</button>
+                  <div class="supplier-row-actions">
+                    <button class="supplier-action-btn edit" type="button" [disabled]="modoApi && !requisicao.baixaAplicada" (click)="editar(requisicao)">Editar</button>
+                    <button class="supplier-action-btn delete" type="button" [disabled]="modoApi && !requisicao.baixaAplicada" (click)="excluir(requisicao)">Excluir</button>
+                </div>
                 } @else { <span aria-label="Somente consulta">—</span> }
               </td>
             </tr>
