@@ -58,16 +58,19 @@ describe('Painel', () => {
       const payload = { idResponsavel: 1, idsContadores: [2],
         prateleiras: [{ grupoKey: g.key, idEstante: alvo.idlocalizacao, nivel: 1 }] };
       api.iniciar(payload).subscribe(i => id = i.idInventario);
-      fixture.detectChanges();
+      fixture.changeDetectorRef.markForCheck();
+    fixture.detectChanges();
       expect(tile(alvo.idlocalizacao).classList.contains('review')).toBe(true);
       expect(tile(outra.idlocalizacao).classList.contains('review')).toBe(false);
       expect(component.status(alvo)).toBe('Em inventário');
       api.finalizar(id, []).subscribe();
-      fixture.detectChanges();
+      fixture.changeDetectorRef.markForCheck();
+    fixture.detectChanges();
       expect(tile(alvo.idlocalizacao).classList.contains('review')).toBe(false);
       api.iniciar(payload).subscribe(i => id = i.idInventario);
       api.cancelar(id, 'Contagem cancelada para teste').subscribe();
-      fixture.detectChanges();
+      fixture.changeDetectorRef.markForCheck();
+    fixture.detectChanges();
       expect(tile(alvo.idlocalizacao).classList.contains('review')).toBe(false);
     } finally {
       banco.alterar(d => { d.inventarios = originais; }).subscribe();
@@ -86,7 +89,8 @@ describe('Painel', () => {
     try {
       group.slots.forEach(s => s.blocked = true);
       component.selected = null;
-      fixture.detectChanges();
+      fixture.changeDetectorRef.markForCheck();
+    fixture.detectChanges();
       expect(fixture.nativeElement.querySelectorAll('button.address-tile').length).toBe(0);
       expect(fixture.nativeElement.querySelector('.detail-console').textContent).toContain('não possui estantes ativas');
       component.openRack(null);
@@ -104,10 +108,12 @@ describe('Painel', () => {
     try {
       slot.blocked = true;
       component.planta.setShowBlocked(false);
-      fixture.detectChanges();
+      fixture.changeDetectorRef.markForCheck();
+    fixture.detectChanges();
       expect(fixture.nativeElement.querySelectorAll('.address-tile.masked').length).toBe(0);
       component.planta.setShowBlocked(true);
-      fixture.detectChanges();
+      fixture.changeDetectorRef.markForCheck();
+    fixture.detectChanges();
       const masked = Array.from(fixture.nativeElement.querySelectorAll('.address-tile.masked') as NodeListOf<HTMLElement>)
         .find(el => el.style.gridRow === String(slot.r) && el.style.gridColumn === String(slot.c));
       expect(masked).toBeTruthy();
@@ -119,6 +125,7 @@ describe('Painel', () => {
   });
 
   it('ajusta apenas o zoom do mapa e preserva seleção e coordenadas', () => {
+    fixture.changeDetectorRef.markForCheck();
     fixture.detectChanges();
     const viewport = fixture.nativeElement.querySelector('.map-viewport') as HTMLElement;
     const selected = component.selected;
@@ -144,6 +151,7 @@ describe('Painel', () => {
   });
 
   it('abre a ficha pelo ID digitado e mantém aviso para IDs inválidos', () => {
+    fixture.changeDetectorRef.markForCheck();
     fixture.detectChanges();
     const slot = component.group.slots.find(s => !s.blocked)!;
     const caps = new KeyboardEvent('keydown', { key: 'CapsLock', bubbles: true, cancelable: true });
@@ -200,7 +208,8 @@ describe('Painel', () => {
     component.planta.materials.push({ code, name: 'Produto teste atalhos', category: 'Teste', unit: 'UN', stock: 2, min: 0 });
     try {
       slots.forEach(s => s.contents = [{ level: 1, position: 1, itemCode: code, qty: 1 }]);
-      fixture.detectChanges();
+      fixture.changeDetectorRef.markForCheck();
+    fixture.detectChanges();
       component.searchText = 'Produto teste atalhos';
       component.search();
       expect(component.selected).toBe(slots[0]);
@@ -269,10 +278,12 @@ describe('Painel', () => {
     const original = component.selected!.descricao;
     try {
       component.selected!.descricao = 'Papelaria';
-      fixture.detectChanges();
+      fixture.changeDetectorRef.markForCheck();
+    fixture.detectChanges();
       expect(fixture.nativeElement.querySelector('.rack-main-name').textContent.trim()).toBe('Papelaria');
       component.selected!.descricao = '';
-      fixture.detectChanges();
+      fixture.changeDetectorRef.markForCheck();
+    fixture.detectChanges();
       expect(fixture.nativeElement.querySelector('.rack-main-name').textContent.trim()).toBe(component.displayName(component.selected!));
     } finally {
       component.selected!.descricao = original;
@@ -280,6 +291,7 @@ describe('Painel', () => {
   });
 
   it('mantém as ações operacionais na barra de pesquisa', () => {
+    fixture.changeDetectorRef.markForCheck();
     fixture.detectChanges();
     const buttons = fixture.nativeElement.querySelectorAll('.map-searchbar .panel-quick-actions button');
     expect(buttons.length).toBe(1);
@@ -312,6 +324,7 @@ describe('Painel', () => {
       estoques: [{ idItem: 999, idLocalizacao: 99, saldo: 4, eMinimo: 1, eMaximo: 10 }]
     };
     component.fichaOrigem = { level: 1, position: 1, itemCode: 'ITEM-999', qty: 4 };
+    fixture.changeDetectorRef.markForCheck();
     fixture.detectChanges();
     const dialog = fixture.nativeElement.querySelector('app-ficha-item');
     expect(dialog).toBeTruthy();
@@ -320,6 +333,7 @@ describe('Painel', () => {
     expect(dialog.textContent).toContain('Realizar entrada');
     expect(dialog.textContent).toContain('Realizar saída');
     component.escape();
+    fixture.changeDetectorRef.markForCheck();
     fixture.detectChanges();
     expect(fixture.nativeElement.querySelector('app-ficha-item')).toBeNull();
     expect(component.rack).toBe(component.selected);
@@ -329,6 +343,7 @@ describe('Painel', () => {
   it('deve selecionar a estante sem abrir o modal', async () => {
     const tile = fixture.nativeElement.querySelector('.address-tile') as HTMLButtonElement;
     tile.click();
+    fixture.changeDetectorRef.markForCheck();
     fixture.detectChanges();
     await fixture.whenStable();
     expect(component.rack).toBeNull();
@@ -337,15 +352,17 @@ describe('Painel', () => {
   });
 
   it('deve abrir a ficha somente pelo botão da ficha e fechá-la', async () => {
-    const button = fixture.nativeElement.querySelector('.console-actions .btn') as HTMLButtonElement;
+    const button = fixture.nativeElement.querySelector('.console-actions .btn.primary') as HTMLButtonElement;
     button.click();
+    fixture.changeDetectorRef.markForCheck();
     fixture.detectChanges();
     await fixture.whenStable();
     expect(component.rack).toBe(component.selected);
     expect(fixture.nativeElement.querySelector('.shelf-list .shelf-btn')).toBeTruthy();
 
-    const close = fixture.nativeElement.querySelector('.dialog-actions > .btn') as HTMLButtonElement;
+    const close = fixture.nativeElement.querySelector('.estante-modal .dialog-actions > .btn:last-child') as HTMLButtonElement;
     close.click();
+    fixture.changeDetectorRef.markForCheck();
     fixture.detectChanges();
     await fixture.whenStable();
     expect(component.rack).toBeNull();

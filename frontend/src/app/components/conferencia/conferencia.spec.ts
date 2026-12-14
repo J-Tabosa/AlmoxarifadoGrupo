@@ -16,7 +16,7 @@ describe('Conferencia', () => {
 
   it('cria a tela de inventário', () => {
     expect(component).toBeTruthy();
-    expect(fixture.nativeElement.textContent).toContain('Inventários realizados');
+    expect(fixture.nativeElement.textContent).toContain('Histórico de inventários');
   });
 
   it('disponibiliza níveis individuais das estantes ativas', () => {
