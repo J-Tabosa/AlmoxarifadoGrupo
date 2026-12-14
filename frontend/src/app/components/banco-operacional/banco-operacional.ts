@@ -42,6 +42,7 @@ export class BancoOperacional implements OnInit {
   carregando = false; salvando = false; erro = '';
   idFuncionario: number | null = null; idLocalizacao: number | null = null;
   contagens: Contagem[] = [];
+  filter_fun: string = '';
   ngOnInit() { this.carregar(); }
   get titulo() { return ({ painel: 'Painel de localizações', configuracoes: 'Funcionários e setores', conferencia: 'Inventário físico',
     divergencias: 'Central de alertas', relatorios: 'Relatório de estoque' } as Record<string,string>)[this.tela] ?? 'Estoque'; }
@@ -58,6 +59,10 @@ export class BancoOperacional implements OnInit {
     .filter(e => e.item.statusIt === 'A' && e.eMinimo > 0 && e.saldo < e.eMinimo).map(e => ({ ...e, local: l }))); }
   get divergencias() { return this.inventarios.filter(i => i.status === 'F').flatMap(i => i.divergencias.map(d => ({ ...d, inventario: i.idInventario }))); }
   get estoqueRelatorio() { return this.locais.flatMap(l => this.estoques(l.idLocalizacao).map(e => ({ ...e, local: l }))); }
+  get funcionariosFiltrados() {
+    if (!this.filter_fun) return this.funcionarios;
+    return this.funcionarios.filter(f => f.statusFu === this.filter_fun);
+  }
   label(l: LocalizacaoModel) { return (l.descricaoL || l.sala + ' / ' + l.andar + ' / ' + l.posicao) + ' · #' + l.idLocalizacao; }
   nomeLocal(id: number) { const l = this.locais.find(x => x.idLocalizacao === id); return l ? this.label(l) : '#' + id; }
   nomeItem(id: number) { return this.itens.find(x => x.idItem === id)?.descricaoItem ?? '#' + id; }

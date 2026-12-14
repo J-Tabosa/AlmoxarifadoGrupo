@@ -66,7 +66,20 @@
           <div><button type="submit" class="btn primary" [disabled]="salvando || !!ativo">Salvar funcionário</button> <button type="button" class="btn" (click)="limparFuncionario()">Novo</button></div>
         </form>
         <p class="hint">Senhas novas são armazenadas como hash. Redefina senhas antigas. O setor faz parte da chave e não é alterado na edição.</p>
-        @for (f of funcionarios; track f.idFuncionario + ':' + f.idSetor) { <p>#{{ f.idFuncionario }} · {{ f.nomeFu }} · {{ f.cargo }} · {{ f.setor?.nomeSetor }} · {{ f.statusFu }} <button type="button" class="btn small" (click)="editarFuncionario(f)">Editar</button></p> }
+        <select name="filter-fun" id="filter-fun" [(ngModel)]="filter_fun">
+          <option value="" selected>Todos</option>
+          <option value="A">Ativos</option>
+          <option value="I">Inativos</option>
+        </select>
+        @for (f of funcionariosFiltrados; track f.idFuncionario + ':' + f.idSetor) {
+          <p>
+            #{{ f.idFuncionario }} · {{ f.nomeFu }} · {{ f.cargo }} · {{ f.setor?.nomeSetor }} ·
+            {{ f.statusFu === 'A' ? 'Ativo' : 'Inativo' }}
+            <button type="button" class="btn small" (click)="editarFuncionario(f)">Editar</button>
+          </p>
+        } @empty {
+          <p>Nenhum funcionário encontrado.</p>
+        }
       </div>
     }
     @case ('conferencia') {
