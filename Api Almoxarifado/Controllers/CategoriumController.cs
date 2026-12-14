@@ -81,6 +81,7 @@ namespace Api_Almoxarifado.Controllers
 
             if (dto.idCategoria != 0 && dto.idCategoria != id) return BadRequest("O ID não pode ser alterado.");
             if (string.IsNullOrWhiteSpace(dto.Tipo) || dto.Tipo.Trim().Length > 45) return BadRequest("Informe uma categoria válida.");
+            if (await _context.Categoria.AnyAsync(c => c.Idcategoria != id && c.Tipo == dto.Tipo.Trim())) return Conflict("Já existe uma categoria com este nome.");
             categoria.Tipo = dto.Tipo.Trim();
 
             if(dto.Tipo == null)

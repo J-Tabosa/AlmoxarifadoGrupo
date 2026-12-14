@@ -1,6 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { of } from 'rxjs';
 import { DialogoService } from '../../core/dialogo.service';
+import { UnidadesService } from '../../services/unidades.service';
 import { CategoriasService } from '../../services/categorias.service';
 import { ItensService } from '../../services/itens.service';
 import { Grupo, PlantaService, Posicao } from '../../services/planta';
@@ -37,6 +38,7 @@ describe('Cadastro de item (F2) – limites totais', () => {
       { provide: ItensService, useValue: {
         listar: () => of(itens), listarLocalizacoes: () => of([]), atualizar: gravar, criar: gravar,
       } },
+      { provide: UnidadesService, useValue: { listar: () => of([...new Set(['UN','CX','PC','L','KG', ...itens.map(i => i.unidade)])].map(codigo => ({ codigo, descricao: codigo }))), criar: (u: {codigo: string; descricao: string}) => of(u) } },
       { provide: CategoriasService, useValue: { criar: criarCategoria, listar: () => of([{ idCategoria: 2, tipo: 'Papéis' }, { idCategoria: 1, tipo: 'Limpeza' }]) } },
       { provide: PlantaService, useValue: {
         groups: grupos, plantaGerada: true, showBlocked: true,

@@ -14,7 +14,7 @@ import { Conferencia } from './components/conferencia/conferencia';
 import { Divergencias } from './components/divergencias/divergencias';
 import { Relatorios } from './components/relatorios/relatorios';
 import { Configuracoes } from './components/configuracoes/configuracoes';
-import { BancoOperacional } from './components/banco-operacional/banco-operacional';
+import { Cadastros } from './components/cadastros/cadastros';
 
 function apenasDemo() {
   if (!inject(MODO_API)) return true;
@@ -48,6 +48,6 @@ export const routes: Routes = [
   { path: 'divergencias', component: Divergencias },
   { path: 'relatorios', component: Relatorios },
   { path: 'configuracoes', component: Configuracoes, canActivate: [carregarPlanta], canDeactivate: [(component: Configuracoes) => component.canLeave()] },
-  { path: 'cadastros-banco', component: BancoOperacional, canMatch: [bancoReal], data: { tela: 'configuracoes' } },
+  { path: 'cadastros-banco', component: Cadastros, canMatch: [bancoReal] },
   { path: '**', redirectTo: inicio },
 ];

@@ -74,6 +74,7 @@ if (app.Environment.IsDevelopment())
             ["estoque"] = new[] { "iditem", "idlocalizacao", "saldo", "e_minimo", "e_maximo" },
             ["item"] = new[] { "iditem", "idcategoria", "descricao_item", "unidade", "status_it", "i_minimo", "i_maximo" },
             ["categoria"] = new[] { "idcategoria", "tipo" },
+            ["unidade_medida"] = new[] { "codigo", "descricao" },
             ["funcionario"] = new[] { "idfuncionario", "idsetor", "nome_fu", "cargo", "status_fu", "senha" },
             ["setor"] = new[] { "idsetor", "nome_setor" },
             ["fornecedor"] = new[] { "idfornecedor", "nome_fo", "cnpj", "contato", "status_fo" },

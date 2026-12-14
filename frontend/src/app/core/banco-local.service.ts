@@ -11,7 +11,10 @@ import { LocalizacaoModel } from '../models/localizacao.model';
 import { RequisicaoModel } from '../models/requisicao.model';
 import { SetorModel } from '../models/setor.model';
 
+import { UnidadeModel } from '../models/unidade.model';
+
 export interface BancoLocal {
+  unidades?: UnidadeModel[];
   setores: SetorModel[];
   categorias: CategoriaModel[];
   funcionarios: FuncionarioModel[];

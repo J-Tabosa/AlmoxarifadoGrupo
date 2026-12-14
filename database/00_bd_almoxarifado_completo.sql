@@ -43,6 +43,16 @@ CREATE TABLE `funcionario` (
   UNIQUE KEY uq_funcionario_id (idfuncionario)
 ) ENGINE=InnoDB;
 
+CREATE TABLE IF NOT EXISTS unidade_medida (
+  codigo CHAR(2) NOT NULL,
+  descricao VARCHAR(60) NOT NULL,
+  PRIMARY KEY (codigo)
+) ENGINE=InnoDB;
+
+INSERT INTO unidade_medida (codigo, descricao)
+VALUES ('UN','Unidade'), ('CX','Caixa'), ('PC','Peça'), ('L','Litro'), ('KG','Quilograma')
+ON DUPLICATE KEY UPDATE codigo = unidade_medida.codigo;
+
 CREATE TABLE `item` (
   `iditem` INT NOT NULL AUTO_INCREMENT,
   `idcategoria` INT NOT NULL,
@@ -54,7 +64,8 @@ CREATE TABLE `item` (
   CONSTRAINT ck_item_limites_totais CHECK (i_minimo >= 0 AND i_maximo >= 0 AND (i_maximo = 0 OR i_maximo >= i_minimo)),
   PRIMARY KEY (`iditem`),
   KEY `fk_item_categoria1_idx` (`idcategoria`),
-  CONSTRAINT `fk_item_categoria1` FOREIGN KEY (`idcategoria`) REFERENCES `categoria` (`idcategoria`)
+  CONSTRAINT `fk_item_categoria1` FOREIGN KEY (`idcategoria`) REFERENCES `categoria` (`idcategoria`),
+  CONSTRAINT fk_item_unidade_medida FOREIGN KEY (unidade) REFERENCES unidade_medida(codigo) ON DELETE RESTRICT ON UPDATE RESTRICT
 ) ENGINE=InnoDB;
 
 CREATE TABLE `localizacao` (

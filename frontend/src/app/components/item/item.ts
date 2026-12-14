@@ -9,6 +9,7 @@ import { CategoriaModel } from '../../models/categoria.model';
 import { EstoqueModel, EstoqueConfiguracaoPayload } from '../../models/estoque.model';
 import { ItemModel, ItemPayload } from '../../models/item.model';
 import { LocalizacaoModel } from '../../models/localizacao.model';
+import { UnidadesService } from '../../services/unidades.service';
 import { CategoriasService } from '../../services/categorias.service';
 import { ItensService } from '../../services/itens.service';
 import { Grupo, PlantaService, Posicao } from '../../services/planta';
@@ -59,10 +60,10 @@ export class Item implements OnInit {
   @ViewChild('listaItens', { static: true }) private listaItens!: ElementRef<HTMLDivElement>;
   categoriaDigitada = '';
   unidade = 'UN';
-  private unidadeConfirmada = '';
+  private readonly unidadesApi = inject(UnidadesService);
+  private unidadesCatalogo: string[] = [];
   acaoCatalogo = false;
   estoqueLimitado = false;
-  private readonly unidadesPadrao = ['UN', 'CX', 'PC', 'L', 'KG'];
 
   get categoriaSelecionada(): CategoriaModel | undefined {
     const nome = this.normalizar(this.categoriaDigitada);
@@ -79,8 +80,7 @@ export class Item implements OnInit {
   }
 
   get unidades(): string[] {
-    return [...new Set([...this.unidadesPadrao, ...this.itens.map(i => i.unidade.trim().toUpperCase()),
-      ...(this.unidadeConfirmada ? [this.unidadeConfirmada] : [])])].sort(colacao.compare);
+    return [...new Set(this.unidadesCatalogo)].sort(colacao.compare);
   }
 
   get unidadeNova(): boolean {
@@ -117,16 +117,20 @@ export class Item implements OnInit {
     if (!this.unidadeNova || this.acaoCatalogo || this.salvando) return;
     const codigo = this.codigoUnidade;
     this.acaoCatalogo = true;
-    const confirmou = await this.dialogo.confirmar(
-      `Usar “${codigo}” como unidade? Ela ficará disponível no catálogo ao salvar o item.`,
-      'Nova unidade', 'Adicionar',
-    );
-    if (confirmou) {
-      this.unidadeConfirmada = codigo;
-      this.unidade = codigo;
+    if (!await this.dialogo.confirmar(`Cadastrar “${codigo}” no catálogo de unidades?`, 'Nova unidade', 'Adicionar')) {
+      this.acaoCatalogo = false;
+      this.cdr.markForCheck();
+      return;
     }
-    this.acaoCatalogo = false;
-    this.cdr.markForCheck();
+    this.unidadesApi.criar({ codigo, descricao: 'Unidade ' + codigo }).pipe(
+      takeUntilDestroyed(this.destroyRef), finalize(() => {
+        this.acaoCatalogo = false;
+        this.cdr.markForCheck();
+      })
+    ).subscribe({
+      next: u => { this.unidadesCatalogo = [...this.unidadesCatalogo, u.codigo]; this.unidade = u.codigo; },
+      error: e => this.dialogo.erro(mensagemErro(e), 'Erro ao cadastrar unidade'),
+    });
   }
 
   modalAberto = false;
@@ -148,6 +152,7 @@ export class Item implements OnInit {
 
   ngOnInit(): void {
     this.carregarCategorias();
+    this.carregarUnidades();
     this.carregarLocalizacoes();
     this.carregar();
   }
@@ -155,6 +160,13 @@ export class Item implements OnInit {
   @HostListener('document:keydown.escape')
   fecharComEscape(): void {
     if (this.modalAberto && !this.salvando && !this.acaoCatalogo) this.fecharModal();
+  }
+
+  carregarUnidades(): void {
+    this.unidadesApi.listar().pipe(takeUntilDestroyed(this.destroyRef), finalize(() => this.cdr.markForCheck())).subscribe({
+      next: dados => this.unidadesCatalogo = dados.map(u => u.codigo),
+      error: e => this.dialogo.erro(mensagemErro(e), 'Erro ao carregar unidades'),
+    });
   }
 
   carregarCategorias(): void {
@@ -349,7 +361,7 @@ export class Item implements OnInit {
     this.categoriaDigitada = categoria?.tipo ?? '';
     this.descricaoItem = item.descricaoItem;
     this.unidade = item.unidade.trim().toUpperCase();
-    this.unidadeConfirmada = this.unidade;
+
     this.statusIt = item.statusIt;
     this.iMinimo = item.iMinimo ?? 0;
     this.iMaximo = item.iMaximo ?? 0;
@@ -476,7 +488,7 @@ export class Item implements OnInit {
   limpar(): void {
     this.idEditando = null;
     this.categoriaDigitada = '';
-    this.unidadeConfirmada = '';
+
     this.estoqueLimitado = false;
     this.descricaoItem = '';
     this.unidade = 'UN';
