@@ -46,16 +46,19 @@ jobs:
       ASPNETCORE_ENVIRONMENT: Development
       ASPNETCORE_URLS: http://127.0.0.1:13380
       ConnectionStrings__connection: Server=127.0.0.1;Port=3306;Database=bd_almoxarifado;User=root;Password=ci-test-only
-      MYSQL_CONTAINER: ${{ job.services.mysql.id }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: '8.0.x'
       - name: Instalar banco descartavel
+        env:
+          MYSQL_CONTAINER: ${{ job.services.mysql.id }}
         run: docker exec -i "$MYSQL_CONTAINER" mysql -uroot -pci-test-only < database/00_bd_almoxarifado_completo.sql
       - name: Preparar fixtures dos fluxos de estoque
         if: matrix.fluxo != 'cadastros'
+        env:
+          MYSQL_CONTAINER: ${{ job.services.mysql.id }}
         run: |
           docker exec -i "$MYSQL_CONTAINER" mysql -uroot -pci-test-only bd_almoxarifado <<'SQL'
           INSERT INTO categoria (tipo) VALUES ('Categoria CI');
