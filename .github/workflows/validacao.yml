@@ -1,0 +1,88 @@
+name: Validacao do Almoxarifado
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+    branches: [main, master]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  frontend:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+      - run: npm run build
+      - run: npm test -- --watch=false
+  api-mysql:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        fluxo: [cadastros, localizacoes, inventario]
+    services:
+      mysql:
+        image: mysql:8.4
+        env:
+          MYSQL_ROOT_PASSWORD: ci-test-only
+          MYSQL_ROOT_HOST: '%'
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping -h localhost -uroot -pci-test-only"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=12
+    env:
+      ASPNETCORE_ENVIRONMENT: Development
+      ASPNETCORE_URLS: http://127.0.0.1:13380
+      ConnectionStrings__connection: Server=127.0.0.1;Port=3306;Database=bd_almoxarifado;User=root;Password=ci-test-only
+      MYSQL_CONTAINER: ${{ job.services.mysql.id }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+      - name: Instalar banco descartavel
+        run: docker exec -i "$MYSQL_CONTAINER" mysql -uroot -pci-test-only < database/00_bd_almoxarifado_completo.sql
+      - name: Preparar fixtures dos fluxos de estoque
+        if: matrix.fluxo != 'cadastros'
+        run: |
+          docker exec -i "$MYSQL_CONTAINER" mysql -uroot -pci-test-only bd_almoxarifado <<'SQL'
+          INSERT INTO categoria (tipo) VALUES ('Categoria CI');
+          INSERT INTO setor (nome_setor) VALUES ('Setor CI');
+          INSERT INTO funcionario (idsetor,nome_fu,cargo,status_fu,senha) VALUES (1,'Funcionario CI','Almoxarife','A','fixture-sem-login');
+          INSERT INTO fornecedor (contato,nome_fo,cnpj,status_fo) VALUES ('CI','Fornecedor CI','00000000000000','A');
+          SQL
+      - name: Compilar API
+        run: dotnet build "Api Almoxarifado/Api Almoxarifado.csproj"
+      - name: Executar testes de integracao
+        env:
+          FLUXO: ${{ matrix.fluxo }}
+        run: |
+          dotnet run --project "Api Almoxarifado/Api Almoxarifado.csproj" --no-build --no-launch-profile > api-ci.log 2>&1 &
+          PID=$!
+          trap 'kill "$PID" 2>/dev/null || true' EXIT
+          pronto=0
+          for tentativa in $(seq 1 60); do
+            if curl --silent --fail http://127.0.0.1:13380/api/diagnostico/esquema > /dev/null; then pronto=1; break; fi
+            sleep 2
+          done
+          test "$pronto" = 1
+          case "$FLUXO" in
+            cadastros) python3 database/testar_cadastros.py http://127.0.0.1:13380 --base-descartavel ;;
+            localizacoes) python3 database/testar_fluxo_localizacoes.py http://127.0.0.1:13380 ;;
+            inventario) python3 database/testar_inventario_fisico.py http://127.0.0.1:13380 --base-descartavel ;;
+          esac
+      - name: Diagnostico da API
+        if: failure()
+        run: if test -f api-ci.log; then tail -n 100 api-ci.log; fi
