@@ -303,15 +303,13 @@
                 <div class="settings-block"><div class="setting-line"><div><strong>Tema de visualização</strong><p>Escolha entre o tema claro original e o tema escuro.</p></div><div class="segmented"><button [class.active]="!dark" (click)="setTheme(false)">Claro</button><button [class.active]="dark" (click)="setTheme(true)">Escuro</button></div></div></div>
                 <div class="settings-block"><div class="setting-line"><div><strong>Layout da aplicação</strong><p>Janela centralizada, botões retos e menu horizontal.</p></div><span class="tag ok">Ativo</span></div></div>
             }
-            @case ('usuarios') {
-                @if (planta.modoApi) { <div class="settings-block"><div class="setting-line"><div><strong>Funcionários</strong><p>Gerencie responsáveis, cargos, situação e senhas.</p></div><button class="btn primary" routerLink="/cadastros-banco" [queryParams]="{aba: 'funcionarios'}">Gerenciar funcionários</button></div></div>
-                <div class="settings-block"><div class="setting-line"><div><strong>Setores</strong><p>Gerencie os departamentos vinculados aos funcionários.</p></div><button class="btn primary" routerLink="/cadastros-banco" [queryParams]="{aba: 'setores'}">Gerenciar setores</button></div></div> } @else { <div class="note">Usuários e perfis — em construção.</div> }
-            }
-            @case ('catalogo') {
+            @case ('cadastro') {
                 @if (planta.modoApi) {
-                    <div class="settings-block"><div class="setting-line"><div><strong>Categorias de materiais</strong><p>Organize as classificações utilizadas no cadastro de itens.</p></div><button class="btn primary" routerLink="/cadastros-banco" [queryParams]="{aba: 'categorias'}">Gerenciar categorias</button></div></div>
-                    <div class="settings-block"><div class="setting-line"><div><strong>Unidades de medida</strong><p>Cadastre siglas e descrições reutilizáveis no estoque.</p></div><button class="btn primary" routerLink="/cadastros-banco" [queryParams]="{aba: 'unidades'}">Gerenciar unidades</button></div></div>
-                } @else { <div class="note">O catálogo administrativo está disponível no modo banco real.</div> }
+                    <div class="settings-block"><div class="setting-line"><div><strong>Funcionários</strong><p>Gerencie responsáveis, cargos, situação e senhas.</p></div><button type="button" class="btn primary" routerLink="/cadastros-banco" [queryParams]="{aba: 'funcionarios'}">Gerenciar funcionários</button></div></div>
+                    <div class="settings-block"><div class="setting-line"><div><strong>Setores</strong><p>Gerencie os departamentos vinculados aos funcionários.</p></div><button type="button" class="btn primary" routerLink="/cadastros-banco" [queryParams]="{aba: 'setores'}">Gerenciar setores</button></div></div>
+                    <div class="settings-block"><div class="setting-line"><div><strong>Categorias de materiais</strong><p>Organize as classificações utilizadas no cadastro de itens.</p></div><button type="button" class="btn primary" routerLink="/cadastros-banco" [queryParams]="{aba: 'categorias'}">Gerenciar categorias</button></div></div>
+                    <div class="settings-block"><div class="setting-line"><div><strong>Unidades de medida</strong><p>Cadastre siglas e descrições reutilizáveis no estoque.</p></div><button type="button" class="btn primary" routerLink="/cadastros-banco" [queryParams]="{aba: 'unidades'}">Gerenciar unidades</button></div></div>
+                } @else { <div class="note">Os cadastros administrativos estão disponíveis no modo banco real.</div> }
             }
             @case ('seguranca') {
                 <div class="settings-block"><div class="setting-line"><div><strong>Identificação obrigatória nas movimentações</strong><p>Material, quantidade, data e responsável em cada entrada ou saída.</p></div><span class="tag neutral">Previsto</span></div></div>

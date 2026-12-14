@@ -1,0 +1,50 @@
+<section class="view">
+  <div class="path">Sistema / Controle / <em>Relatórios</em></div>
+  <div class="heading">
+    <div><h1>Relatórios</h1><p>Indicadores e análises do almoxarifado no Microsoft Power BI.</p></div>
+    <button class="btn" type="button" (click)="configurando = true">Configurar Power BI</button>
+  </div>
+  <section class="panel">
+    <div class="panel-head report-header">
+      <div><h2 class="panel-title">Power BI — Almoxarifado</h2><p class="hint">Painel de análise integrado</p></div>
+      <div class="report-actions">
+        @if (link) {
+          <button class="btn" type="button" (click)="atualizar()">Recarregar painel</button>
+          <a class="btn" [href]="link" target="_blank" rel="noopener noreferrer">Abrir em nova aba</a>
+        }
+        <a class="btn" [href]="arquivoPbix" target="_blank" rel="noopener noreferrer">Arquivo PBIX</a>
+      </div>
+    </div>
+    @if (configurando) {
+      <div class="panel-pad report-config">
+        <h3>Configuração do relatório</h3>
+        <p>Abra o arquivo PBIX no Power BI Desktop, confira a fonte MySQL e publique no serviço Power BI em um workspace autorizado.</p>
+        <p>No relatório publicado, selecione <strong>Arquivo → Inserir relatório → Site ou portal</strong> e copie o link seguro.</p>
+        <form (ngSubmit)="salvar()">
+          <div class="field"><label for="powerbi-link">Link de incorporação segura</label>
+            <input id="powerbi-link" name="link" type="url" [(ngModel)]="entrada" placeholder="https://app.powerbi.com/reportEmbed?reportId=..." required>
+          </div>
+          @if (erro) { <p class="report-error" role="alert">{{ erro }}</p> }
+          <div class="report-actions">
+            <button type="submit" class="btn primary" [disabled]="!entrada.trim()">Salvar e exibir</button>
+            @if (link) {
+              <button type="button" class="btn" (click)="cancelar()">Cancelar</button>
+              <button type="button" class="btn danger" (click)="remover()">Desvincular</button>
+            }
+          </div>
+        </form>
+        <p class="hint">A preferência é salva neste navegador. O acesso ao relatório depende das permissões, da autenticação e da licença do Power BI. Não use a opção Publicar na Web.</p>
+      </div>
+    }
+    @if (aviso) { <p class="panel-pad hint" role="status">{{ aviso }}</p> }
+    @if (painel) {
+      <iframe class="report-frame" title="Relatório Power BI do almoxarifado" [src]="painel" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe>
+      <p class="panel-pad hint">Se o login não abrir dentro do painel, use Abrir em nova aba. Recarregar o painel não atualiza a fonte de dados.</p>
+    } @else {
+      <div class="report-empty">
+        <strong>Nenhum relatório vinculado</strong>
+        <p>Configure o link seguro acima para visualizar seu relatório sem sair do sistema.</p>
+      </div>
+    }
+  </section>
+</section>

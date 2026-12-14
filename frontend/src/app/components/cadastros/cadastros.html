@@ -2,7 +2,7 @@
   <div class="path">Sistema / Configurações / <em>Cadastros</em></div>
   <div class="heading">
     <div><h1>Cadastros administrativos</h1><p>Gerencie pessoas, departamentos e o catálogo de materiais.</p></div>
-    <button class="btn" type="button" routerLink="/configuracoes">Voltar às configurações</button>
+    <button class="btn" type="button" routerLink="/configuracoes" [queryParams]="{aba: 'cadastro'}">Voltar às configurações</button>
   </div>
   <nav class="pill-tabs" aria-label="Tipos de cadastro">
     @for (a of abas; track a.chave) {

@@ -1,0 +1,13 @@
+.report-header { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; }
+.report-header p { margin: 4px 0 0; }
+.report-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.report-actions a { text-decoration: none; display: inline-flex; align-items: center; }
+.report-config { display: grid; gap: 10px; border-bottom: 1px solid var(--line); }
+.report-config h3, .report-config p { margin: 0; }
+.report-config form { display: grid; gap: 12px; }
+.report-config input { width: 100%; }
+.report-error { color: var(--red); }
+.report-empty { padding: 48px 16px; text-align: center; color: var(--muted); }
+.report-empty p { margin: 8px 0 0; }
+.report-frame { display: block; width: 100%; height: max(560px, 72vh); border: 0; background: var(--paper); }
+@media (max-width: 600px) { .report-frame { height: 65vh; min-height: 420px; } }

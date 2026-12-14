@@ -219,6 +219,14 @@ describe('Configuracoes', () => {
         expect(component.disabled.has('1:1')).toBe(false);
     });
 
+    it('reúne os quatro cadastros numa única aba', () => {
+        expect(component.tabs.map(t => t.label)).toEqual([
+            'Grupos e posições', 'Aparência', 'Cadastro', 'Segurança', 'Exportar/Importar Backup'
+        ]);
+        component.changeTab('cadastro');
+        expect(component.tab).toBe('cadastro');
+    });
+
     it('prepara a aba de backup sem habilitar operações', () => {
         component.changeTab('backup');
         fixture.detectChanges();

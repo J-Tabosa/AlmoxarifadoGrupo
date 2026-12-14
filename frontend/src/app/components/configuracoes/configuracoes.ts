@@ -2,11 +2,11 @@ import { mensagemErro } from '../../core/app-error';
 import { Estado } from '../../services/planta';
 import { ChangeDetectorRef, Component, HostListener, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { Router, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { Grupo, PlantaService, Posicao } from '../../services/planta';
 import { MapPan } from '../../shared/map-pan';
 
-type Aba = 'enderecamento' | 'aparencia' | 'usuarios' | 'catalogo' | 'seguranca' | 'backup';
+type Aba = 'enderecamento' | 'aparencia' | 'cadastro' | 'seguranca' | 'backup';
 
 @Component({
     selector: 'app-configuracoes',
@@ -23,8 +23,7 @@ export class Configuracoes {
     readonly tabs: { key: Aba; label: string }[] = [
         { key: 'enderecamento', label: 'Grupos e posições' },
         { key: 'aparencia', label: 'Aparência' },
-        { key: 'usuarios', label: 'Funcionários e setores' },
-        { key: 'catalogo', label: 'Categorias e unidades' },
+        { key: 'cadastro', label: 'Cadastro' },
         { key: 'seguranca', label: 'Segurança' },
         { key: 'backup', label: 'Exportar/Importar Backup' }
     ];
@@ -50,7 +49,10 @@ export class Configuracoes {
     noticeError = false;
     dark = document.body.classList.contains('dark');
 
-    constructor() { this.loadGroup(this.planta.activeGroup); }
+    constructor() {
+        this.loadGroup(this.planta.activeGroup);
+        if (inject(ActivatedRoute).snapshot.queryParamMap.get('aba') === 'cadastro') this.tab = 'cadastro';
+    }
 
     get group(): Grupo { return this.planta.groups.find(g => g.key === this.groupKey)!; }
 
