@@ -1,13 +1,15 @@
--- Almoxarifado • instalação NOVA • MySQL 8.0.16+ (testado em MySQL 8.4).
--- Base: bd_almoxarifado_v2.mwb (26/11/2026), mais extensões da API.
--- Não rode sobre banco em uso. Para banco existente, faça backup e siga database/README.md.
--- Não apaga nem reinsere dados; NÃO há DROP TABLE/DATABASE. Não execute com --force.
--- Não instala triggers de saldo: o MWB não os possui e a API movimenta estoque
--- e grava o histórico na mesma transação (triggers duplicariam a movimentação).
--- A planta começa vazia. Gere o layout em Configurações > Gerar Layout.
+-- PASSO 1 DE 2 · Criação de bd_almoxarifado em MySQL 8.0.16+.
+-- Execute o arquivo inteiro no MySQL Workbench em uma instalação NOVA.
+-- Para testar com dados fictícios, execute 01_insert_teste.sql em seguida.
+-- Para começar sem dados de teste, pare aqui e gere o layout no sistema.
+-- Banco já em uso? Consulte README.md antes de qualquer alteração.
+-- As migrações históricas já estão incorporadas ao esquema.
+-- A API movimenta o saldo e grava o histórico na mesma transação.
+-- Não adicione triggers de movimentação.
+SET NAMES utf8mb4;
+
 CREATE DATABASE IF NOT EXISTS bd_almoxarifado CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
 USE bd_almoxarifado;
-
 
 CREATE TABLE `categoria` (
   `idcategoria` INT NOT NULL AUTO_INCREMENT,
@@ -49,6 +51,7 @@ CREATE TABLE IF NOT EXISTS unidade_medida (
   PRIMARY KEY (codigo)
 ) ENGINE=InnoDB;
 
+-- Catálogo mínimo necessário mesmo em uma instalação sem exemplos.
 INSERT INTO unidade_medida (codigo, descricao)
 VALUES ('UN','Unidade'), ('CX','Caixa'), ('PC','Peça'), ('L','Litro'), ('KG','Quilograma')
 ON DUPLICATE KEY UPDATE codigo = unidade_medida.codigo;
@@ -122,6 +125,8 @@ CREATE TABLE `entrada` (
   `data_validade` DATE NULL,
   `idlocalizacao` INT NULL,
   PRIMARY KEY (`identrada`, `iditem`),
+  KEY idx_entrada_data (datahora_e),
+  KEY idx_entrada_validade (data_validade),
   KEY `fk_entrada_estoque_fornecedor1_idx` (`idfornecedor`),
   KEY `fk_entrada_estoque_item1_idx` (`iditem`),
   KEY `fk_entrada_funcionario1_idx` (`idfuncionario`),
@@ -139,6 +144,7 @@ CREATE TABLE `requisicao` (
   `tipo_s` VARCHAR(45) NOT NULL,
   `idalmoxarife` INT NULL,
   PRIMARY KEY (`idrequisicao`, `idfuncionario`),
+  KEY idx_requisicao_data (datahora_s),
   KEY `fk_saida_funcionario1_idx` (`idfuncionario`),
   CONSTRAINT `fk_saida_funcionario1` FOREIGN KEY (`idfuncionario`) REFERENCES `funcionario` (`idfuncionario`),
   UNIQUE KEY uq_requisicao_id (idrequisicao),
@@ -165,6 +171,7 @@ CREATE TABLE `inventario` (
   `datahora_fim` DATETIME NULL,
   `status_i` CHAR(1) NOT NULL,
   PRIMARY KEY (`idinventario`),
+  KEY idx_inventario_inicio (datahora_inicio),
   KEY `fk_inventario_localizacao1_idx` (`idlocalizacao`),
   KEY `fk_inventario_funcionario1_idx` (`idfuncionario`),
   CONSTRAINT `fk_inventario_localizacao1` FOREIGN KEY (`idlocalizacao`) REFERENCES `localizacao` (`idlocalizacao`),
@@ -294,3 +301,9 @@ BEGIN
    ORDER BY l.sala, l.id_estante, l.andar, l.posicao, l.idlocalizacao;
 END$$
 DELIMITER ;
+
+SELECT DATABASE() AS banco,
+       (SELECT COUNT(*) FROM information_schema.tables
+          WHERE table_schema = DATABASE() AND table_type = 'BASE TABLE') AS tabelas,
+       (SELECT COUNT(*) FROM unidade_medida) AS unidades,
+       'Para carregar a base de teste, execute 01_insert_teste.sql.' AS proximo_passo;

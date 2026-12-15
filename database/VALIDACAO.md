@@ -1,6 +1,10 @@
 # Roteiro de validação em banco de teste
 
-Não use produção. Faça backup, aplique os scripts na ordem e confira a estrutura.
+Use um banco descartável. Para testar o sistema com exemplos prontos, siga [os dois passos de instalação](README.md#instalar-em-um-computador-novo).
+
+Os testes automatizados em Python têm pré-requisitos próprios. Prepare uma base separada com `00_bd_almoxarifado_completo.sql` sem carregar `01_insert_teste.sql`. Para os testes de localização e inventário, crie somente a categoria, o setor, o funcionário e o fornecedor ativos com ID 1, conforme o [fluxo de validação](../.github/workflows/validacao.yml).
+
+## Conferência manual
 
 1. Cadastre categoria, item sem estoque, setor, funcionário, fornecedor com endereço e localização. Confira IDs e registros no MySQL; recarregue a página.
 2. Entrada de 10 UN, mínimo 5, máximo 20, com lote e tipo. Confira `entrada.idlocalizacao` e `estoque.saldo=10`.
