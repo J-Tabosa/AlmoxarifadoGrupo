@@ -155,6 +155,58 @@ describe('Relatórios F9', () => {
     fixture.destroy();
   });
 
+  it('abre os lançamentos do ponto sem substituir o período do painel e cancela a consulta ao trocar de ponto', () => {
+    const { fixture, http, pedido, c } = montar();
+    pedido().flush(dados());
+    const periodoGeral = c.periodo;
+    const dia = { inicio: '2026-12-14', fim: '2026-12-14' };
+    c.selecionarPonto(dia);
+    const antiga = http.expectOne('/api/Relatorios/Movimentos?inicio=2026-12-14&fim=2026-12-14');
+    c.selecionarPonto({ inicio: '2026-12-13', fim: '2026-12-13' });
+    expect(antiga.cancelled).toBe(true);
+    http.expectOne('/api/Relatorios/Movimentos?inicio=2026-12-13&fim=2026-12-13').flush({
+      entradas: [{ id: 8, data: '2026-12-13T08:00:00', item: 1, origem: 1, local: 2, quantidade: 12 }],
+      saidas: [{ id: 9, data: '2026-12-13T10:00:00', item: 2, origem: 5, local: 3, quantidade: 3 }]
+    });
+    expect(c.periodo).toBe(periodoGeral);
+    expect(c.selecao().aba).toBe('movimentos');
+    expect(c.linhas().map(l => l.slice(1, 6))).toEqual([
+      ['Saída', 9, 'Copo', 'UN', 3], ['Entrada', 8, 'Água', 'L', 12]
+    ]);
+    c.filtrar({ unidade: 'L' });
+    expect(c.linhas()).toHaveLength(1);
+    http.verify();
+    fixture.destroy();
+  });
+
+  it('oferece 5, 10 e 100 lugares e abre o consumo em ordem alfabética por setor', () => {
+    const { fixture, http, pedido, c } = montar();
+    const d = dados();
+    d.setores.push({ id: 6, nome: 'Administrativo' });
+    for (let id = 3; id <= 112; id++) {
+      d.itens.push({ ...d.itens[1], id, nome: 'Material ' + id });
+      d.saidas.push({ item: id, origem: 6, dia: '2026-12-14', quantidade: id, linhas: 1 });
+    }
+    pedido().flush(d);
+    for (const n of [5, 10, 100]) {
+      c.alterarRanking('saidas', n);
+      expect(c.barras()).toHaveLength(n);
+    }
+    c.abrir('ranking');
+    expect(c.linhas()).toHaveLength(100);
+    expect(c.visiveis()).toHaveLength(15);
+    c.abrir('saidas');
+    expect(c.ordem()).toEqual({ coluna: 0, desc: false });
+    expect(c.linhas().at(0)?.[0]).toBe('Administrativo');
+    expect(c.linhas().at(-1)?.[0]).toBe('Oficina');
+    c.setorConsumo('5');
+    expect(c.linhas().map(l => l[0])).toEqual(['Oficina']);
+    c.alterarRanking('entradas', 10);
+    expect(c.barras().map(b => b.nome)).toContain('Copo');
+    http.verify();
+    fixture.destroy();
+  });
+
   it('atualiza em cinco minutos, suspende na aba oculta e retoma sem duplicar', () => {
     vi.useFakeTimers();
     const visibilidade = vi.spyOn(document, 'hidden', 'get').mockReturnValue(false);

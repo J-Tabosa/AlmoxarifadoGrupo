@@ -5,7 +5,18 @@ export const semFiltros: Filtros = { categoria: '', unidade: '', busca: '' };
 export interface Ponto extends Periodo { entradas: number; saidas: number }
 export interface Barra { chave: string; nome: string; valor: number }
 export type Resumo = ReturnType<typeof analisar>;
-export type Ranking = 'categorias' | 'setores' | 'recebimentos' | 'estados';
+export const rankings = {
+  saidas: 'Saídas por material', entradas: 'Entradas por material', categorias: 'Estoque por categoria',
+  setores: 'Saídas por setor', recebimentos: 'Entradas por fornecedor', estados: 'Fornecedores por UF'
+};
+export type Ranking = keyof typeof rankings;
+export const rankingPorMaterial = (tipo: Ranking) => tipo === 'entradas' || tipo === 'saidas';
+
+export function medidaRanking(tipo: Ranking, unidade: string) {
+  if (tipo === 'categorias') return unidade ? 'Saldo em ' + unidade : 'Materiais com saldo';
+  if (tipo === 'estados') return 'Fornecedores ativos · Cadastro geral';
+  return unidade ? 'Quantidade em ' + unidade : 'Registros de material';
+}
 
 const normalizar = (s: string) => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().trim();
 const formato = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 1 });
@@ -60,6 +71,7 @@ function movimentos(lista: Movimento[], itens: Map<number, Material>, periodo: P
     const dia = m.dia.slice(0, 10);
     const valor = porQuantidade ? m.quantidade : m.linhas;
     if (dia < periodo.inicio) { anterior += valor; continue; }
+    if (dia > periodo.fim) continue;
     total += valor;
     porDia.set(dia, (porDia.get(dia) ?? 0) + valor);
     porItem.set(m.item, (porItem.get(m.item) ?? 0) + m.quantidade);
@@ -142,6 +154,9 @@ export function classificar(r: Resumo, tipo: Ranking): Barra[] {
       const uf = f.uf || 'Sem UF';
       somar(uf, uf, 1);
     }
+  } else if (rankingPorMaterial(tipo)) {
+    for (const m of (tipo === 'entradas' ? r.entradas : r.saidas).grupos)
+      somar(String(m.item.id), m.item.nome, unidade ? m.quantidade : m.linhas);
   } else {
     const setor = tipo === 'setores';
     for (const m of (setor ? r.saidas : r.entradas).grupos) {

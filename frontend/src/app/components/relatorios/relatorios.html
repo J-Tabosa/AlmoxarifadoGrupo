@@ -15,9 +15,8 @@
         Atualizar
       </button>
       <button class="btn" type="button" [disabled]="!base()" (click)="imprimir()">Imprimir</button>
-      <button class="btn primary" type="button" [disabled]="!linhas().length || carregando()" (click)="exportar()"
-        [title]="'Exportar todas as linhas da aba ' + selecao().aba">
-        <svg class="ico" aria-hidden="true"><use href="assets/icons.svg#i-download"/></svg>Exportar CSV
+      <button class="btn primary" type="button" [disabled]="!linhas().length || carregando() || carregandoMovimentos() || exportando()" (click)="exportarExcel()">
+        <svg class="ico" aria-hidden="true"><use href="assets/icons.svg#i-download"/></svg>{{ exportando() ? 'Gerando Excel…' : 'Exportar Excel' }}
       </button>
     </div>
   </header>
@@ -58,7 +57,6 @@
         <div class="field"><label for="de">De</label><input type="date" id="de" [max]="hoje" [(ngModel)]="rascunho.inicio"></div>
         <div class="field"><label for="ate">Até</label><input type="date" id="ate" [max]="hoje" [(ngModel)]="rascunho.fim"></div>
         <button class="btn primary" type="button" (click)="aplicar(rascunho)">Aplicar período</button>
-        @if (retorno) { <button class="btn" type="button" (click)="voltar()">Voltar ao período anterior</button> }
         @if (validacao) { <span role="alert">{{ validacao }}</span> }
       </div>
     }
@@ -69,6 +67,7 @@
       {{ erro() }} <button class="btn" type="button" (click)="atualizar()">Tentar novamente</button>
     </div>
   }
+  @if (erroExportacao()) { <p class="aviso panel" role="alert">{{ erroExportacao() }}</p> }
 
   @if (resumo(); as r) {
     <div class="contexto">
@@ -111,34 +110,43 @@
     </div>
 
     <div class="graficos">
-      <app-evolucao class="panel" [pontos]="r.pontos" [passo]="r.passo" [unidade]="f.unidade" (recorte)="ampliar($event)"/>
+      <app-evolucao class="panel" [pontos]="r.pontos" [passo]="r.passo" [unidade]="f.unidade"
+        [selecionado]="selecao().ponto" (recorte)="selecionarPonto($event)"/>
       <section class="panel ranking">
         <header class="panel-head">
           <div>
-            <h2 class="panel-title">Top 5</h2>
-            <p>@switch (ranking()) {
-              @case ('estados') { Fornecedores ativos · Cadastro geral }
-              @case ('categorias') { {{ f.unidade ? 'Saldo em ' + f.unidade : 'Materiais com saldo' }} }
-              @default { {{ f.unidade ? 'Quantidade em ' + f.unidade : 'Registros de material' }} }
-            }</p>
+            <h2 class="panel-title">Top {{ limiteRanking() }}</h2>
+            <p>{{ medidaRanking() }}</p>
           </div>
-          <select class="select" aria-label="Analisar por" [ngModel]="ranking()" (ngModelChange)="ranking.set($event)">
-            <option value="categorias">Estoque por categoria</option>
-            <option value="setores">Saídas por setor</option>
-            <option value="recebimentos">Entradas por fornecedor</option>
-            <option value="estados">Fornecedores por UF</option>
-          </select>
+          <div class="ranking-controles">
+            <select class="select" aria-label="Quantidade de posições do ranking" [ngModel]="limiteRanking()"
+              (ngModelChange)="alterarRanking(ranking(), $event)">
+              @for (n of [5, 10, 100]; track n) { <option [ngValue]="n">Top {{ n }}</option> }
+            </select>
+            <select class="select" aria-label="Analisar por" [ngModel]="ranking()" (ngModelChange)="alterarRanking($event, limiteRanking())">
+              @for (tipo of tiposRanking; track tipo[0]) { <option [value]="tipo[0]">{{ tipo[1] }}</option> }
+            </select>
+          </div>
         </header>
         <div class="barras">
           @for (b of barras(); track b.chave) {
-            <button type="button" [title]="b.nome" (click)="explorar(b)" [class.marcado]="ranking() === 'categorias' && f.categoria === b.chave">
+            <button type="button" [title]="b.nome" (click)="explorar(b)"
+              [class.marcado]="(ranking() === 'categorias' && f.categoria === b.chave) ||
+                (ranking() === selecao().aba && selecao().material?.chave === b.chave)">
               <span>{{ b.nome }}</span><b>{{ numero(b.valor) }}</b>
               <i><span [style.width.%]="100 * b.valor / barras()[0].valor"></span></i>
             </button>
           } @empty { <p>Sem dados para essa análise.</p> }
         </div>
+        <footer class="ranking-acoes">
+          <button class="btn small" type="button" (click)="abrir('ranking', '', true)">Ver tabela</button>
+          <button class="btn small" type="button" [disabled]="!barras().length || carregando() || exportando()"
+            (click)="exportarExcel(true)">Excel do Top {{ limiteRanking() }}</button>
+        </footer>
       </section>
-      <app-distribuicao class="panel" [posicoes]="r.posicoes" (selecionar)="abrir('posicoes', $event, true)"/>
+      <app-distribuicao class="panel" [posicoes]="r.posicoes"
+        [selecionada]="selecao().aba === 'posicoes' ? selecao().filtro || '' : ''"
+        (selecionar)="abrir('posicoes', $event, true)"/>
     </div>
 
     <div class="panel prioridades">
@@ -153,6 +161,7 @@
       @let s = selecao();
       <section class="panel detalhes" id="detalhes-relatorio" tabindex="-1" aria-label="Detalhes do relatório">
         <nav aria-label="Detalhar por">
+          @if (s.ponto) { <button type="button" aria-pressed="true">Movimentações</button> }
           @for (aba of abas; track aba[0]) {
             <button type="button" [attr.aria-pressed]="s.aba === aba[0]" (click)="abrir(aba[0])">{{ aba[1] }}</button>
           }
@@ -160,8 +169,17 @@
         <div class="info">
           <div>
             <strong aria-live="polite">{{ numero(t.linhas.length) }} {{ t.linhas.length === 1 ? 'linha' : 'linhas' }}</strong>
-            @if (s.grupo; as grupo) {
+            @if (s.ponto; as ponto) {
+              <strong class="data-detalhe">{{ intervaloDetalhe(ponto) }}</strong>
+              <button type="button" class="btn small" (click)="abrir('materiais')">Limpar seleção</button>
+            }
+            @if (s.grupo && s.aba !== 'saidas') {
+              @let grupo = s.grupo;
               <button type="button" class="btn small" (click)="abrir(s.aba)" title="Remover filtro">{{ grupo.nome }} ×</button>
+            }
+            @if (s.material; as material) {
+              <button type="button" class="btn small" (click)="abrir(s.aba, '', false, { grupo: s.grupo })"
+                title="Remover filtro de material">{{ material.nome }} ×</button>
             }
             <p>{{ t.nota }}</p>
           </div>
@@ -170,32 +188,58 @@
               @for (n of [7, 15, 30]; track n) { <option [ngValue]="n">Próximos {{ n }} dias</option> }
             </select>
           }
+          @if (s.ponto && s.ponto.inicio !== s.ponto.fim) {
+            <input class="select" type="date" aria-label="Dia dentro do intervalo" [min]="s.ponto.inicio" [max]="s.ponto.fim"
+              [ngModel]="diaDetalhe()" (ngModelChange)="escolherDiaDetalhe($event, s.ponto)">
+            @if (diaDetalhe()) {
+              <button class="btn small" type="button" (click)="escolherDiaDetalhe('', s.ponto)">Todos os dias</button>
+            }
+          }
+          @if (s.aba === 'saidas') {
+            <select class="select" aria-label="Setor solicitante" [ngModel]="s.grupo?.chave || ''" (ngModelChange)="setorConsumo($event)">
+              <option value="">Todos os setores</option>
+              @for (setor of setoresConsumo(); track setor.chave) { <option [value]="setor.chave">{{ setor.nome }}</option> }
+            </select>
+          }
           @if (t.opcoes) {
             <select class="select" aria-label="Filtrar detalhes" [ngModel]="s.filtro || ''" (ngModelChange)="abrir(s.aba, $event)">
               <option value="">Todas as situações</option>
               @for (o of t.opcoes; track o) { <option [value]="o">{{ o }}</option> }
             </select>
           }
-          <button class="btn small" type="button" [disabled]="!linhas().length || carregando()" (click)="exportar()">
+          <button class="btn small" type="button" [disabled]="!linhas().length || carregando() || carregandoMovimentos()" (click)="exportarCsv()">
             <svg class="ico" aria-hidden="true"><use href="assets/icons.svg#i-download"/></svg>CSV
           </button>
         </div>
+        @if (erroMovimentos() && s.ponto) {
+          <p class="aviso" role="alert">Falha ao buscar movimentações. {{ erroMovimentos() }}
+            <button class="btn small" type="button" (click)="carregarMovimentos(s.ponto)">Tentar novamente</button>
+          </p>
+        } @else if (carregandoMovimentos()) {
+          <p class="vazio" role="status">Consultando lançamentos…</p>
+        } @else {
         <div class="table-scroller">
           <table class="table">
             <thead><tr>
               @for (c of t.colunas; track c; let j = $index) {
                 <th scope="col" [attr.aria-sort]="ordem().coluna === j ? (ordem().desc ? 'descending' : 'ascending') : null">
-                  <button type="button" (click)="ordenarPor(j)">{{ c }} {{ ordem().coluna === j ? (ordem().desc ? '↓' : '↑') : '' }}</button>
+                  <button type="button" (click)="ordenarPor(j)">{{ c }} @if (ordem().coluna === j) { <span aria-hidden="true">{{ ordem().desc ? '↓' : '↑' }}</span> }</button>
                 </th>
               }
             </tr></thead>
             <tbody>
-              @for (linha of visiveis(); track linha) {
+              @let paginaAtual = visiveis();
+              @for (linha of paginaAtual; track linha; let i = $index) {
+                @if (s.aba === 'saidas' && ordem().coluna === 0 && (i === 0 || linha[0] !== paginaAtual[i - 1][0])) {
+                  <tr class="grupo-setor"><th [attr.colspan]="t.colunas.length">{{ linha[0] }}</th></tr>
+                }
                 <tr>
                   @for (v of linha; track $index; let j = $index) {
                     <td [class.destaque]="t.colunas[j] === 'Material'">
                       @if (t.colunas[j] === 'Situação') {
                         <span class="tag" [class.bad]="v === 'Abaixo do mínimo'" [class.warn]="v === 'Acima do máximo'" [class.ok]="v === 'Regular'">{{ v }}</span>
+                      } @else if (t.colunas[j] === 'Movimento') {
+                        <span class="tag" [class.ok]="v === 'Entrada'" [class.bad]="v === 'Saída'">{{ v }}</span>
                       } @else { {{ exibir(v, t.colunas[j]) }} }
                     </td>
                   }
@@ -213,6 +257,7 @@
             <button class="btn small" type="button" (click)="pagina.set(pagina() + 1)" [disabled]="pagina() >= paginas()">Próxima</button>
           </footer>
         }
+        }
       </section>
     }
     <details>
@@ -220,7 +265,7 @@
       <p>Com todas as unidades, entradas e saídas contam linhas de material. Selecione uma unidade para comparar quantidades. A variação usa os mesmos dias corridos imediatamente anteriores ao período.</p>
       <p>O saldo atual inclui todas as posições. Posições zeradas com mínimo configurado aparecem em “Abaixo do mínimo”. Os mínimos por posição consideram vínculos ativos com mínimo definido. A cobertura usa o consumo médio do intervalo, mesmo se ele for histórico.</p>
       <p>As saídas consideram requisições com baixa confirmada. Ajustes de inventário afetam o saldo, mas ficam fora da série de recebimentos e consumo. Clique em uma data no gráfico para detalhar o intervalo ou em uma barra para abrir o grupo.</p>
-      <p>O CSV contém todas as linhas filtradas da aba selecionada. A impressão inclui o resumo e a página visível da tabela.</p>
+      <p>O Excel do Top inclui todo o ranking selecionado, com gráficos e o histórico correspondente. O CSV baixa todas as linhas filtradas da aba em formato de dados.</p>
     </details>
   } @else if (carregando()) {
     <p role="status" class="panel vazio">Consultando estoque e movimentações…</p>

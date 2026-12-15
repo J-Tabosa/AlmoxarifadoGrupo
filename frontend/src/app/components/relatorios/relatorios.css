@@ -24,7 +24,11 @@ button:disabled { opacity: .55; cursor: default; }
 .indicadores strong { display: block; font-size: clamp(20px, 1.9vw, 29px); line-height: 1.4; overflow-wrap: anywhere; }
 .indicadores small, .info p, details, .vazio, .barras p { font-size: 11px; color: var(--muted); font-weight: 400; }
 .graficos { grid-template-columns: 1.65fr 1.1fr 1fr; margin: 12px 0; }
-.barras { padding: 8px 12px; min-height: 200px; display: flex; flex-direction: column; }
+.ranking { min-width: 0; }
+.ranking-controles, .ranking-acoes { display: flex; flex-wrap: wrap; gap: 6px; }
+.ranking-acoes { padding: 7px 12px; border-top: 1px solid var(--line2); }
+.ranking-controles select { max-width: 100%; }
+.barras { padding: 8px 12px; min-height: 155px; max-height: 200px; display: flex; flex-direction: column; overflow: auto; }
 .barras p { margin: auto; }
 .barras button, nav button, .prioridades button, th button { border: 0; background: transparent; font-weight: 600; }
 .barras button { text-align: left; padding: 3px 4px 5px; display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 4px 10px; }
@@ -45,10 +49,12 @@ nav button[aria-pressed=true] { background: var(--paper); border-color: var(--bl
 .info > div { flex: 1 1 330px; }
 .info p { margin-top: 3px; }
 .info .btn { margin-left: 6px; }
+.data-detalhe { margin-left: 8px; color: var(--blue); }
 .table th { padding: 0; }
 th button { width: 100%; padding: 10px; text-align: left; font: inherit; text-transform: inherit; }
 th button:hover, th[aria-sort] { color: var(--blue); }
 .table td { padding: 7px 10px; }
+.table .grupo-setor th { padding: 7px 10px; background: var(--paper2); color: var(--blue); }
 .destaque { font-weight: bold; }
 .tag { min-width: 0; white-space: nowrap; }
 .paginacao { justify-content: flex-end; padding: 9px; }

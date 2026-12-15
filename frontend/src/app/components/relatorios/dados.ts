@@ -6,6 +6,11 @@ export interface Limites { minimo: number; maximo: number }
 export interface Material extends Nome, Limites { categoria: string; unidade: string; ativo: boolean }
 export interface Posicao extends Limites { item: number; local: number; saldo: number }
 export interface Movimento { dia: string; item: number; origem: number; quantidade: number; linhas: number }
+export interface Lancamento {
+  id: number; data: string; item: number; local?: number | null;
+  origem: number; quantidade: number; lote?: string;
+}
+export interface Lancamentos { entradas: Lancamento[]; saidas: Lancamento[] }
 interface Endereco {
   id: number; sala: string; idEstante?: number | null; andar: string;
   posicao: string; descricaoL?: string | null; ativo: boolean;
@@ -44,6 +49,21 @@ export function ultimos(dias: number, fim = dataLocal()): Periodo {
 }
 export function dataBR(data: string) { return data.slice(0, 10).split('-').reverse().join('/'); }
 
+export function lancamentosLocais(b: BancoLocal, p: Periodo, itens?: ReadonlySet<number>): Lancamentos {
+  const setor = new Map(b.funcionarios.map(f => [f.idFuncionario, f.idSetor]));
+  const noPeriodo = (data: string) => data.slice(0, 10) >= p.inicio && data.slice(0, 10) <= p.fim;
+  const aceita = (id: number) => !itens || itens.has(id);
+  return {
+    entradas: b.entradas.filter(e => noPeriodo(e.dataHoraE) && aceita(e.idItem))
+      .map(e => ({ id: e.idEntrada, data: e.dataHoraE, item: e.idItem, local: e.idLocalizacao,
+        origem: e.idFornecedor ?? 0, quantidade: e.quantidade, lote: e.lote })),
+    saidas: b.requisicoes.filter(r => r.baixaAplicada && noPeriodo(r.dataHoraS)).flatMap(r =>
+      r.itens.filter(i => aceita(i.idItem)).map(i => ({ id: r.idRequisicao, data: r.dataHoraS,
+        item: i.idItem, local: i.idLocalizacao, origem: setor.get(r.idFuncionario) ?? 0,
+        quantidade: i.quantidadeS })))
+  };
+}
+
 // O modo demonstração usa uma única leitura local, sem acessar a API.
 export function dadosLocais(b: BancoLocal, p: Periodo, hoje = dataLocal()): Dados {
   const anterior = deslocar(p.inicio, -duracao(p));
@@ -75,7 +95,7 @@ export function dadosLocais(b: BancoLocal, p: Periodo, hoje = dataLocal()): Dado
     itens: b.itens.map(i => ({ id: i.idItem, nome: i.descricaoItem, unidade: i.unidade,
       categoria: categorias.get(i.idCategoria) ?? 'Sem categoria', ativo: i.statusIt === 'A',
       minimo: i.iMinimo ?? 0, maximo: i.iMaximo ?? 0 })),
-    locais: b.localizacoes.map(l => ({ id: l.idLocalizacao, sala: l.sala, andar: l.andar,
+    locais: b.localizacoes.map(l => ({ id: l.idLocalizacao, sala: l.sala, idEstante: l.idEstante, andar: l.andar,
       posicao: l.posicao, descricaoL: l.descricaoL, ativo: l.statusL === 'A' })),
     estoques: b.itens.flatMap(i => (i.estoques ?? []).map(e => ({ item: i.idItem, local: e.idLocalizacao,
       minimo: e.eMinimo, maximo: e.eMaximo, saldo: e.saldo }))),

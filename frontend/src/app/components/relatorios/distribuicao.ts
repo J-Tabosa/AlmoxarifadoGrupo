@@ -14,6 +14,7 @@ const cores = [
 })
 export class Distribuicao {
   posicoes = input.required<Resumo['posicoes']>();
+  selecionada = input('');
   selecionar = output<string>();
   numero = numero;
 
@@ -23,14 +24,18 @@ export class Distribuicao {
     for (const e of this.posicoes())
       contagens.set(e.situacao, (contagens.get(e.situacao) ?? 0) + 1);
     let inicio = 0;
-    const segmentos: string[] = [];
     const legenda = cores.map(([nome, cor]) => {
       const valor = contagens.get(nome) ?? 0;
       const percentual = n ? 100 * valor / n : 0;
-      if (valor) segmentos.push(cor + ' ' + inicio + '% ' + (inicio + percentual) + '%');
+      const deslocamento = -inicio;
       inicio += percentual;
-      return { nome, cor, valor, percentual };
+      return { nome, cor, valor, percentual, deslocamento };
     });
-    return { legenda, fundo: n ? 'conic-gradient(' + segmentos.join(',') + ')' : 'var(--line2)' };
+    return legenda;
   });
+  readonly foco = computed(() => this.grupos().find(g => g.nome === this.selecionada()));
+
+  alternar(nome: string) {
+    this.selecionar.emit(nome === this.selecionada() ? '' : nome);
+  }
 }

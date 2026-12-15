@@ -9,6 +9,49 @@ namespace Api_Almoxarifado.Controllers;
 [Route("api/Relatorios")]
 public class RelatoriosController(BdAlmoxarifadoContext db) : ControllerBase
 {
+    private IQueryable<Requisicao> RequisicoesComBaixa(DateTime de, DateTime ate) =>
+        db.Requisicaos.Where(r => r.DatahoraS >= de && r.DatahoraS < ate && r.Idalmoxarife != null
+            && !r.RequisicaoItems.Any(i => i.Idlocalizacao == null));
+
+    private static bool PeriodoValido(DateOnly inicio, DateOnly fim) =>
+        fim.DayNumber - inicio.DayNumber is >= 0 and < 366 &&
+        fim <= DateOnly.FromDateTime(DateTime.Today) && inicio.Year >= 1002;
+
+    [HttpGet("Movimentos")]
+    [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+    public async Task<IActionResult> Movimentos(DateOnly inicio, DateOnly fim, [FromQuery] int[] itens,
+        CancellationToken ct)
+    {
+        if (!PeriodoValido(inicio, fim))
+            return BadRequest("Escolha de 1 a 366 dias, terminando até hoje.");
+        if (itens.Length > 100 || itens.Any(i => i <= 0))
+            return BadRequest("Informe até 100 identificadores de material válidos.");
+
+        var de = inicio.ToDateTime(TimeOnly.MinValue);
+        var ate = fim.AddDays(1).ToDateTime(TimeOnly.MinValue);
+        await using var leitura = await db.Database.BeginTransactionAsync(IsolationLevel.RepeatableRead, ct);
+        var recebimentos = db.Entrada.Where(e => e.DatahoraE >= de && e.DatahoraE < ate);
+        var baixas = from r in RequisicoesComBaixa(de, ate)
+                     join f in db.Funcionarios on r.Idfuncionario equals f.Idfuncionario
+                     join i in db.RequisicaoItems on r.Idrequisicao equals i.Idrequisicao
+                     select new { r, f.Idsetor, i };
+        if (itens.Length > 0)
+        {
+            recebimentos = recebimentos.Where(e => itens.Contains(e.Iditem));
+            baixas = baixas.Where(s => itens.Contains(s.i.Iditem));
+        }
+        var entradas = await recebimentos.Select(e => new {
+            id = e.Identrada, data = e.DatahoraE, item = e.Iditem, local = e.Idlocalizacao,
+            origem = e.Idfornecedor, quantidade = e.QuantidadeE, lote = e.NumLote
+        }).ToListAsync(ct);
+        var saidas = await baixas.Select(s => new {
+            id = s.r.Idrequisicao, data = s.r.DatahoraS, item = s.i.Iditem, local = s.i.Idlocalizacao,
+            origem = s.Idsetor, quantidade = s.i.QuantidadeS
+        }).ToListAsync(ct);
+        await leitura.CommitAsync(ct);
+        return Ok(new { entradas, saidas });
+    }
+
     // A mesma leitura atende os filtros locais. O histórico anterior só precisa
     // de totais por material, sem datas, fornecedores ou setores individuais.
     [HttpGet]
@@ -17,7 +60,7 @@ public class RelatoriosController(BdAlmoxarifadoContext db) : ControllerBase
     {
         var hoje = DateOnly.FromDateTime(DateTime.Today);
         int dias = fim.DayNumber - inicio.DayNumber + 1;
-        if (dias is < 1 or > 366 || fim > hoje || inicio.Year < 1002)
+        if (!PeriodoValido(inicio, fim))
             return BadRequest("Escolha de 1 a 366 dias, terminando até hoje.");
 
         var de = inicio.ToDateTime(TimeOnly.MinValue);
@@ -49,9 +92,7 @@ public class RelatoriosController(BdAlmoxarifadoContext db) : ControllerBase
 
         // Mesma regra de baixaAplicada de MovimentacoesController. Uma única
         // origem ausente invalida a requisição inteira, inclusive as demais linhas.
-        var baixas = from r in db.Requisicaos
-                     where r.DatahoraS >= anterior && r.DatahoraS < ate && r.Idalmoxarife != null
-                         && !r.RequisicaoItems.Any(i => i.Idlocalizacao == null)
+        var baixas = from r in RequisicoesComBaixa(anterior, ate)
                      join f in db.Funcionarios on r.Idfuncionario equals f.Idfuncionario
                      join i in db.RequisicaoItems on r.Idrequisicao equals i.Idrequisicao
                      select new { i.Iditem, r.DatahoraS, f.Idsetor, i.QuantidadeS };

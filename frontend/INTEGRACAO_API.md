@@ -14,10 +14,17 @@ O MWB não contém triggers de saldo. Antes de ativar, execute SHOW TRIGGERS FRO
 ## Executar
 1. Configure ConnectionStrings:connection no appsettings local ou variável de ambiente ConnectionStrings__connection. Não há senha MySQL fixa no contexto.
 2. Na pasta Api Almoxarifado, execute `dotnet run --launch-profile http` (5253).
-3. Na pasta frontend, execute `ng serve -o`. Proxy /api/** encaminha para 5253.
+3. Na pasta frontend, execute `npm ci` e `npm start`. O proxy `/api/**` encaminha para 5253.
 4. No modo conectado, confira o Painel. Se escolheu o banco vazio, gere a planta, prepare os cadastros e registre um fornecedor e um item antes da primeira entrada.
 5. Faça uma entrada com lote, tipo e endereço real, confirme o saldo; faça saída e consulte Histórico. Edite ou exclua apenas requisições novas com origem conhecida.
 6. Inicie inventário por localização, salve ocorrências e conclua. O saldo não é ajustado pela contagem; as divergências aparecem na central de Alertas. Registre contramedida e confira relatório.
+
+## Relatórios (F9)
+
+- Clique no gráfico de entradas e saídas para ver os lançamentos do ponto selecionado. Em períodos longos, cada ponto representa um intervalo e permite escolher um dia dentro dele. A consulta `GET /api/Relatorios/Movimentos` traz horário, material, quantidade e referência dos lançamentos.
+- Clique em uma cor da situação das posições ou na legenda para filtrar a lista. A opção **Consumo por setor** começa agrupada por setor e permite escolher um setor específico.
+- Selecione **Top 5**, **Top 10** ou **Top 100**, o critério e o período. **Excel do Top** exporta as linhas completas do ranking, com tabelas filtráveis, gráficos e os lançamentos do período para os grupos selecionados. Para comparar quantidades, aplique antes o filtro de unidade. Com todas as unidades, os rankings de movimentação usam o número de registros.
+- **Exportar Excel** usa a aba aberta na tabela de detalhes. O botão **CSV** entrega os dados brutos da mesma seleção. A atualização dos relatórios requer frontend e API da mesma versão.
 
 ## Decisões e limitações
 - A geometria do mapa vem de `planta_config`. Cada posição física ativa tem um registro em `localizacao` e os saldos vêm do banco.

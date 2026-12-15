@@ -1,9 +1,10 @@
-import { Barra, Resumo, numero } from './analise';
-import { dataBR, duracao } from './dados';
+import { Barra, Ranking, Resumo, numero, rankingPorMaterial } from './analise';
+import { Lancamento, Lancamentos, Periodo, dataBR, duracao } from './dados';
 
 export const abas = {
   materiais: 'Materiais', reposicao: 'Reposição', posicoes: 'Posições', entradas: 'Recebimentos',
-  saidas: 'Consumo por setor', lotes: 'Validades', inventarios: 'Inventários', fornecedores: 'Fornecedores'
+  saidas: 'Consumo por setor', lotes: 'Validades', inventarios: 'Inventários', fornecedores: 'Fornecedores',
+  movimentos: 'Movimentações', ranking: 'Ranking'
 };
 export type Aba = keyof typeof abas;
 export type Celula = string | number | null;
@@ -13,17 +14,62 @@ export interface Tabela {
   nota: string;
   opcoes?: string[];
 }
-export interface Selecao { aba: Aba; filtro?: string; grupo?: Barra }
+export interface Selecao { aba: Aba; filtro?: string; grupo?: Barra; ponto?: Periodo; material?: Barra }
 export const coberturaCurta = 'Cobertura até 7 dias';
 export const semConsumo = 'Com saldo e sem saída';
 const estados = ['Abaixo do mínimo', 'Acima do máximo', 'Sem saldo', 'Regular', 'Sem limites', 'Inativo'];
 
-export function detalhar(r: Resumo, { aba, filtro, grupo }: Selecao, horizonte = 7): Tabela {
+export function tabelaRanking(r: Resumo, tipo: Ranking, barras: Barra[], medida: string): Tabela {
+  const porMaterial = rankingPorMaterial(tipo);
+  const colunas = ['Posição', porMaterial ? 'Material' : 'Grupo', medida];
+  if (porMaterial) colunas.push('Un.', 'Quantidade', 'ID');
+  const linhas = barras.map((b, i): Celula[] => {
+    const linha: Celula[] = [i + 1, b.nome, b.valor];
+    if (porMaterial) {
+      const id = Number(b.chave);
+      const fluxo = tipo === 'entradas' ? r.entradas : r.saidas;
+      linha.push(r.itens.get(id)?.unidade ?? null, fluxo.porItem.get(id) ?? 0, id);
+    }
+    return linha;
+  });
+  // Com uma unidade selecionada, a medida já é a quantidade.
+  if (porMaterial && r.filtros.unidade) {
+    colunas.splice(4, 1);
+    for (const l of linhas) l.splice(4, 1);
+  }
+  return { colunas, linhas, nota: medida };
+}
+
+export function tabelaMovimentos(r: Resumo, lista: Lancamentos): Tabela {
+  const { fornecedores, setores, locais } = r.base;
+  const linhas: Celula[][] = [];
+  const incluir = (m: Lancamento, entrada: boolean) => {
+    const i = r.itens.get(m.item);
+    if (!i) return;
+    const origem = entrada ? fornecedores.get(m.origem)?.nome : setores.get(m.origem);
+    linhas.push([m.data, entrada ? 'Entrada' : 'Saída', m.id, i.nome, i.unidade, m.quantidade,
+      origem ?? 'Não informado', m.local == null ? null : locais.get(m.local)?.nome ?? '#' + m.local,
+      m.lote || null, i.id]);
+  };
+  for (const m of lista.entradas) incluir(m, true);
+  for (const m of lista.saidas) incluir(m, false);
+  return {
+    colunas: ['Data e hora', 'Movimento', 'Documento', 'Material', 'Un.', 'Quantidade',
+      'Fornecedor / setor', 'Localização', 'Lote', 'ID'],
+    nota: 'Um registro por item lançado. Saídas com baixa confirmada.',
+    linhas
+  };
+}
+
+export function detalhar(r: Resumo, { aba, filtro, grupo, material: itemDetalhado }: Selecao, horizonte = 7): Tabela {
   const { locais, fornecedores, setores } = r.base;
   const endereco = (id: number | null) => id == null ? null : locais.get(id)?.nome ?? '#' + id;
   const material = (id: number | null) => id == null ? null : r.itens.get(id)?.nome ?? '#' + id;
   const aceita = (chave: string | number) => !grupo || grupo.chave === String(chave);
   switch (aba) {
+    case 'ranking':
+    case 'movimentos':
+      return { colunas: [], linhas: [], nota: '' };
     case 'materiais':
       return {
         colunas: ['ID', 'Material', 'Categoria', 'Un.', 'Saldo', 'Mín.', 'Máx.', 'Entrou', 'Saiu', 'Cobertura (dias)', 'Situação'],
@@ -75,7 +121,8 @@ export function detalhar(r: Resumo, { aba, filtro, grupo }: Selecao, horizonte =
         colunas: [saida ? 'Setor solicitante' : 'Fornecedor', 'ID', 'Material', 'Categoria', 'Un.', 'Registros', 'Quantidade'],
         nota: saida ? 'Saídas com baixa comprovada, agrupadas pelo setor atual do solicitante. Cada item de uma requisição conta como um registro.'
           : 'Entradas por fornecedor e material no período. Ajustes de inventário não entram nos recebimentos.',
-        linhas: (saida ? r.saidas : r.entradas).grupos.filter(m => aceita(m.origem))
+        linhas: (saida ? r.saidas : r.entradas).grupos.filter(m =>
+          aceita(m.origem) && (!itemDetalhado || itemDetalhado.chave === String(m.item.id)))
           .map(m => [(saida ? setores.get(m.origem) : fornecedores.get(m.origem)?.nome) || 'Não informado',
             m.item.id, m.item.nome, m.item.categoria, m.item.unidade, m.linhas, m.quantidade])
       };
@@ -122,13 +169,15 @@ export function ordenar(t: Tabela, coluna: number, desc: boolean) {
     const x = a[coluna], y = b[coluna];
     if (x == null || y == null) return Number(x == null) - Number(y == null);
     const cmp = typeof x === 'number' && typeof y === 'number' ? x - y : comparar.compare(String(x), String(y));
-    return desc ? -cmp : cmp;
+    return cmp ? (desc ? -cmp : cmp) : coluna === 0 && t.colunas[0] === 'Setor solicitante'
+      ? comparar.compare(String(a[2]), String(b[2])) : 0;
   });
 }
 
 export function exibir(c: Celula, coluna: string) {
   if (c == null) return '—';
-  if (typeof c === 'number') return coluna === 'ID' || coluna === 'Inventário' ? String(c) : numero(c);
+  if (typeof c === 'number') return ['ID', 'Inventário', 'Documento'].includes(coluna) ? String(c) : numero(c);
+  if (coluna === 'Data e hora') return dataBR(c) + (c.length > 10 ? ' ' + c.slice(11, 16) : '');
   return coluna === 'Validade' || coluna === 'Início' ? dataBR(c) : c;
 }
 

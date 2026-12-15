@@ -6,7 +6,7 @@
   </div>
   <div class="legenda"><span>Entradas</span><span>Saídas</span></div>
 </header>
-@if (g.max) {
+@if (g.serie.length) {
   <div class="area">
     @for (n of g.niveis; track $index) {
       <div class="nivel" [style.top.%]="$index * 25"><span>{{ n }}</span></div>
@@ -25,13 +25,14 @@
       </svg>
     }
     @for (p of g.serie; track p.inicio; let i = $index) {
-      @if (p.mostrar) { <span class="data" [style.left.%]="p.x">{{ p.rotulo }}</span> }
       <button type="button" [style.left.%]="p.x" [style.width.%]="100 / (g.serie.length - 1 || 1)"
         [class.ativo]="indice() === i"
-        [attr.aria-label]="p.intervalo + ', entradas ' + p.entradas + ', saídas ' + p.saidas + '. Filtrar período'"
+        [attr.aria-pressed]="selecionado()?.inicio === p.inicio"
+        [attr.aria-label]="p.intervalo + ', entradas ' + p.entradas + ', saídas ' + p.saidas + '. Ver lançamentos'"
         (focus)="indice.set(i)" (blur)="indice.set(null)" (mouseenter)="indice.set(i)"
         (mouseleave)="indice.set(null)" (click)="indice.set(null); recorte.emit({inicio:p.inicio, fim:p.fim})">
         <i [style.top.%]="p.entrada"></i><i [style.top.%]="p.saida"></i>
+        @if (p.mostrar) { <span class="data">{{ p.rotulo }}</span> }
       </button>
     }
     @if (destaque(); as p) {
