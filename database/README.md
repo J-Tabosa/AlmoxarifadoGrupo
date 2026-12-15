@@ -2,7 +2,9 @@
 
 ## Instalar em um computador novo
 
-Use **MySQL Server 8.0.16 ou superior** e uma conta com permissão para criar o banco, as tabelas e os procedimentos. A instalação foi validada no MySQL 8.4.13. Estes arquivos preparam uma base local de teste com dados fictícios. Para transferir registros de outra máquina, faça uma exportação da base de origem.
+Use **MySQL Server 8.0.16 ou superior** ou **MariaDB** com uma conta que possa criar o banco, as tabelas e os procedimentos e executar e remover o procedimento de carga. Os dois passos foram testados em **MySQL 8.4.13, MariaDB 10.4.32 e MariaDB 10.11.18**. Para identificar o servidor da sua conexão, execute `SELECT VERSION();`.
+
+A carga inclui dados fictícios. Para transferir registros de outra máquina, faça uma exportação da base de origem.
 
 No MySQL Workbench, abra a conexão do servidor local e use **File → Open SQL Script**. Execute cada arquivo inteiro com **Ctrl+Shift+Enter**, sem selecionar trechos. Aguarde o primeiro terminar sem erros antes de abrir o segundo. Os dois já selecionam `bd_almoxarifado`.
 
@@ -11,9 +13,11 @@ No MySQL Workbench, abra a conexão do servidor local e use **File → Open SQL 
 | 1 | [00_bd_almoxarifado_completo.sql](00_bd_almoxarifado_completo.sql) | Cria o banco, 21 tabelas, índices, chaves, consulta de localização e 5 unidades de medida. |
 | 2 | [01_insert_teste.sql](01_insert_teste.sql) | Carrega a planta, os cadastros, o histórico e os saldos. A última consulta mostra “Carga concluída”. |
 
+**Se o passo 1 terminou e o passo 2 falhou com o erro 1064 perto de `JSON)` no MariaDB**, atualize o repositório, feche a aba antiga e abra a versão atual de `01_insert_teste.sql`. Execute somente esse arquivo inteiro. O erro ocorreu na criação do procedimento, antes dos inserts. Não apague o banco nem repita o passo 1.
+
 Atualize **Schemas** no Workbench. Para uma base vazia, execute somente o passo 1 e gere o layout pelo sistema. **Não execute as migrações em uma instalação nova.** Em uma base já utilizada, siga a seção de atualização abaixo.
 
-Se preferir o terminal, abra-o na raiz do projeto e entre com `mysql -u SEU_USUARIO -p`. No prompt do MySQL, execute um comando por vez.
+Se preferir o terminal, abra-o na raiz do projeto e entre com `mysql -u SEU_USUARIO -p` ou `mariadb -u SEU_USUARIO -p`. No prompt do banco, execute um comando por vez.
 
 ```sql
 SOURCE database/00_bd_almoxarifado_completo.sql
@@ -28,7 +32,7 @@ SOURCE database/01_insert_teste.sql
 - Para conferir o saldo inicial do papel A4, execute `CALL bd_almoxarifado.sp_localizar_item(1);`. São 7 unidades na estante 1 e 21 na estante 49.
 - Para testar uma entrada, use o material **Bloco de anotações** (ID 25), a estante 1, andar 1, posição 2. Registre 10 UN, mínimo 2 e máximo 20. Ao retirar 3 UN em Saídas, o saldo deve ficar em 7 UN.
 
-O passo 2 grava os dados em uma transação. Se já houver cadastros, planta ou movimentos, ele exibe “Carga ignorada” e preserva os registros. Os funcionários são exemplos para os formulários e não fornecem logins. O script não cria contas do MySQL.
+O passo 2 grava os dados em uma transação. Se já houver cadastros, planta ou movimentos, ele exibe “Carga ignorada” e preserva os registros. Os funcionários são exemplos para os formulários e não fornecem logins. O script não cria contas no servidor de banco de dados.
 
 ## Conectar o sistema
 
@@ -49,7 +53,7 @@ npm ci
 npm start
 ```
 
-Acesse [http://localhost:4200](http://localhost:4200) e confira **Banco real** no rodapé. O modo demonstração usa o armazenamento do navegador e não exibe os dados do MySQL.
+Acesse [http://localhost:4200](http://localhost:4200) e confira **Banco real** no rodapé. O modo demonstração usa o armazenamento do navegador e não exibe os dados do servidor.
 
 ## Atualização de banco existente
 

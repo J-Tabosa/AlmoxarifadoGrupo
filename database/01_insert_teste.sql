@@ -19,7 +19,7 @@ carga: BEGIN
   DECLARE numero_estante INT DEFAULT 1;
   DECLARE linha INT;
   DECLARE coluna INT;
-  DECLARE estantes JSON;
+  DECLARE estantes LONGTEXT;
   DECLARE EXIT HANDLER FOR SQLEXCEPTION
   BEGIN
     ROLLBACK;
@@ -59,14 +59,14 @@ carga: BEGIN
 
   -- Funcionários fictícios para os seletores. Sem senha compartilhada ou login utilizável.
   INSERT INTO funcionario (idfuncionario, idsetor, nome_fu, cargo, status_fu, senha) VALUES
-    (1, 1, 'Ana Ribeiro',     'Almoxarife',              'A', CONCAT('!', HEX(RANDOM_BYTES(32)))),
-    (2, 1, 'Caio Nunes',      'Conferente',              'A', CONCAT('!', HEX(RANDOM_BYTES(32)))),
-    (3, 2, 'Beatriz Santos',  'Assistente',              'A', CONCAT('!', HEX(RANDOM_BYTES(32)))),
-    (4, 3, 'Rafael Almeida',  'Técnico de informática',  'A', CONCAT('!', HEX(RANDOM_BYTES(32)))),
-    (5, 4, 'Lucas Oliveira',  'Técnico de manutenção',   'A', CONCAT('!', HEX(RANDOM_BYTES(32)))),
-    (6, 5, 'Lívia Carvalho',  'Auxiliar de serviços',    'A', CONCAT('!', HEX(RANDOM_BYTES(32)))),
-    (7, 6, 'Bruno Costa',     'Supervisor',              'A', CONCAT('!', HEX(RANDOM_BYTES(32)))),
-    (8, 2, 'Laura Rocha',     'Assistente',              'I', CONCAT('!', HEX(RANDOM_BYTES(32))));
+    (1, 1, 'Ana Ribeiro',     'Almoxarife',              'A', CONCAT('!', UUID())),
+    (2, 1, 'Caio Nunes',      'Conferente',              'A', CONCAT('!', UUID())),
+    (3, 2, 'Beatriz Santos',  'Assistente',              'A', CONCAT('!', UUID())),
+    (4, 3, 'Rafael Almeida',  'Técnico de informática',  'A', CONCAT('!', UUID())),
+    (5, 4, 'Lucas Oliveira',  'Técnico de manutenção',   'A', CONCAT('!', UUID())),
+    (6, 5, 'Lívia Carvalho',  'Auxiliar de serviços',    'A', CONCAT('!', UUID())),
+    (7, 6, 'Bruno Costa',     'Supervisor',              'A', CONCAT('!', UUID())),
+    (8, 2, 'Laura Rocha',     'Assistente',              'I', CONCAT('!', UUID()));
 
   INSERT INTO fornecedor (idfornecedor, contato, nome_fo, cnpj, status_fo) VALUES
     (1, 'papel@example.invalid',  'Papelaria Modelo',     '00000000000001', 'A'),
@@ -111,13 +111,16 @@ carga: BEGIN
 
   -- Uma planta 8 x 8 igual ao padrão do Painel, com 5 andares de 5 posições.
   -- A estante N ocupa os endereços 25*(N-1)+1 até 25*N.
+  -- No MariaDB, os CASTs evitam que as variáveis inteiras virem texto no JSON.
+  -- JSON_EXTRACT preserva o booleano e a lista ao montar o JSON em MySQL e MariaDB.
   SET estantes = JSON_ARRAY();
   WHILE numero_estante <= 64 DO
     SET linha = 1 + (numero_estante - 1) DIV 8;
     SET coluna = 1 + MOD(numero_estante - 1, 8);
     SET estantes = JSON_ARRAY_APPEND(estantes, '$', JSON_OBJECT(
-      'idlocalizacao', numero_estante, 'r', linha, 'c', coluna,
-      'blocked', CAST('false' AS JSON), 'descricao', CASE numero_estante
+      'idlocalizacao', CAST(numero_estante AS SIGNED),
+      'r', CAST(linha AS SIGNED), 'c', CAST(coluna AS SIGNED),
+      'blocked', JSON_EXTRACT('false', '$'), 'descricao', CASE numero_estante
         WHEN 1 THEN 'Expediente' WHEN 9 THEN 'Limpeza' WHEN 17 THEN 'Informática'
         WHEN 25 THEN 'Proteção individual' WHEN 33 THEN 'Manutenção' WHEN 41 THEN 'Copa'
         WHEN 49 THEN 'Reserva' ELSE '' END
@@ -138,7 +141,7 @@ carga: BEGIN
     'defaultShelfCount', 5, 'defaultPositionCount', 5,
     'groups', JSON_ARRAY(JSON_OBJECT(
       'key', 'central', 'numero', 1, 'name', 'Depósito Principal',
-      'rows', 8, 'cols', 8, 'slots', estantes, 'archived', JSON_ARRAY()
+      'rows', 8, 'cols', 8, 'slots', JSON_EXTRACT(estantes, '$'), 'archived', JSON_ARRAY()
     ))
   ));
 
@@ -287,7 +290,15 @@ carga: BEGIN
     OR (SELECT COUNT(*) FROM entrada) <> 36
     OR (SELECT COUNT(*) FROM requisicao) <> 27
     OR (SELECT COUNT(*) FROM localizacao) <> 1600
-    OR (SELECT JSON_LENGTH(dados, '$.groups[0].slots') FROM planta_config WHERE id = 1) <> 64
+    OR NOT EXISTS (
+      SELECT 1 FROM planta_config WHERE id = 1
+        AND JSON_TYPE(JSON_EXTRACT(dados, '$.groups[0].slots')) = 'ARRAY'
+        AND JSON_LENGTH(dados, '$.groups[0].slots') = 64
+        AND JSON_TYPE(JSON_EXTRACT(dados, '$.groups[0].slots[0].blocked')) = 'BOOLEAN'
+        AND JSON_TYPE(JSON_EXTRACT(dados, '$.groups[0].slots[0].idlocalizacao')) = 'INTEGER'
+        AND JSON_TYPE(JSON_EXTRACT(dados, '$.groups[0].slots[0].r')) = 'INTEGER'
+        AND JSON_TYPE(JSON_EXTRACT(dados, '$.groups[0].slots[0].c')) = 'INTEGER'
+    )
     OR EXISTS (SELECT 1 FROM estoque WHERE e_maximo > 0 AND saldo > e_maximo)
     OR EXISTS (SELECT 1 FROM inventario WHERE datahora_fim IS NULL)
   THEN

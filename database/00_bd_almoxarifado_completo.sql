@@ -1,4 +1,4 @@
--- PASSO 1 DE 2 · Criação de bd_almoxarifado em MySQL 8.0.16+.
+-- PASSO 1 DE 2 · Criação de bd_almoxarifado em MySQL ou MariaDB.
 -- Execute o arquivo inteiro no MySQL Workbench em uma instalação NOVA.
 -- Para testar com dados fictícios, execute 01_insert_teste.sql em seguida.
 -- Para começar sem dados de teste, pare aqui e gere o layout no sistema.
