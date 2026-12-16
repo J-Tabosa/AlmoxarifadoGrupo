@@ -1,10 +1,11 @@
 import { decodificarLocal, rotuloLocal } from '../../core/endereco-planta';
-import { finalize } from 'rxjs';
+import { finalize, of, switchMap } from 'rxjs';
 import { ChangeDetectorRef, Component, DestroyRef, ElementRef, HostListener, OnInit, ViewChild, inject } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { mensagemErro } from '../../core/app-error';
 import { DialogoService } from '../../core/dialogo.service';
+import { Sessao } from '../../core/sessao';
 import { CategoriaModel } from '../../models/categoria.model';
 import { EstoqueModel, EstoqueConfiguracaoPayload } from '../../models/estoque.model';
 import { ItemModel, ItemPayload } from '../../models/item.model';
@@ -35,6 +36,7 @@ interface EstoqueLinhaForm {
   templateUrl: './item.html',
 })
 export class Item implements OnInit {
+  readonly sessao = inject(Sessao);
   private readonly cdr = inject(ChangeDetectorRef);
   itens: ItemModel[] = [];
   categorias: CategoriaModel[] = [];
@@ -54,6 +56,13 @@ export class Item implements OnInit {
   selecaoMapa = new Set<string>();
   grupoMapaKey = '';
   carregandoMapa = false;
+  vinculandoLocal = false;
+  private linhaVinculo?: EstoqueLinhaForm;
+  estanteVinculo: Posicao | null = null;
+  andarVinculo: number | null = null;
+  localVinculo: LocalizacaoModel | null = null;
+  private locaisPorEstante = new Map<string, LocalizacaoModel[]>();
+  locaisSemMapa: LocalizacaoModel[] = [];
   private readonly destroyRef = inject(DestroyRef);
   readonly planta = inject(PlantaService);
   @ViewChild('mapaFiltro', { static: true }) private mapaFiltro!: ElementRef<HTMLDialogElement>;
@@ -93,7 +102,7 @@ export class Item implements OnInit {
   }
 
   async criarCategoria(): Promise<void> {
-    if (!this.categoriaNova || this.acaoCatalogo || this.salvando) return;
+    if (!this.sessao.administrar() || !this.categoriaNova || this.acaoCatalogo || this.salvando) return;
     const tipo = this.categoriaDigitada.trim();
     this.acaoCatalogo = true;
     if (!await this.dialogo.confirmar(`Cadastrar a categoria “${tipo}”?`, 'Nova categoria', 'Adicionar')) {
@@ -114,7 +123,7 @@ export class Item implements OnInit {
   }
 
   async adicionarUnidade(): Promise<void> {
-    if (!this.unidadeNova || this.acaoCatalogo || this.salvando) return;
+    if (!this.sessao.administrar() || !this.unidadeNova || this.acaoCatalogo || this.salvando) return;
     const codigo = this.codigoUnidade;
     this.acaoCatalogo = true;
     if (!await this.dialogo.confirmar(`Cadastrar “${codigo}” no catálogo de unidades?`, 'Nova unidade', 'Adicionar')) {
@@ -159,7 +168,8 @@ export class Item implements OnInit {
 
   @HostListener('document:keydown.escape')
   fecharComEscape(): void {
-    if (this.modalAberto && !this.salvando && !this.acaoCatalogo) this.fecharModal();
+    if (this.modalAberto && !this.mapaFiltro?.nativeElement.open && !this.salvando && !this.acaoCatalogo && !this.dialogo.estado())
+      this.fecharModal();
   }
 
   carregarUnidades(): void {
@@ -289,23 +299,38 @@ export class Item implements OnInit {
   }
 
   abrirFiltroEstantes(): void {
+    this.abrirMapa();
+  }
+
+  abrirMapaLocal(linha?: EstoqueLinhaForm): void {
+    if (this.sessao.operar() && !this.salvando && !this.acaoCatalogo) this.abrirMapa(true, linha);
+  }
+
+  private abrirMapa(vincular = false, linha?: EstoqueLinhaForm): void {
     const dialog = this.mapaFiltro.nativeElement;
     if (dialog.open || this.carregandoMapa) return;
+    this.vinculandoLocal = vincular;
+    this.linhaVinculo = linha;
+    this.limparLocalMapa();
     this.selecaoMapa = new Set(this.estantesFiltradas);
     this.carregandoMapa = true;
     dialog.showModal();
-    this.planta.carregarBanco().pipe(takeUntilDestroyed(this.destroyRef), finalize(() => {
+    this.planta.carregarBanco().pipe(switchMap(() => !vincular || this.planta.modoApi
+      ? of(this.planta.locaisBanco) : this.api.listarLocalizacoes()),
+      takeUntilDestroyed(this.destroyRef), finalize(() => {
       this.carregandoMapa = false;
       this.cdr.markForCheck();
-    })).subscribe(() => {
+    })).subscribe({ next: locais => {
+      if (!dialog.open) return;
       this.grupoMapaKey = this.grupoMapa?.key ?? '';
+      if (vincular) this.indexarMapa(locais, linha?.idLocalizacao);
       // Não manter um filtro para estantes que sumiram ou viraram corredores.
       if (this.planta.plantaGerada) {
         const disponiveis = new Set(this.planta.groups.flatMap(g =>
           g.slots.filter(e => !e.blocked).map(e => chaveEstante(g, e.idlocalizacao))));
         this.selecaoMapa = new Set([...this.selecaoMapa].filter(k => disponiveis.has(k)));
       }
-    });
+    }, error: erro => this.dialogo.erro(mensagemErro(erro), 'Erro ao carregar localizações') });
   }
 
   nomeEstante(g: Grupo, e: Posicao): string {
@@ -313,21 +338,88 @@ export class Item implements OnInit {
   }
 
   estanteSelecionada(g: Grupo, e: Posicao): boolean {
-    return this.selecaoMapa.has(chaveEstante(g, e.idlocalizacao));
+    return this.vinculandoLocal ? this.estanteVinculo === e : this.selecaoMapa.has(chaveEstante(g, e.idlocalizacao));
   }
 
   alternarEstante(g: Grupo, e: Posicao): void {
     if (e.blocked) return;
+    if (this.vinculandoLocal) {
+      this.limparLocalMapa();
+      this.estanteVinculo = e;
+      const andares = this.andaresMapa;
+      if (andares.length === 1) this.andarVinculo = andares[0];
+      return;
+    }
     const chave = chaveEstante(g, e.idlocalizacao);
     if (!this.selecaoMapa.delete(chave)) this.selecaoMapa.add(chave);
   }
 
   fecharFiltroEstantes(aplicar: boolean): void {
     if (aplicar) {
-      this.estantesFiltradas = new Set(this.selecaoMapa);
-      this.voltarInicioLista();
+      if (this.vinculandoLocal) {
+        const local = this.localVinculo;
+        if (!local || this.localJaSelecionado(local)) return;
+        if (this.linhaVinculo) this.linhaVinculo.idLocalizacao = local.idLocalizacao;
+        else this.estoques.push({ idLocalizacao: local.idLocalizacao, eMinimo: 0, eMaximo: 0 });
+      } else {
+        this.estantesFiltradas = new Set(this.selecaoMapa);
+        this.voltarInicioLista();
+      }
     }
     this.mapaFiltro.nativeElement.close();
+  }
+
+  private indexarMapa(locais: LocalizacaoModel[], alvo?: number | null): void {
+    this.localizacoes = locais.map(decodificarLocal);
+    const estantes = new Map<string, LocalizacaoModel[]>();
+    this.locaisSemMapa = [];
+    for (const local of this.localizacoes.filter(l => l.statusL === 'A')) {
+      const grupo = this.planta.grupoDoLocal(local);
+      if (!grupo || !local.idEstante || !local.prateleira || !local.posicaoInterna) {
+        this.locaisSemMapa.push(local);
+        continue;
+      }
+      const chave = chaveEstante(grupo, local.idEstante);
+      const lista = estantes.get(chave) ?? [];
+      lista.push(local);
+      estantes.set(chave, lista);
+      if (local.idLocalizacao === alvo) {
+        this.grupoMapaKey = grupo.key;
+        this.estanteVinculo = grupo.slots.find(s => !s.blocked && s.idlocalizacao === local.idEstante) ?? null;
+        if (this.estanteVinculo) {
+          this.andarVinculo = local.prateleira;
+          this.localVinculo = local;
+        }
+      }
+    }
+    this.locaisPorEstante = estantes;
+  }
+
+  limparLocalMapa(): void {
+    this.estanteVinculo = null;
+    this.andarVinculo = null;
+    this.localVinculo = null;
+  }
+
+  locaisDaEstante(g: Grupo, e: Posicao): LocalizacaoModel[] {
+    return this.locaisPorEstante.get(chaveEstante(g, e.idlocalizacao)) ?? [];
+  }
+
+  private get locaisDoMapa(): LocalizacaoModel[] {
+    return this.grupoMapa && this.estanteVinculo ? this.locaisDaEstante(this.grupoMapa, this.estanteVinculo) : [];
+  }
+
+  get andaresMapa(): number[] {
+    return [...new Set(this.locaisDoMapa.flatMap(l => l.prateleira == null ? [] : [l.prateleira]))].sort((a, b) => a - b);
+  }
+
+  get posicoesMapa(): LocalizacaoModel[] {
+    return this.locaisDoMapa.filter(l => l.prateleira === this.andarVinculo)
+      .sort((a, b) => (a.posicaoInterna ?? 0) - (b.posicaoInterna ?? 0));
+  }
+
+  localJaSelecionado(local: LocalizacaoModel): boolean {
+    return this.estoques.some(l => l !== this.linhaVinculo && l.idLocalizacao === local.idLocalizacao);
   }
 
   private normalizar(valor: string): string {
@@ -348,11 +440,13 @@ export class Item implements OnInit {
   }
 
   abrirModalNovo(): void {
+    if (!this.sessao.operar()) return;
     this.limpar();
     this.modalAberto = true;
   }
 
   abrirModalEdicao(item: ItemModel): void {
+    if (!this.sessao.operar()) return;
     this.idEditando = item.idItem;
     const categoria = this.categorias.find(c => c.idCategoria === item.idCategoria) ?? item.categoria;
     if (categoria && !this.categorias.some(c => c.idCategoria === categoria.idCategoria)) {
@@ -381,10 +475,6 @@ export class Item implements OnInit {
     this.limpar();
   }
 
-  adicionarLocalizacao(): void {
-    this.estoques.push({ idLocalizacao: null, eMinimo: 0, eMaximo: 0 });
-  }
-
   removerLocalizacao(index: number): void {
     this.estoques.splice(index, 1);
   }
@@ -393,9 +483,14 @@ export class Item implements OnInit {
     return rotuloLocal(localizacao);
   }
 
+  enderecoDaLinha(id: number | null): string {
+    const local = this.localizacoes.find(l => l.idLocalizacao === id);
+    return local ? rotuloLocal(local) : id == null ? 'Escolher no mapa' : 'Localização #' + id;
+  }
+
   salvar(): void {
     const categoria = this.categoriaSelecionada;
-    if (!categoria || !this.podeSalvar) return;
+    if (!this.sessao.operar() || !categoria || !this.podeSalvar) return;
 
     const iMinimo = this.estoqueLimitado ? (this.iMinimo ?? 0) : 0;
     const iMaximo = this.estoqueLimitado ? (this.iMaximo ?? 0) : 0;
@@ -463,6 +558,7 @@ export class Item implements OnInit {
   }
 
   async excluir(item: ItemModel): Promise<void> {
+    if (!this.sessao.administrar()) return;
     const confirmado = await this.dialogo.confirmar(
       `Deseja realmente excluir o item "${item.descricaoItem}"?`,
       'Excluir item',

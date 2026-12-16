@@ -59,7 +59,9 @@ describe('Cadastros administrativos', () => {
   it('edita funcionário com chave composta e sem exigir nova senha', () => {
     const { tela, atualizarFuncionario } = montar();
     tela.abrir(tela.registros[0]); tela.status = 'I'; tela.salvar();
-    expect(atualizarFuncionario).toHaveBeenCalledWith(1, 1, { idSetor: 1, nomeFu: 'João', cargo: 'Analista', statusFu: 'I', senha: '' });
+    expect(atualizarFuncionario).toHaveBeenCalledWith(1, 1, {
+      idSetor: 1, nomeFu: 'João', cargo: 'Analista', statusFu: 'I', usuario: '', perfil: 'consulta'
+    });
   });
   it('não exclui sem confirmação', async () => {
     const { tela, excluir, confirmar } = montar();

@@ -1,3 +1,5 @@
+using Api_Almoxarifado.Seguranca;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Api_Almoxarifado.Models;
@@ -103,6 +105,7 @@ public class InventarioController : ControllerBase
         }).ToList();
     }
 
+    [Authorize(Policy = Acesso.Operacao)]
     [HttpPost]
     public async Task<IActionResult> PostInventario(IniciarInventario dto)
     {
@@ -157,6 +160,7 @@ public class InventarioController : ControllerBase
         catch (DbUpdateException) { return Conflict("Inventário não iniciado. Atualize as localizações e tente novamente."); }
     }
 
+    [Authorize(Policy = Acesso.Operacao)]
     [HttpPost("{id:int}/ocorrencias")]
     public async Task<IActionResult> Ocorrencias(int id, ResultadoInventario dto)
     {
@@ -259,6 +263,7 @@ public class InventarioController : ControllerBase
         }
     }
 
+    [Authorize(Policy = Acesso.Operacao)]
     [HttpPost("{id:int}/cancelar")]
     public async Task<IActionResult> Cancelar(int id)
     {

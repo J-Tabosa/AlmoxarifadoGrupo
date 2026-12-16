@@ -31,16 +31,17 @@
       <div class="admin-count">{{ filtrados.length }} de {{ registros.length }} registro(s)</div>
       <div class="table-scroller"><table class="table">
         <thead><tr><th>{{ aba === 'unidades' ? 'Sigla' : 'ID' }}</th><th>{{ aba === 'unidades' ? 'Descrição' : 'Nome' }}</th>
-          @if (aba === 'funcionarios') { <th>Cargo</th><th>Setor</th><th>Situação</th> }
+          @if (aba === 'funcionarios') { <th>Cargo</th><th>Setor</th><th>Situação</th><th>Acesso</th> }
           <th>Ações</th></tr></thead>
         <tbody>
           @for (r of filtrados; track chave(r)) {
             <tr><td class="code">{{ r.id }}</td><td><strong>{{ r.nome }}</strong></td>
-              @if (aba === 'funcionarios') { <td>{{ r.cargo }}</td><td>{{ r.setor }}</td><td><span class="tag" [class.ok]="r.status === 'A'" [class.bad]="r.status !== 'A'">{{ r.status === 'A' ? 'Ativo' : 'Inativo' }}</span></td> }
+              @if (aba === 'funcionarios') { <td>{{ r.cargo }}</td><td>{{ r.setor }}</td><td><span class="tag" [class.ok]="r.status === 'A'" [class.bad]="r.status !== 'A'">{{ r.status === 'A' ? 'Ativo' : 'Inativo' }}</span></td>
+                <td>{{ r.usuario && r.perfil ? r.usuario + ' · ' + perfis[r.perfil] : 'Sem conta' }}</td> }
               <td class="admin-actions"><button class="btn small" type="button" [disabled]="salvando" (click)="abrir(r)">Editar</button>
                 <button class="btn small danger" type="button" [disabled]="salvando" (click)="excluir(r)">Excluir</button></td>
             </tr>
-          } @empty { <tr><td [attr.colspan]="aba === 'funcionarios' ? 6 : 3" class="admin-empty">Nenhum registro encontrado.</td></tr> }
+          } @empty { <tr><td [attr.colspan]="aba === 'funcionarios' ? 7 : 3" class="admin-empty">Nenhum registro encontrado.</td></tr> }
         </tbody>
       </table></div>
     }
@@ -64,8 +65,21 @@
               @for (s of listaSetores; track s.idSetor) { <option [ngValue]="s.idSetor">{{ s.nomeSetor }}</option> }
             </select><small class="hint">O setor integra a chave do funcionário e não pode ser alterado na edição.</small></div>
             <div class="field"><label for="adminStatus">Situação</label><select id="adminStatus" name="status" [(ngModel)]="status" [disabled]="salvando"><option value="A">Ativo</option><option value="I">Inativo</option></select></div>
-            <div class="field"><label for="adminSenha">{{ editando ? 'Nova senha (opcional)' : 'Senha *' }}</label><input id="adminSenha" name="senha" type="password" autocomplete="new-password" minlength="8" maxlength="128" [required]="!editando" [(ngModel)]="senha" [disabled]="salvando">
-              <small class="hint">Mínimo de oito caracteres. A API armazena somente o hash.</small></div>
+            <div class="field"><label for="adminUsuario">Usuário de acesso</label>
+              <input id="adminUsuario" name="usuario" maxlength="40" autocomplete="off" [(ngModel)]="usuario" [disabled]="salvando">
+              <small class="hint">Deixe vazio se o funcionário não usa o sistema. Use letras, números, ponto, hífen ou sublinhado.</small>
+            </div>
+            @if (usuario.trim()) {
+              <div class="field"><label for="adminPerfil">Perfil de acesso</label>
+                <select id="adminPerfil" name="perfil" [(ngModel)]="perfil" [disabled]="salvando">
+                  <option value="consulta">Consulta</option><option value="operador">Operador</option><option value="administrador">Administrador</option>
+                </select></div>
+              <div class="field"><label for="adminSenha">{{ editando?.usuario ? 'Nova senha (opcional)' : 'Senha *' }}</label>
+                <input id="adminSenha" name="senha" type="password" autocomplete="new-password" minlength="12" maxlength="128"
+                  [required]="!editando?.usuario" [(ngModel)]="senha" [disabled]="salvando">
+                <small class="hint">Use de 12 a 128 caracteres.</small>
+              </div>
+            }
           }
         </div>
         <footer><button class="btn" type="button" [disabled]="salvando" (click)="fechar()">Cancelar</button>

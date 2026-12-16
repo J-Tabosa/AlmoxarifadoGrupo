@@ -13,7 +13,7 @@ O MWB não contém triggers de saldo. Antes de ativar, execute SHOW TRIGGERS FRO
 
 ## Executar
 1. Configure ConnectionStrings:connection no appsettings local ou variável de ambiente ConnectionStrings__connection. Não há senha MySQL fixa no contexto.
-2. Na pasta Api Almoxarifado, execute `dotnet run --launch-profile http` (5253).
+2. Configure o primeiro administrador conforme o [guia do banco](../database/README.md#primeiro-administrador). Na pasta Api Almoxarifado, execute `dotnet run --launch-profile http` (5253).
 3. Na pasta frontend, execute `npm ci` e `npm start`. O proxy `/api/**` encaminha para 5253.
 4. No modo conectado, confira o Painel. Se escolheu o banco vazio, gere a planta, prepare os cadastros e registre um fornecedor e um item antes da primeira entrada.
 5. Faça uma entrada com lote, tipo e endereço real, confirme o saldo; faça saída e consulte Histórico. Edite ou exclua apenas requisições novas com origem conhecida.
@@ -33,7 +33,7 @@ O MWB não contém triggers de saldo. Antes de ativar, execute SHOW TRIGGERS FRO
 - As APIs antigas de escrita direta em entrada, requisicao, requisicao_item, estoque e divergencia retornam conflito: devem usar Movimentacoes ou Inventario para evitar perda de rastreabilidade e baixa duplicada. Consultas antigas continuam disponíveis.
 - Identificadores auto incrementados são gerados pelo MySQL. A API trata idrequisicao como identificador gerado único (a relação requisicao_item do MWB usa somente esse ID); registros legados com IDs manualmente repetidos precisam de revisão antes de uso.
 - Requisições anteriores sem origem são somente leitura; não afirmar que não deram baixa.
-- Não há sistema de autenticação/autorização nem importação de LocalStorage; uso em ambiente de desenvolvimento, não expor a API publicamente.
+- O banco real exige login. O cookie de sessão tem duração de oito horas e as alterações na conta invalidam a sessão anterior. A demonstração usa dados locais separados.
 - Compilação .NET/Angular e validação contra MySQL real precisam ser executadas no ambiente da equipe.
 
 ## Diagnóstico de HTTP 500

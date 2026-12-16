@@ -1,3 +1,5 @@
+using Api_Almoxarifado.Seguranca;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Api_Almoxarifado.Models;
@@ -44,6 +46,7 @@ public class MovimentacoesController : ControllerBase
         }));
     }
 
+    [Authorize(Policy = Acesso.Operacao)]
     [HttpPost("entradas")]
     public async Task<IActionResult> Entrada(EntradaIntegrada dto)
     {
@@ -105,6 +108,7 @@ public class MovimentacoesController : ControllerBase
         }));
     }
 
+    [Authorize(Policy = Acesso.Operacao)]
     [HttpPost("saidas")]
     public async Task<IActionResult> CriarSaida(SaidaIntegrada dto) => await SalvarSaida(null, dto);
     [HttpPut("saidas/{id}")]

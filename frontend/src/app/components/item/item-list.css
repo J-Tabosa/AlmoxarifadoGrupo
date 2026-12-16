@@ -98,3 +98,10 @@
 @media (max-width: 620px) {
   .items-panel .consultation-table-foot > span:last-child { display: none; }
 }
+
+.item-mapa-posicoes { display: grid; gap: 8px; margin-block: 12px; }
+.item-mapa-posicoes div { display: flex; flex-wrap: wrap; gap: 6px; }
+.item-mapa-posicoes .btn { justify-self: start; }
+.item-locais-legados { margin-top: 12px; }
+.item-locais-legados > summary { cursor: pointer; }
+.item-map-tile:disabled { opacity: .5; cursor: default; }

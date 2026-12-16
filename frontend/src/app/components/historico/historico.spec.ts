@@ -6,6 +6,7 @@ import { DialogoService } from '../../core/dialogo.service';
 import { MODO_API } from '../../core/modo-api';
 import { RequisicoesService } from '../../services/requisicoes.service';
 import { Historico } from './historico';
+import { Sessao } from '../../core/sessao';
 
 const entradas = [{
   idEntrada: 7, idItem: 42, descricaoItem: 'Chave de pressão', quantidade: 3,
@@ -29,6 +30,7 @@ describe('Histórico de movimentações', () => {
       providers: [
         provideRouter([]),
         { provide: MODO_API, useValue: true },
+        { provide: Sessao, useValue: { administrar: () => true } },
         { provide: ApiService, useValue: api },
         { provide: RequisicoesService, useValue: { listar: () => of(saidas) } },
         { provide: DialogoService, useValue: {} },

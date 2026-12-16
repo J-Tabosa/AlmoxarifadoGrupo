@@ -10,7 +10,7 @@ No MySQL Workbench, abra a conexão do servidor local e use **File → Open SQL 
 
 | Ordem | Arquivo | Resultado esperado |
 | --- | --- | --- |
-| 1 | [00_bd_almoxarifado_completo.sql](00_bd_almoxarifado_completo.sql) | Cria o banco, 21 tabelas, índices, chaves, consulta de localização e 5 unidades de medida. |
+| 1 | [00_bd_almoxarifado_completo.sql](00_bd_almoxarifado_completo.sql) | Cria o banco, 22 tabelas, índices, chaves, consulta de localização e 5 unidades de medida. |
 | 2 | [01_insert_teste.sql](01_insert_teste.sql) | Carrega a planta, os cadastros, o histórico e os saldos. A última consulta mostra “Carga concluída”. |
 
 **Se o passo 1 terminou e o passo 2 falhou com o erro 1064 perto de `JSON)` no MariaDB**, atualize o repositório, feche a aba antiga e abra a versão atual de `01_insert_teste.sql`. Execute somente esse arquivo inteiro. O erro ocorreu na criação do procedimento, antes dos inserts. Não apague o banco nem repita o passo 1.
@@ -38,14 +38,36 @@ O passo 2 grava os dados em uma transação. Se já houver cadastros, planta ou 
 
 Na máquina nova, confira o servidor, a porta, o usuário e a senha da conexão que funcionou no Workbench. Configure `ConnectionStrings__connection` na sessão em que iniciar a API. Troque os valores de exemplo e ajuste a porta se usar outra instância, como a 3307. Não grave a senha no Git.
 
-No PowerShell, a partir da raiz do repositório, com o SDK .NET 8 instalado, execute os comandos abaixo.
+### Primeiro administrador
+
+Se o banco veio da versão anterior, execute [09_acesso_funcionarios.sql](migracoes/09_acesso_funcionarios.sql) com a API parada. Essa migração adiciona a tabela de contas e preserva os cadastros e o estoque. O script 00 atualizado já inclui essa tabela.
+
+Crie o primeiro administrador depois de preparar o banco e carregar os dados de demonstração, caso queira usá-los. No PowerShell, na raiz do repositório, configure a conexão e execute:
 
 ```powershell
 $env:ConnectionStrings__connection = 'Server=127.0.0.1;Port=3306;Database=bd_almoxarifado;User=SEU_USUARIO;Password=SUA_SENHA'
-dotnet run --project "Api Almoxarifado/Api Almoxarifado.csproj" --launch-profile http
+$env:ALMOX_ADMIN_USUARIO = Read-Host 'Usuário do administrador'
+$senhaAdmin = Read-Host 'Senha do administrador (12 a 128 caracteres)' -AsSecureString
+$env:ALMOX_ADMIN_SENHA = [System.Net.NetworkCredential]::new('', $senhaAdmin).Password
+try {
+    dotnet run --project 'Api Almoxarifado/Api Almoxarifado.csproj' --launch-profile http -- --criar-admin
+} finally {
+    Remove-Item Env:\ALMOX_ADMIN_SENHA, Env:\ALMOX_ADMIN_USUARIO
+    $senhaAdmin.Dispose()
+}
 ```
 
-Abra [o diagnóstico da API](http://localhost:5253/api/diagnostico/esquema) e confira se `verificacaoBasicaOk` está como `true`. Em outro terminal, com Node.js 24 instalado, execute na raiz do projeto os comandos abaixo.
+O comando usa a conexão configurada e só cria a conta se ainda não houver administrador ativo. A senha entra por leitura mascarada e é gravada como hash. Você pode definir `ALMOX_ADMIN_NOME` para usar seu nome no cadastro.
+
+### Iniciar e entrar
+
+Na mesma sessão da API, com `ConnectionStrings__connection` configurada, rode:
+
+```powershell
+dotnet run --project 'Api Almoxarifado/Api Almoxarifado.csproj' --launch-profile http
+```
+
+Em outro terminal, na raiz do projeto e com Node.js 24.15 ou superior da série 24:
 
 ```powershell
 Set-Location frontend
@@ -53,11 +75,19 @@ npm ci
 npm start
 ```
 
-Acesse [http://localhost:4200](http://localhost:4200) e confira **Banco real** no rodapé. O modo demonstração usa o armazenamento do navegador e não exibe os dados do servidor.
+Acesse [http://localhost:4200](http://localhost:4200) e entre com o usuário e a senha que você definiu. Em **Configurações → Cadastro → Funcionários**, edite um funcionário ativo para atribuir usuário, perfil e senha ou crie um novo cadastro. Funcionários sem usuário continuam aparecendo nos seletores operacionais.
+
+| Perfil | Acesso |
+| --- | --- |
+| Consulta | Consulta mapa, itens, fornecedores, histórico, inventários, alertas gravados e relatórios. |
+| Operador | Também cadastra e edita itens e fornecedores, registra entradas e saídas, opera inventários e trata alertas. |
+| Administrador | Também gerencia contas, catálogos, layout, exclusões e correções de lançamentos no Histórico. |
+
+Use o front e a API com o mesmo host, passando pelo proxy configurado no Angular. O modo demonstração continua separado, com dados do navegador. Em desenvolvimento o [diagnóstico da API](http://localhost:5253/api/diagnostico/esquema) requer a sessão de administrador. Para testar escritas no Swagger, use o mesmo host da sessão do sistema e consulte `GET /api/Auth/sessao` antes dos demais comandos. Em produção use HTTPS.
 
 ## Atualização de banco existente
 
-Os scripts históricos de 01 a 08 estão em [migracoes/](migracoes/). Os números desta seção se referem apenas aos arquivos dessa subpasta. O arquivo `01_insert_teste.sql` da pasta principal é exclusivo de uma base de teste nova.
+Os scripts de 01 a 09 estão em [migracoes/](migracoes/). Os números desta seção se referem apenas aos arquivos dessa subpasta. O arquivo `01_insert_teste.sql` da pasta principal é exclusivo de uma base de teste nova.
 
 1. Faça backup e pare o backend. Se ainda precisar aplicar a 05 ou a 06, encerre os inventários abertos na versão antiga; a 07, sozinha, preserva uma contagem antiga em andamento.
 2. Confira se as alterações de **01**, **02**, **03** e **04** já existem. Execute somente o que estiver faltando; não repita esses scripts cegamente em caso de migração parcial. A **05** também cria `planta_config` se faltar.
@@ -65,13 +95,14 @@ Os scripts históricos de 01 a 08 estão em [migracoes/](migracoes/). Os número
 4. Execute **06_localizacoes_sem_duplicatas.sql**. Ela mantém idlocalizacao, estoque e histórico; usa sala, andar e posicao como campos oficiais e substitui o índice antes de descartar as três colunas redundantes. Não use --force. O mapa já gerado não precisa ser recriado; se for um mapa ainda sem todas as posições materializadas, abra **Gerar Layout** e salve uma vez.
 5. Execute **07_inventario_fisico.sql**. Se seu banco já está na 06, não a repita. A 07 mantém IDs, estoque, dados de contagens e registros de contramedidas; não converte prazos/situações antigos em movimentos nem gera ajustes retroativos. Esses dois campos deixam de existir (faça backup antes). Contramedidas legadas aparecem sem tipo confirmado. Depois suba a API e o front da mesma versão.
 6. Aplique `08_catalogo_unidades.sql` uma única vez (após backup e com a API parada). Ela cria o catálogo e preserva as siglas existentes; se a base legada usar collation diferente, confira a compatibilidade da FK antes do ALTER. Em instalação nova, o catálogo já existe no script 00. As cinco unidades iniciais são dados de referência, não materiais fictícios.
-7. Confira um item de teste com uma entrada e uma saída na mesma posição. Para teste HTTP automatizado (somente em base descartável), veja `testar_fluxo_localizacoes.py`.
+7. Aplique [09_acesso_funcionarios.sql](migracoes/09_acesso_funcionarios.sql) e configure o primeiro administrador conforme a seção acima.
+8. Confira um item de teste com uma entrada e uma saída na mesma posição. Para teste HTTP automatizado (somente em base descartável), veja `testar_fluxo_localizacoes.py`.
 
 ## Identidade e saldo
 - `idlocalizacao` identifica **uma combinação**: `sala` (grupo), `id_estante`, `andar` e `posicao`. Os endereços da planta gravam apenas dígitos nesses três campos; o tipo CHAR existente preserva códigos manuais legados (sem id_estante). A estante tem seu identificador próprio e não é a chave usada pela movimentação. Novos grupos recebem números em sequência, começando de 1, sem reutilizar números removidos.
 - A chave única impede duplicar coordenadas. Alterações de dimensões não renumeram endereços criados; posições vazias inativadas podem recuperar o mesmo ID ao reabrir.
 - Não há triggers de saldo no MWB v2. A API já grava a entrada/saída e o saldo em uma transação; adicionar triggers de movimentação duplicaria a operação. Nenhum trigger desse tipo foi criado no SQL completo.
-- O sistema local ainda não tem autenticação integrada. Não exponha a API na internet.
+- As contas de acesso ficam vinculadas aos funcionários. O cadastro do responsável por uma operação continua sendo registrado nas tabelas de movimentação e inventário.
 
 ## Inventário físico
 - Selecione uma ou mais estantes no mapa e confirme o responsável. Cada posição física ativa do escopo fica bloqueada; o restante do depósito pode continuar movimentando.

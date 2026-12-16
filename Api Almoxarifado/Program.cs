@@ -1,12 +1,16 @@
 using MySqlConnector;
 using Api_Almoxarifado.Models;
+using Api_Almoxarifado.Seguranca;
+using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 
-var builder = WebApplication.CreateBuilder(args);
+var criarAdmin = args.Contains("--criar-admin");
+var builder = WebApplication.CreateBuilder(args.Where(a => a != "--criar-admin").ToArray());
 
 // Add services to the container.
 
-builder.Services.AddControllers();
+builder.Services.AddControllersWithViews(options => options.Filters.Add(new AutoValidateAntiforgeryTokenAttribute()));
+Acesso.Configurar(builder);
 builder.Services.AddCors();
 // Learn more about configuring Swagger/OpenAPI at https://aka.ms/aspnetcore/swashbuckle
 builder.Services.AddEndpointsApiExplorer();
@@ -19,6 +23,11 @@ builder.Services.AddDbContext<BdAlmoxarifadoContext>(options =>
 );
 
 var app = builder.Build();
+if (criarAdmin)
+{
+    Environment.ExitCode = await CriarAdministrador.Executar(app.Services);
+    return;
+}
 
 // Retorna um erro estruturado, sem despejar stack trace ou credenciais no navegador.
 app.Use(async (context, next) =>
@@ -49,13 +58,18 @@ app.Use(async (context, next) =>
             .ExecuteAsync(context);
     }
 });
-if (app.Environment.IsDevelopment()) app.UseCors(o => o.WithOrigins("http://localhost:4200", "http://127.0.0.1:4200").AllowAnyMethod().AllowAnyHeader());
-
 // Configure the HTTP request pipeline.
 if (app.Environment.IsDevelopment())
 {
     app.UseSwagger();
-    app.UseSwaggerUI();
+    app.UseSwaggerUI(options => options.UseRequestInterceptor("""
+        (request) => {
+          if (new URL(request.url, window.location.href).origin !== window.location.origin) return request;
+          const csrf = document.cookie.split('; ').find(cookie => cookie.startsWith('XSRF-TOKEN='));
+          if (csrf) request.headers['X-XSRF-TOKEN'] = decodeURIComponent(csrf.slice('XSRF-TOKEN='.length));
+          return request;
+        }
+        """));
     // Diagnóstico somente leitura, disponível apenas em desenvolvimento.
     app.MapGet("/api/diagnostico/esquema", async (IConfiguration config, CancellationToken ct) =>
     {
@@ -76,6 +90,7 @@ if (app.Environment.IsDevelopment())
             ["categoria"] = new[] { "idcategoria", "tipo" },
             ["unidade_medida"] = new[] { "codigo", "descricao" },
             ["funcionario"] = new[] { "idfuncionario", "idsetor", "nome_fu", "cargo", "status_fu", "senha" },
+            ["acesso_funcionario"] = new[] { "idfuncionario", "idsetor", "usuario", "perfil", "versao" },
             ["setor"] = new[] { "idsetor", "nome_setor" },
             ["fornecedor"] = new[] { "idfornecedor", "nome_fo", "cnpj", "contato", "status_fo" },
             ["endereco"] = new[] { "idendereco", "idfornecedor", "cep", "logradouro", "numero", "complemento", "cidade", "bairro", "estado", "pais" },
@@ -110,13 +125,18 @@ if (app.Environment.IsDevelopment())
             faltamTabelas, faltamColunas, tamanhoSenha,
             observacao = "Verificação de presença de tabelas/colunas e tamanho da senha; não valida todos os tipos, chaves ou triggers."
         });
-    });
+    }).RequireAuthorization(Acesso.Administrador);
 }
 
 // O proxy do Angular usa HTTP apenas no desenvolvimento local.
 if (!app.Environment.IsDevelopment()) app.UseHttpsRedirection();
 
+app.UseRouting();
+if (app.Environment.IsDevelopment())
+    app.UseCors(o => o.WithOrigins("http://localhost:4200", "http://127.0.0.1:4200").AllowAnyMethod().AllowAnyHeader());
+app.UseAuthentication();
 app.UseAuthorization();
+app.UseRateLimiter();
 
 app.MapControllers();
 

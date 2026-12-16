@@ -1,3 +1,4 @@
+import { Sessao } from '../../core/sessao';
 import { MODO_API } from '../../core/modo-api';
 import { ChangeDetectorRef, Component, ElementRef, inject, HostListener, OnDestroy, OnInit, ViewChild } from '@angular/core';
 import { FormsModule } from '@angular/forms';
@@ -20,6 +21,7 @@ const colacaoFornecedor = new Intl.Collator('pt-BR', { numeric: true, sensitivit
   templateUrl: './fornecedor.html',
 })
 export class Fornecedor implements OnInit, OnDestroy {
+  readonly sessao = inject(Sessao);
   readonly modoApi = inject(MODO_API);
   fornecedores: FornecedorModel[] = [];
   pesquisaFornecedores = '';

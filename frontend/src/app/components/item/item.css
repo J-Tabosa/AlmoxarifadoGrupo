@@ -359,3 +359,5 @@
     max-height: 250px;
   }
 }
+
+.item-endereco { min-height: 40px; height: auto; white-space: normal; text-align: left; overflow-wrap: anywhere; }

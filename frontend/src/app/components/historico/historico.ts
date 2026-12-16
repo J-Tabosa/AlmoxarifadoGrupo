@@ -1,3 +1,4 @@
+import { Sessao } from '../../core/sessao';
 import { MODO_API } from '../../core/modo-api';
 import { ChangeDetectorRef, Component, OnInit, inject } from '@angular/core';
 import { DatePipe } from '@angular/common';
@@ -57,6 +58,7 @@ const pessoa = (nome: string | undefined, id: number | undefined) =>
   templateUrl: './historico.html',
 })
 export class Historico implements OnInit {
+  readonly sessao = inject(Sessao);
   readonly modoApi = inject(MODO_API);
   private readonly remoto = this.modoApi ? inject(ApiService) : null;
   private readonly entradasDemo = this.modoApi ? null : inject(EntradasService);

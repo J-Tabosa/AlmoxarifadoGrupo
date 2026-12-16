@@ -2,7 +2,7 @@
 
 Use um banco descartável. Para testar o sistema com exemplos prontos, siga [os dois passos de instalação](README.md#instalar-em-um-computador-novo).
 
-Os testes automatizados em Python têm pré-requisitos próprios. Prepare uma base separada com `00_bd_almoxarifado_completo.sql` sem carregar `01_insert_teste.sql`. Para os testes de localização e inventário, crie somente a categoria, o setor, o funcionário e o fornecedor ativos com ID 1, conforme o [fluxo de validação](../.github/workflows/validacao.yml).
+Os testes automatizados em Python têm pré-requisitos próprios. Defina `ALMOX_ADMIN_USUARIO` e `ALMOX_ADMIN_SENHA` para o administrador da base descartável. Prepare uma base separada com `00_bd_almoxarifado_completo.sql` sem carregar `01_insert_teste.sql`. Para os testes de localização e inventário, crie somente a categoria, o setor, o funcionário e o fornecedor ativos com ID 1, conforme o [fluxo de validação](../.github/workflows/validacao.yml).
 
 ## Conferência manual
 
@@ -15,7 +15,7 @@ Os testes automatizados em Python têm pré-requisitos próprios. Prepare uma ba
 7. Valide que registros antigos de requisição com origem NULL não podem ser editados ou excluídos pelo novo fluxo.
 8. Tente excluir material/localização com histórico ou saldo. Deve rejeitar. Abra o modo demonstração e cadastre um item fictício: não deve aparecer no banco real.
 9. Em duas sessões simultâneas, tente saídas que juntas excedam o saldo. Uma delas deve falhar (conflito ou deadlock), saldo nunca negativo. Confira que não ficou lançamento parcial.
-10. Confira que o GET de funcionários não contém senha nem hash. Não exponha a API publicamente: autenticação ainda não implementada.
+10. Confira que o GET de funcionários exige uma sessão e não retorna senha nem hash. Para testar os três perfis, execute `testar_acesso.py` em uma base descartável com o primeiro administrador configurado.
 
 ## Validação da planta visual
 1. Instale com o 00 (novo) ou aplique as migrações faltantes conforme o README. Abra Configurações, gere 8×8, seis andares e cinco posições por andar, sem corredores. Confirme 64 estantes no Painel e 1.920 endereços ativos no grupo numérico 1 do MySQL. Recarregue e confirme que os mesmos IDs permanecem.

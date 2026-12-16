@@ -6,9 +6,9 @@
         <p>Consulte os materiais, acompanhe o saldo e mantenha os cadastros atualizados.</p>
       </div>
       <div class="consultation-actions">
-        <button class="btn primary" type="button" (click)="abrirModalNovo()">
+        @if (sessao.operar()) { <button class="btn primary" type="button" (click)="abrirModalNovo()">
           ＋ Cadastrar item
-        </button>
+        </button> }
         <button class="btn small" type="button" (click)="carregar()" [disabled]="carregando">
           Atualizar lista
         </button>
@@ -122,22 +122,22 @@
                 </td>
                 <td class="row-actions item-actions-cell">
                   <div class="item-row-actions">
-                    <button
+                    @if (sessao.operar()) { <button
                       class="item-action-btn edit"
                       type="button"
                       (click)="abrirModalEdicao(item)"
                       [attr.aria-label]="'Editar ' + item.descricaoItem"
                     >
                       Editar
-                    </button>
-                    <button
+                    </button> }
+                    @if (sessao.administrar()) { <button
                       class="item-action-btn delete"
                       type="button"
                       (click)="excluir(item)"
                       [attr.aria-label]="'Excluir ' + item.descricaoItem"
                     >
                       Excluir
-                    </button>
+                    </button> }
                   </div>
                 </td>
               </tr>
@@ -164,7 +164,7 @@
 
 <dialog #mapaFiltro class="item-map-dialog" aria-labelledby="item-map-title">
   <header class="dialog-head">
-    <span id="item-map-title">Filtrar itens por estante</span>
+    <span id="item-map-title">{{ vinculandoLocal ? 'Escolher localização' : 'Filtrar itens por estante' }}</span>
     <button type="button" (click)="fecharFiltroEstantes(false)" aria-label="Fechar mapa">×</button>
   </header>
   <div class="dialog-body">
@@ -175,10 +175,10 @@
     } @else if (!planta.plantaGerada || !grupoMapa) {
       <p class="note">Gere o layout no Painel para escolher estantes.</p>
     } @else if (grupoMapa; as grupo) {
-      <p class="hint">Selecione uma ou mais estantes. A lista mostra itens vinculados a pelo menos uma delas.</p>
+      <p class="hint">{{ vinculandoLocal ? 'Selecione uma estante, um andar e uma posição.' : 'Selecione as estantes que deseja consultar.' }}</p>
       <div class="field item-map-group">
         <label for="item-map-group">Grupo do mapa</label>
-        <select id="item-map-group" [(ngModel)]="grupoMapaKey">
+        <select id="item-map-group" [(ngModel)]="grupoMapaKey" (ngModelChange)="limparLocalMapa()">
           @for (g of planta.groups; track g.key) {
             <option [value]="g.key">{{ g.name }}</option>
           }
@@ -191,6 +191,7 @@
             @if (!e.blocked) {
               <button type="button" [class]="'address-tile item-map-tile ' + planta.situacao(e)"
                       [class.chosen]="estanteSelecionada(grupo, e)"
+                      [disabled]="vinculandoLocal && !locaisDaEstante(grupo, e).length"
                       [style.grid-row]="e.r" [style.grid-column]="e.c"
                       [attr.aria-label]="'Estante ' + nomeEstante(grupo, e) + ', ID ' + e.idlocalizacao"
                       [attr.aria-pressed]="estanteSelecionada(grupo, e)"
@@ -204,14 +205,51 @@
           }
         </div>
       </div>
+      @if (vinculandoLocal && estanteVinculo) {
+        <div class="item-mapa-posicoes">
+          <strong>Estante {{ nomeEstante(grupo, estanteVinculo) }}</strong>
+          <div role="group" aria-label="Andares">
+            @for (andar of andaresMapa; track andar) {
+              <button type="button" class="btn small" [class.primary]="andarVinculo === andar"
+                [attr.aria-pressed]="andarVinculo === andar"
+                (click)="andarVinculo = andar; localVinculo = null">Andar {{ andar }}</button>
+            }
+          </div>
+          @if (andarVinculo) {
+            <div role="group" aria-label="Posições do andar">
+              @for (local of posicoesMapa; track local.idLocalizacao) {
+                <button type="button" class="btn" [class.primary]="localVinculo === local"
+                  [disabled]="localJaSelecionado(local)" [attr.aria-pressed]="localVinculo === local"
+                  [attr.title]="localJaSelecionado(local) ? 'Posição já vinculada neste item' : null"
+                  (click)="localVinculo = local">Posição {{ local.posicaoInterna }}</button>
+              }
+            </div>
+          }
+        </div>
+      }
+    }
+    @if (vinculandoLocal && !carregandoMapa && locaisSemMapa.length && !planta.erroBanco) {
+      <details class="item-locais-legados"><summary>Localizações fora do mapa</summary>
+        <div class="item-mapa-posicoes">
+          @for (local of locaisSemMapa; track local.idLocalizacao) {
+            <button type="button" class="btn small" [class.primary]="localVinculo === local"
+              [attr.aria-pressed]="localVinculo === local" [disabled]="localJaSelecionado(local)"
+              (click)="limparLocalMapa(); localVinculo = local">{{ localizacaoLabel(local) }}</button>
+          }
+        </div>
+      </details>
     }
   </div>
   <footer class="dialog-actions">
-    <span aria-live="polite">{{ selecaoMapa.size }} estante(s) selecionada(s)</span>
-    <button type="button" class="btn" (click)="selecaoMapa.clear()" [disabled]="!selecaoMapa.size || carregandoMapa">Limpar seleção</button>
+    @if (vinculandoLocal) {
+      <span aria-live="polite">{{ localVinculo ? localizacaoLabel(localVinculo) : 'Nenhuma posição selecionada' }}</span>
+    } @else {
+      <span aria-live="polite">{{ selecaoMapa.size }} estante(s) selecionada(s)</span>
+      <button type="button" class="btn" (click)="selecaoMapa.clear()" [disabled]="!selecaoMapa.size || carregandoMapa">Limpar seleção</button>
+    }
     <button type="button" class="btn" (click)="fecharFiltroEstantes(false)">Cancelar</button>
-    <button type="button" class="btn primary" [disabled]="carregandoMapa || !!planta.erroBanco"
-            (click)="fecharFiltroEstantes(true)">Aplicar filtro</button>
+    <button type="button" class="btn primary" [disabled]="carregandoMapa || !!planta.erroBanco || (vinculandoLocal && !localVinculo)"
+            (click)="fecharFiltroEstantes(true)">{{ vinculandoLocal ? 'Confirmar posição' : 'Aplicar filtro' }}</button>
   </footer>
 </dialog>
 
@@ -260,9 +298,9 @@
                       <option [value]="categoria.tipo"></option>
                     }
                   </datalist>
-                  <button type="button" class="btn item-catalog-add" aria-label="Adicionar categoria"
+                  @if (sessao.administrar()) { <button type="button" class="btn item-catalog-add" aria-label="Adicionar categoria"
                           [class.primary]="categoriaNova" [disabled]="!categoriaNova || acaoCatalogo || salvando"
-                          (click)="criarCategoria()">＋</button>
+                          (click)="criarCategoria()">＋</button> }
                 </div>
                 <small class="item-catalog-hint" id="aviso-categoria-item" aria-live="polite">
                   {{ categoriaNova ? 'Categoria não cadastrada. Use + para adicionar.' : '' }}
@@ -279,9 +317,9 @@
                       <option [value]="u"></option>
                     }
                   </datalist>
-                  <button type="button" class="btn item-catalog-add" aria-label="Adicionar unidade"
+                  @if (sessao.administrar()) { <button type="button" class="btn item-catalog-add" aria-label="Adicionar unidade"
                           [class.primary]="unidadeNova" [disabled]="!unidadeNova || acaoCatalogo || salvando"
-                          (click)="adicionarUnidade()">＋</button>
+                          (click)="adicionarUnidade()">＋</button> }
                 </div>
                 <small class="item-catalog-hint" id="aviso-unidade-item" aria-live="polite">
                   {{ unidadeNova ? 'Unidade nova. Use + para confirmar.' : 'Use uma sigla de até dois caracteres (ex.: M2).' }}
@@ -334,12 +372,10 @@
               <div class="stock-config-row">
                 <div class="field">
                   <label [for]="'local-' + i">Localização</label>
-                  <select [id]="'local-' + i" [name]="'local-' + i" [(ngModel)]="linha.idLocalizacao">
-                    <option [ngValue]="null">Selecione</option>
-                    @for (local of localizacoes; track local.idLocalizacao) {
-                      <option [ngValue]="local.idLocalizacao">{{ localizacaoLabel(local) }}</option>
-                    }
-                  </select>
+                  <button type="button" class="btn item-endereco" [id]="'local-' + i"
+                    [disabled]="(linha.saldo ?? 0) > 0" (click)="abrirMapaLocal(linha)">
+                    {{ enderecoDaLinha(linha.idLocalizacao) }}
+                  </button>
                 </div>
                 <div class="field">
                   <label [for]="'min-' + i">Estoque mínimo</label>
@@ -370,6 +406,7 @@
                 <button
                   class="btn danger small remove-stock"
                   type="button"
+                  [disabled]="(linha.saldo ?? 0) > 0"
                   (click)="removerLocalizacao(i)"
                 >
                   Remover
@@ -383,7 +420,7 @@
               <button
                 class="btn"
                 type="button"
-                (click)="adicionarLocalizacao()"
+                (click)="abrirMapaLocal()"
                 [disabled]="localizacoes.length === 0"
               >
                 ＋ Adicionar localização

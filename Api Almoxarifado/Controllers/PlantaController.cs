@@ -1,3 +1,5 @@
+using Api_Almoxarifado.Seguranca;
+using Microsoft.AspNetCore.Authorization;
 using System.Data;
 using System.Globalization;
 using System.Text.Json;
@@ -159,6 +161,7 @@ public class PlantaController : ControllerBase
     }
 
     // Compatibilidade com o endpoint anterior: só resolve um endereço já gerado; nunca cria posição.
+    [Authorize(Policy = Acesso.Operacao)]
     [HttpPost("posicao")]
     public async Task<IActionResult> ResolverPosicao(PosicaoPlanta dto)
     {

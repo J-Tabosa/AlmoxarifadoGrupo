@@ -1,3 +1,4 @@
+import { Sessao } from '../../core/sessao';
 import { ChangeDetectorRef, Component, HostListener, OnInit, inject } from '@angular/core';
 import { DatePipe, NgTemplateOutlet } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
@@ -15,6 +16,7 @@ import { AlertasService } from '../../services/alertas.service';
   templateUrl: './divergencias.html',
 })
 export class Divergencias implements OnInit {
+  readonly sessao = inject(Sessao);
   private readonly api = inject(AlertasService);
   private readonly cdr = inject(ChangeDetectorRef);
   alertas: AlertaModel[] = [];
@@ -96,7 +98,7 @@ export class Divergencias implements OnInit {
     if (this.carregando) return;
     this.carregando = true;
     this.avisoAtualizacao = '';
-    this.api.listar().pipe(
+    (this.sessao.operar() ? this.api.listar() : this.api.listarSalvos()).pipe(
       timeout({ first: 12_000 }),
       map(dados => ({ dados, aviso: '' })),
       catchError(erro => {

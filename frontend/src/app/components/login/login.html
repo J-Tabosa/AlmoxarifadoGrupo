@@ -1,0 +1,16 @@
+<section class="login panel" aria-labelledby="login-titulo">
+  <div class="marca">
+    <img src="assets/logo-pqn.png" alt="" width="42" height="42">
+    <div><h1 id="login-titulo">Almoxarifado</h1><p>Gestão de materiais</p></div>
+  </div>
+  <form (ngSubmit)="entrar()">
+    <div class="field"><label for="login-usuario">Usuário</label>
+      <input id="login-usuario" name="usuario" autocomplete="username" maxlength="40" [(ngModel)]="usuario" required></div>
+    <div class="field"><label for="login-senha">Senha</label>
+      <input id="login-senha" name="senha" type="password" autocomplete="current-password" maxlength="128" [(ngModel)]="senha" required></div>
+    @if (erro()) { <p class="erro" role="alert">{{ erro() }}</p> }
+    <button type="submit" class="btn primary" [disabled]="ocupada() || !usuario.trim() || !senha">
+      {{ ocupada() ? 'Entrando…' : 'Entrar' }}
+    </button>
+  </form>
+</section>

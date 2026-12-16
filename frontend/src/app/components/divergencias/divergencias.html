@@ -151,7 +151,7 @@
           </small></div>
         }
         <div class="alert-section-head"><h3>Histórico de contramedidas</h3>
-          @if (a.estado === 'aberto' && !editandoMedida && (!a.estanteBloqueada || a.ajusteDisponivel)) { <button type="button" class="btn primary" (click)="iniciarMedida()">Registrar contramedida</button> }
+          @if (sessao.operar() && a.estado === 'aberto' && !editandoMedida && (!a.estanteBloqueada || a.ajusteDisponivel)) { <button type="button" class="btn primary" (click)="iniciarMedida()">Registrar contramedida</button> }
         </div>
         @for (m of a.contramedidas; track m.id) {
           <div class="alert-action-record">
@@ -160,7 +160,7 @@
             <small class="hint">#{{ m.id }} · Alerta #{{ m.idAlerta || a.id }} · {{ (m.dataRegistro || m.registradaEm) | date:'dd/MM/yyyy HH:mm' }}</small>
           </div>
         } @empty { <p class="hint">Nenhuma contramedida registrada.</p> }
-        @if (editandoMedida && a.estado === 'aberto') {
+        @if (sessao.operar() && editandoMedida && a.estado === 'aberto') {
           <form class="alert-action-form" (ngSubmit)="salvarMedida($event)" [attr.aria-busy]="salvando">
             <div class="field"><label for="acaoDescricao">Contramedida *</label><textarea id="acaoDescricao" name="descricao" [(ngModel)]="medida.descricao" [readonly]="salvando" maxlength="600" rows="4" required placeholder="Descreva a ação corretiva..."></textarea>
               <button type="button" class="link-btn" (click)="medida.descricao = sugestao">Usar sugestão</button></div>
@@ -176,7 +176,7 @@
             <div class="alert-form-actions"><button type="button" class="btn" (click)="editandoMedida = false" [disabled]="salvando">Cancelar</button><button type="submit" class="btn primary" (click)="salvarMedida($event)" [disabled]="salvando">{{ a.ajusteDisponivel ? 'Registrar e aplicar ajuste' : 'Salvar contramedida' }}</button></div>
           </form>
         }
-        @if (a.tipo === 'divergencia_inventario' && a.estado === 'aberto' && podeEncerrarDivergencia) {
+        @if (sessao.operar() && a.tipo === 'divergencia_inventario' && a.estado === 'aberto' && podeEncerrarDivergencia) {
           <form class="alert-action-form" (ngSubmit)="encerrarDivergencia()">
             <strong>Encerrar registro histórico após conferência</strong>
             <small class="hint">Informe o resultado da verificação ou regularização já realizada. O encerramento não modifica o estoque.</small>
@@ -191,7 +191,7 @@
         @else if (mensagem) { <p class="note" role="status">{{ mensagem }}</p> }
       </div>
       <footer class="dialog-actions alert-footer">
-        @if (a.estado === 'aberto' && a.tipo === 'estoque_minimo') {
+        @if (sessao.operar() && a.estado === 'aberto' && a.tipo === 'estoque_minimo') {
           <button type="button" class="btn primary" routerLink="/entradas" [queryParams]="{ item: a.idItem, grupo: a.grupoKey, localizacao: a.idLocalizacao }">Registrar entrada</button>
         }
         <button type="button" class="btn" (click)="fechar()" [disabled]="salvando">Fechar</button>

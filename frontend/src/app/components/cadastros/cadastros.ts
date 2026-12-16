@@ -1,3 +1,4 @@
+import { Perfil, perfis } from '../../core/sessao';
 import { ChangeDetectorRef, Component, DestroyRef, HostListener, OnInit, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, RouterLink } from '@angular/router';
@@ -19,6 +20,8 @@ interface Registro {
   setor?: string;
   cargo?: string;
   status?: string;
+  usuario?: string | null;
+  perfil?: Perfil | null;
 }
 const abas: { chave: Aba; titulo: string; singular: string; descricao: string }[] = [
   { chave: 'funcionarios', titulo: 'Funcionários', singular: 'funcionário', descricao: 'Responsáveis, cargos e situação dos funcionários.' },
@@ -58,7 +61,10 @@ export class Cadastros implements OnInit {
   cargo = '';
   idSetor = 0;
   status = 'A';
+  usuario = '';
   senha = '';
+  perfil: Perfil = 'consulta';
+  readonly perfis = perfis;
 
   ngOnInit() {
     const inicial = abas.find(a => a.chave === this.rota.snapshot.queryParamMap.get('aba'));
@@ -70,7 +76,7 @@ export class Cadastros implements OnInit {
   get filtrados() {
     const q = this.normalizar(this.busca);
     return this.registros.filter(r => (!this.situacao || r.status === this.situacao) &&
-      this.normalizar([r.id, r.nome, r.cargo, r.setor].join(' ')).includes(q));
+      this.normalizar([r.id, r.nome, r.cargo, r.setor, r.usuario].join(' ')).includes(q));
   }
   chave(r: Registro) { return String(r.id) + ':' + (r.idSetor ?? ''); }
   trocar(aba: Aba) {
@@ -88,7 +94,7 @@ export class Cadastros implements OnInit {
           this.listaSetores = d.setores;
           return d.funcionarios.map(f => ({ id: f.idFuncionario, nome: f.nomeFu, idSetor: f.idSetor,
             setor: f.setor?.nomeSetor ?? d.setores.find(s => s.idSetor === f.idSetor)?.nomeSetor ?? '#' + f.idSetor,
-            cargo: f.cargo, status: f.statusFu }));
+            cargo: f.cargo, status: f.statusFu, usuario: f.usuario, perfil: f.perfil }));
         })); break;
       case 'setores':
         consulta = this.setores.listar().pipe(map(d => d.map(s => ({ id: s.idSetor, nome: s.nomeSetor })))); break;
@@ -108,6 +114,7 @@ export class Cadastros implements OnInit {
     if (this.salvando || this.carregando || this.falha) return;
     this.editando = r; this.nome = r?.nome ?? ''; this.codigo = this.aba === 'unidades' && r ? String(r.id) : '';
     this.cargo = r?.cargo ?? ''; this.idSetor = r?.idSetor ?? 0; this.status = r?.status ?? 'A'; this.senha = '';
+    this.usuario = r?.usuario ?? ''; this.perfil = r?.perfil ?? 'consulta';
     this.modal = true;
   }
   fechar() {
@@ -121,7 +128,8 @@ export class Cadastros implements OnInit {
     if (!this.nome.trim() || this.nome.trim().length > this.maxNome) return false;
     if (this.aba === 'unidades') return /^[A-Z][A-Z0-9]?$/.test(this.codigo.trim().toUpperCase());
     if (this.aba === 'funcionarios') return this.idSetor > 0 && !!this.cargo.trim() && this.cargo.trim().length <= 45 &&
-      (!!this.editando || !!this.senha) && (!this.senha || (this.senha.length >= 8 && this.senha.length <= 128));
+      (!this.usuario.trim() || (/^[a-z0-9][a-z0-9._-]{2,39}$/i.test(this.usuario.trim()) &&
+        ((!this.senha && !!this.editando?.usuario) || (this.senha.trim().length > 0 && this.senha.length >= 12 && this.senha.length <= 128))));
     return true;
   }
   salvar() {
@@ -130,7 +138,8 @@ export class Cadastros implements OnInit {
     let req: Observable<unknown>;
     switch (this.aba) {
       case 'funcionarios': {
-        const p = { idSetor: this.idSetor, nomeFu: nome, cargo: this.cargo.trim(), statusFu: this.status, senha: this.senha };
+        const p = { idSetor: this.idSetor, nomeFu: nome, cargo: this.cargo.trim(), statusFu: this.status,
+          usuario: this.usuario.trim(), perfil: this.perfil, senha: this.usuario.trim() ? this.senha : undefined };
         req = r ? this.funcionarios.atualizarChave(Number(r.id), r.idSetor!, p) : this.funcionarios.criar(p); break;
       }
       case 'setores':

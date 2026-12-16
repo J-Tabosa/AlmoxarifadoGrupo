@@ -1,6 +1,6 @@
 <!-- Estrutura permanente da aplicação. -->
 <div class="app" id="app">
-  <app-menu></app-menu>
+  @if (!modoApi || sessao.conta()) { <app-menu></app-menu> }
 
   <!-- Área dinâmica: router-outlet renderiza a página selecionada. -->
   <main class="work">

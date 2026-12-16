@@ -1,3 +1,4 @@
+import { Sessao } from '../../core/sessao';
 import { mensagemErro } from '../../core/app-error';
 import { ChangeDetectorRef, Component, ElementRef, HostListener, inject, OnDestroy } from '@angular/core';
 import { NgClass } from '@angular/common';
@@ -17,6 +18,7 @@ import { DialogoService } from '../../core/dialogo.service';
     styleUrl: './painel.css'
 })
 export class Painel implements OnDestroy {
+  readonly sessao = inject(Sessao);
     readonly planta = inject(PlantaService);
     private readonly itensApi = inject(ItensService);
     private readonly cdr = inject(ChangeDetectorRef);
@@ -475,6 +477,7 @@ export class Painel implements OnDestroy {
     }
 
     applyRackCount(reset = false): void {
+        if (!this.sessao.administrar()) return;
         if (!this.rack || this.planta.salvandoBanco || !this.planta.plantaGerada) return;
         const anterior = this.planta.estadoCopia();
         const error = this.planta.setShelfCount(this.rack, reset ? null : this.rackCount);

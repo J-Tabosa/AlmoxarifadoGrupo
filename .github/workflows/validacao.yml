@@ -28,7 +28,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        fluxo: [cadastros, localizacoes, inventario]
+        fluxo: [cadastros, localizacoes, inventario, acesso]
     services:
       mysql:
         image: mysql:8.4
@@ -56,7 +56,7 @@ jobs:
           MYSQL_CONTAINER: ${{ job.services.mysql.id }}
         run: docker exec -i "$MYSQL_CONTAINER" mysql -uroot -pci-test-only < database/00_bd_almoxarifado_completo.sql
       - name: Preparar fixtures dos fluxos de estoque
-        if: matrix.fluxo != 'cadastros'
+        if: matrix.fluxo == 'localizacoes' || matrix.fluxo == 'inventario'
         env:
           MYSQL_CONTAINER: ${{ job.services.mysql.id }}
         run: |
@@ -72,18 +72,22 @@ jobs:
         env:
           FLUXO: ${{ matrix.fluxo }}
         run: |
+          export ALMOX_ADMIN_USUARIO=admin-ci
+          export ALMOX_ADMIN_SENHA="$(python3 -c 'import secrets; print(secrets.token_urlsafe(24))')"
+          dotnet run --project "Api Almoxarifado/Api Almoxarifado.csproj" --no-build --no-launch-profile -- --criar-admin
           dotnet run --project "Api Almoxarifado/Api Almoxarifado.csproj" --no-build --no-launch-profile > api-ci.log 2>&1 &
           PID=$!
           trap 'kill "$PID" 2>/dev/null || true' EXIT
           pronto=0
           for tentativa in $(seq 1 60); do
-            if curl --silent --fail http://127.0.0.1:13380/api/diagnostico/esquema > /dev/null; then pronto=1; break; fi
+            if curl --silent --fail http://127.0.0.1:13380/api/Auth/sessao > /dev/null; then pronto=1; break; fi
             sleep 2
           done
           test "$pronto" = 1
           case "$FLUXO" in
             cadastros) python3 database/testar_cadastros.py http://127.0.0.1:13380 --base-descartavel ;;
             localizacoes) python3 database/testar_fluxo_localizacoes.py http://127.0.0.1:13380 ;;
+            acesso) python3 database/testar_acesso.py http://127.0.0.1:13380 --base-descartavel ;;
             inventario) python3 database/testar_inventario_fisico.py http://127.0.0.1:13380 --base-descartavel ;;
           esac
       - name: Diagnostico da API

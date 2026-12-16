@@ -7,35 +7,15 @@ Uso: python3 database/testar_inventario_fisico.py http://127.0.0.1:5182 --base-d
 import argparse
 import json
 from datetime import date, timedelta
-from urllib.parse import urlsplit
-from urllib.error import HTTPError
-from urllib.request import Request, build_opener, ProxyHandler
 from uuid import uuid4
 
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument("url", help="URL da API local, sem /api")
 parser.add_argument("--base-descartavel", action="store_true", required=True, help="confirma que a base pode receber dados fictícios")
 args = parser.parse_args()
-url = urlsplit(args.url)
-if url.scheme not in ("http", "https") or url.hostname not in ("localhost", "127.0.0.1", "::1") or url.path not in ("", "/") or url.query or url.fragment or url.username:
-    parser.error("Informe a URL local da API sem caminhos ou credenciais.")
-base = args.url.rstrip("/") + "/api/"
-opener = build_opener(ProxyHandler({}))
+from cliente_teste import administrador_teste
 
-
-def call(path, method="GET", body=None, code=200):
-    data = None if body is None else json.dumps(body).encode()
-    request = Request(base + path, data, {"Content-Type": "application/json"}, method=method)
-    try:
-        with opener.open(request, timeout=30) as response:
-            status, raw = response.status, response.read()
-    except HTTPError as err:
-        status, raw = err.code, err.read()
-    assert status == code, (method, path, status, raw[:1000])
-    if raw and raw[:1] in (b"{", b"["):
-        return json.loads(raw)
-    return raw.decode() if raw else None
-
+call = administrador_teste(args.url).call
 
 assert call("Planta")["planta"] is None, "Use uma base descartável e sem planta"
 layout = dict(groups=[dict(key="central", numero=1, name="Principal", rows=1, cols=3,

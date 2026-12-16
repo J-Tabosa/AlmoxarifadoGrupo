@@ -3,7 +3,7 @@
     <div class="path">Início / <em>Painel do depósito</em></div>
 
     @if (planta.modoApi && (!planta.plantaGerada || planta.precisaGerarPosicoes || planta.erroBanco)) {
-        <div class="note painel-notice" role="status"><span>{{ planta.erroBanco || 'Gere o layout em Configurações para cadastrar as localizações do depósito.' }}</span><button class="btn small" routerLink="/configuracoes">Gerar Layout</button></div>
+        <div class="note painel-notice" role="status"><span>{{ planta.erroBanco || 'Gere o layout em Configurações para cadastrar as localizações do depósito.' }}</span>@if (sessao.administrar()) { <button class="btn small" routerLink="/configuracoes">Gerar Layout</button> }</div>
     }
     @if (planta.modoApi && planta.locaisSemMapa.length) {
         <div class="note painel-notice"><span>{{ planta.locaisSemMapa.length }} endereço(s) legado(s) sem vínculo com a planta. Não foram associados por suposição.</span><button class="btn small" routerLink="/cadastros-banco">Consultar</button></div>
@@ -36,9 +36,9 @@
         <button class="btn" type="button" (click)="clearSearch()">Limpar</button>
         </div>
         <div class="panel-quick-actions">
-            <button type="button" class="btn primary" routerLink="/entradas" [queryParams]="{ grupo: group.key }">
+            @if (sessao.operar()) { <button type="button" class="btn primary" routerLink="/entradas" [queryParams]="{ grupo: group.key }">
                 <svg class="ico sm"><use href="assets/icons.svg#i-plus"/></svg> Nova entrada
-            </button>
+            </button> }
         </div>
     </form>
 
@@ -174,12 +174,12 @@
                     </div>
                 </div>
                 <div class="console-actions"><button class="btn primary" (click)="openRack(current)">Ficha da estante</button>
-                    <button class="btn" type="button" routerLink="/entradas" [disabled]="planta.estanteEmInventario(current)" [queryParams]="{ grupo: group.key, estante: current.idlocalizacao }">Adicionar entrada</button></div>
+                    @if (sessao.operar()) { <button class="btn" type="button" routerLink="/entradas" [disabled]="planta.estanteEmInventario(current)" [queryParams]="{ grupo: group.key, estante: current.idlocalizacao }">Adicionar entrada</button> }</div>
             } @else {
                 <div class="console-head teal-head"><strong>POSIÇÃO SELECIONADA</strong></div>
                 <div class="console-body">
                     <p class="hint">Este grupo não possui estantes ativas. Ative uma posição em Configurações para armazenar materiais.</p>
-                    <a class="btn" routerLink="/configuracoes">Configurar planta</a>
+                    @if (sessao.administrar()) { <a class="btn" routerLink="/configuracoes">Configurar planta</a> }
                 </div>
             }
         </aside>
@@ -305,6 +305,7 @@
             </div>
             @if (rackNotice) { <div class="note rack-message" role="status">{{ rackNotice }}</div> }
             <div class="dialog-actions">
+                @if (sessao.administrar()) {
                 <div class="rack-footer-config">
                     <div class="rack-config">
                         <label class="hint" for="rackShelfCount">Prateleiras desta estante</label>
@@ -316,7 +317,8 @@
                         <small class="hint">{{ sl.shelfCount == null ? 'Segue o padrão geral' : 'Configuração individual' }} · gestor {{ planta.modoApi ? '(MySQL)' : '(simulação)' }}</small>
                     </div>
                 </div>
-                <button class="btn primary" type="button" routerLink="/entradas" [disabled]="planta.estanteEmInventario(sl)" [queryParams]="{ grupo: group.key, estante: sl.idlocalizacao, prateleira: level }">Adicionar entrada</button>
+                }
+                @if (sessao.operar()) { <button class="btn primary" type="button" routerLink="/entradas" [disabled]="planta.estanteEmInventario(sl)" [queryParams]="{ grupo: group.key, estante: sl.idlocalizacao, prateleira: level }">Adicionar entrada</button> }
                 <button class="btn" (click)="closeRack()">Fechar</button>
             </div>
         </div>

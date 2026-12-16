@@ -3,28 +3,14 @@
 Fixtures mínimas: categoria, setor, funcionário e fornecedor ativos com ID 1.
 python database/testar_fluxo_localizacoes.py http://127.0.0.1:13380
 """
-import json
 import sys
-from urllib.error import HTTPError
-from urllib.request import Request, build_opener, ProxyHandler
 
-base = sys.argv[1].rstrip('/') + '/api/'
-opener = build_opener(ProxyHandler({}))
+from cliente_teste import administrador_teste
 
-def call(path, method='GET', body=None, code=None):
-    data = None if body is None else json.dumps(body).encode()
-    try:
-        with opener.open(Request(base + path, data, {'Content-Type': 'application/json'}, method=method), timeout=60) as response:
-            status, raw = response.status, response.read()
-    except HTTPError as err:
-        status, raw = err.code, err.read()
-    assert status == code if code else status in (200, 201, 204), (method, path, status, raw)
-    if not raw:
-        return None
-    try:
-        return json.loads(raw)
-    except ValueError:
-        return raw.decode()
+cliente = administrador_teste(sys.argv[1])
+
+def call(path, method="GET", body=None, code=None):
+    return cliente.call(path, method, body, code)
 
 assert call('Planta')['planta'] is None
 assert call('diagnostico/esquema')['verificacaoBasicaOk']

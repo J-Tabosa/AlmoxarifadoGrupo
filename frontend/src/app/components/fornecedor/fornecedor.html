@@ -6,9 +6,9 @@
         <p>Consulte e mantenha os dados cadastrais dos fornecedores atualizados.</p>
       </div>
       <div class="consultation-actions">
-        <button class="btn primary" type="button" (click)="abrirModalNovoFornecedor()">
+        @if (sessao.operar()) { <button class="btn primary" type="button" (click)="abrirModalNovoFornecedor()">
           ＋ Cadastrar fornecedor
-        </button>
+        </button> }
         <button
           class="btn small"
           type="button"
@@ -116,22 +116,22 @@
                 </td>
                 <td class="row-actions">
                   <div class="supplier-row-actions">
-                    <button
+                    @if (sessao.operar()) { <button
                       class="supplier-action-btn edit"
                       type="button"
                       (click)="abrirModalEdicaoFornecedor(fornecedor)"
                       [attr.aria-label]="'Editar fornecedor ' + fornecedor.nomeFo"
                     >
                       Editar
-                    </button>
-                    <button
+                    </button> }
+                    @if (sessao.administrar()) { <button
                       class="supplier-action-btn delete"
                       type="button"
                       (click)="excluirFornecedor(fornecedor)"
                       [attr.aria-label]="'Excluir fornecedor ' + fornecedor.nomeFo"
                     >
                       Excluir
-                    </button>
+                    </button> }
                   </div>
                 </td>
               </tr>

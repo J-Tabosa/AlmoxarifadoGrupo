@@ -1,3 +1,4 @@
+import { Sessao } from '../../core/sessao';
 import { rotuloLocal } from '../../core/endereco-planta';
 import { MODO_API } from '../../core/modo-api';
 import { ChangeDetectorRef, Component, DestroyRef, HostListener, OnInit, inject } from '@angular/core';
@@ -31,6 +32,7 @@ import { AjustesEstoque } from '../ajustes-estoque/ajustes-estoque';
   styleUrl: './saidas.css',
 })
 export class Saidas implements OnInit {
+  private readonly sessao = inject(Sessao);
   private readonly destroyRef = inject(DestroyRef);
   private readonly cdr = inject(ChangeDetectorRef);
   funcionarios: FuncionarioModel[] = [];
@@ -79,7 +81,7 @@ export class Saidas implements OnInit {
           this.itensCatalogo = dados;
           this.cdr.markForCheck();
           const idEdicao = Number(params.get('editar'));
-          if (idEdicao) {
+          if (idEdicao && this.sessao.administrar()) {
             this.api.listar().pipe(takeUntilDestroyed(this.destroyRef), finalize(() => this.cdr.markForCheck())).subscribe({
               next: requisicoes => {
                 if (Number(this.route.snapshot.queryParamMap.get('editar')) !== idEdicao) return;

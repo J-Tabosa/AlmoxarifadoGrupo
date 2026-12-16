@@ -1,3 +1,5 @@
+using Api_Almoxarifado.Seguranca;
+using Microsoft.AspNetCore.Authorization;
 using System.Data;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -34,9 +36,11 @@ public class FornecedorController : ControllerBase
         return f == null ? NotFound("Fornecedor não encontrado.") : Ok(Dto(f));
     }
 
+    [Authorize(Policy = Acesso.Operacao)]
     [HttpPost]
     public async Task<IActionResult> PostFornecedor(FornecedorCadastro dto) => await Salvar(null, dto);
 
+    [Authorize(Policy = Acesso.Operacao)]
     [HttpPut("{id}")]
     public async Task<IActionResult> PutFornecedor(int id, FornecedorCadastro dto) => await Salvar(id, dto);
 

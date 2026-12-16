@@ -1,3 +1,4 @@
+import { Sessao } from '../../core/sessao';
 import { DatePipe } from '@angular/common';
 import { ChangeDetectorRef, Component, DestroyRef, ElementRef, OnInit, ViewChild, inject } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
@@ -65,6 +66,7 @@ const ordemNumerica = (a: string, b: string) => a.localeCompare(b, 'pt-BR', { nu
   styleUrl: './inventario-fisico.css',
 })
 export class InventarioFisico implements OnInit {
+  readonly sessao = inject(Sessao);
   @ViewChild('mapa') private mapa?: ElementRef<HTMLDialogElement>;
   readonly planta = inject(PlantaService);
   private readonly api = inject(ApiService);
@@ -100,7 +102,7 @@ export class InventarioFisico implements OnInit {
   get estante(): EstanteContagem | undefined { return this.estantesContagem.find(e => e.chave === this.estanteAtiva); }
   get andares(): string[] { return Array.from(this.estante?.andares.keys() ?? []).sort(ordemNumerica); }
   get linhas(): LinhaContagem[] { return this.estante?.andares.get(this.andarAtivo) ?? []; }
-  get editavel(): boolean { return this.inventario?.status === 'A'; }
+  get editavel(): boolean { return this.sessao.operar() && this.inventario?.status === 'A'; }
 
   ngOnInit(): void {
     this.rota.paramMap.pipe(takeUntilDestroyed(this.destroy)).subscribe(params => {

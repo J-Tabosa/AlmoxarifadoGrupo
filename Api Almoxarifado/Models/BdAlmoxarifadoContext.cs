@@ -207,6 +207,20 @@ public partial class BdAlmoxarifadoContext : DbContext
                 .HasColumnName("status_fo");
         });
 
+        modelBuilder.Entity<AcessoFuncionario>(entity =>
+        {
+            entity.ToTable("acesso_funcionario");
+            entity.HasKey(a => new { a.Idfuncionario, a.Idsetor });
+            entity.Property(a => a.Idfuncionario).HasColumnName("idfuncionario");
+            entity.Property(a => a.Idsetor).HasColumnName("idsetor");
+            entity.Property(a => a.Usuario).HasMaxLength(40).HasColumnName("usuario");
+            entity.Property(a => a.Perfil).HasMaxLength(20).HasColumnName("perfil");
+            entity.Property(a => a.Versao).HasMaxLength(32).HasColumnName("versao").IsConcurrencyToken();
+            entity.HasIndex(a => a.Usuario).IsUnique().HasDatabaseName("uq_acesso_usuario");
+            entity.HasOne(a => a.Funcionario).WithOne(f => f.Acesso)
+                .HasForeignKey<AcessoFuncionario>(a => new { a.Idfuncionario, a.Idsetor }).OnDelete(DeleteBehavior.Cascade);
+        });
+
         modelBuilder.Entity<Funcionario>(entity =>
         {
             entity.HasKey(e => new { e.Idfuncionario, e.Idsetor })

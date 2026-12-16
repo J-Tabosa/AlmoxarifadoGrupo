@@ -1,3 +1,5 @@
+using Api_Almoxarifado.Seguranca;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage;
@@ -135,6 +137,7 @@ public class AlertasController : ControllerBase
     private async Task<IActionResult> LerAlertasSalvos() =>
         await Resposta(await ConsultarAlertas().AsNoTracking().ToListAsync());
 
+    [Authorize(Policy = Acesso.Operacao)]
     [HttpPost("sincronizar")]
     public async Task<IActionResult> Listar()
     {
@@ -168,6 +171,7 @@ public class AlertasController : ControllerBase
         return null;
     }
 
+    [Authorize(Policy = Acesso.Operacao)]
     [HttpPost("{id}/contramedidas")]
     public async Task<IActionResult> Contramedida(int id, AcaoAlerta dto)
     {
@@ -258,6 +262,7 @@ public class AlertasController : ControllerBase
         }
     }
 
+    [Authorize(Policy = Acesso.Operacao)]
     [HttpPost("{id}/encerrar")]
     public async Task<IActionResult> Encerrar(int id, EncerrarAlerta dto)
     {

@@ -248,3 +248,7 @@
   font-weight: 600;
   margin-top: 1px;
 }
+
+.menu-conta { display: grid; min-width: 0; max-width: 160px; font-size: 11px; line-height: 1.4; }
+.menu-conta strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.menu-conta small { color: var(--muted); }

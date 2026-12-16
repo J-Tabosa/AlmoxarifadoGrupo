@@ -1,0 +1,8 @@
+:host { display: grid; place-items: center; min-height: min(76vh, 680px); padding: 20px; }
+.login { width: min(100%, 415px); border-top: 4px solid var(--ruby); }
+.marca { display: flex; align-items: center; gap: 14px; padding: 18px 22px; background: var(--paper2); border-bottom: 1px solid var(--line); }
+.login h1 { font-size: 21px; margin: 0; }
+.login p { font-size: 12px; color: var(--muted); margin: 3px 0 0; }
+form { padding: 22px; display: grid; gap: 14px; }
+.erro { color: var(--red) !important; }
+form .btn { justify-content: center; }

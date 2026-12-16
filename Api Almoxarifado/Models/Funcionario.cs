@@ -1,5 +1,6 @@
 ﻿using System;
 using System.Collections.Generic;
+using System.Text.Json.Serialization;
 
 namespace Api_Almoxarifado.Models;
 
@@ -15,7 +16,10 @@ public partial class Funcionario
 
     public string StatusFu { get; set; } = null!;
 
+    [JsonIgnore]
     public string Senha { get; set; } = null!;
 
     public virtual Setor Setor { get; set; } = null!;
+    [JsonIgnore]
+    public AcessoFuncionario? Acesso { get; set; }
 }

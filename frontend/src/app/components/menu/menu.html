@@ -79,6 +79,7 @@
     <div class="ribbon-group">
       <span class="ribbon-group-label">MOVIMENTAÇÃO</span>
       <div class="ribbon-tools">
+        @if (sessao.operar()) {
         <button
           data-view="entradas"
           routerLink="/entradas"
@@ -107,6 +108,7 @@
           <span class="ribbon-tool-label">Saída<small class="ribbon-shortcut">(F5)</small></span>
         </button>
 
+        }
         <button
           data-view="historico"
           routerLink="/historico"
@@ -156,27 +158,16 @@
       </div>
     </div>
 
-    <!-- Configurações e perfil demonstrativo. -->
     <div class="topright">
-      <button
-        class="top-btn"
-        title="Configurações"
-        aria-label="Configurações"
-        routerLink="/configuracoes"
-        routerLinkActive="active"
-      >
-        <svg class="ico">
-          <use href="assets/icons.svg#i-settings" />
-        </svg>
-        <span>Configurações</span>
-      </button>
-      <button
-        class="avatar"
-        title="Perfil administrador (ilustrativo)"
-        routerLink="/configuracoes"
-        routerLinkActive="active"
-      >
-        AD
-      </button>
+      @if (sessao.administrar()) {
+        <button class="top-btn" type="button" routerLink="/configuracoes" routerLinkActive="active">
+          <svg class="ico" aria-hidden="true"><use href="assets/icons.svg#i-settings" /></svg>
+          <span>Configurações</span>
+        </button>
+      }
+      @if (sessao.conta(); as conta) {
+        <span class="menu-conta"><strong>{{ conta.nome }}</strong><small>{{ perfis[conta.perfil] }}</small></span>
+        <button class="top-btn" type="button" (click)="sair()">Sair</button>
+      }
     </div>
   </div>

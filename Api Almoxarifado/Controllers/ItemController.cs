@@ -1,3 +1,5 @@
+using Api_Almoxarifado.Seguranca;
+using Microsoft.AspNetCore.Authorization;
 using System.Data;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -93,6 +95,7 @@ namespace Api_Almoxarifado.Controllers
         }
 
         // Item e seus limites são salvos em uma única operação; saldo não vem do formulário.
+        [Authorize(Policy = Acesso.Operacao)]
         [HttpPost]
         public async Task<ActionResult<ItemPostDTO>> ItemPost(ItemPostDTO dto)
         {
@@ -119,6 +122,7 @@ namespace Api_Almoxarifado.Controllers
             return CreatedAtAction(nameof(GetItem), new { id = item.Iditem }, dto);
         }
 
+        [Authorize(Policy = Acesso.Operacao)]
         [HttpPut("{id}")]
         public async Task<IActionResult> PutItem(int id, ItemPostDTO dto)
         {

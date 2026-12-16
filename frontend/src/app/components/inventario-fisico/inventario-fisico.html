@@ -16,6 +16,7 @@
       </div>
       <button class="btn small" type="button" (click)="recarregar()" [disabled]="carregando || salvando">Atualizar</button>
     </div>
+    @if (sessao.operar()) {
     <div class="panel-pad">
       @if (planta.erroBanco) { <p class="note">{{ planta.erroBanco }}</p> }
       @else if (!planta.plantaGerada) { <p class="note">Gere o layout no Painel antes de escolher as estantes.</p> }
@@ -39,6 +40,7 @@
                 [disabled]="carregando || salvando || !idFuncionario || !selecionadas.size || !planta.plantaGerada">Iniciar contagem</button>
       </div>
     </div>
+    }
     <div class="table-scroller">
       <table class="table">
         <thead><tr><th>ID</th><th>Escopo</th><th>Responsável</th><th>Início</th><th>Fim</th><th>Status</th><th>Divergências</th><th>Ações</th></tr></thead>

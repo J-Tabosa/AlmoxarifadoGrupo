@@ -1,0 +1,11 @@
+namespace Api_Almoxarifado.Models;
+
+public sealed class AcessoFuncionario
+{
+    public int Idfuncionario { get; set; }
+    public int Idsetor { get; set; }
+    public string Usuario { get; set; } = null!;
+    public string Perfil { get; set; } = null!;
+    public string Versao { get; set; } = Guid.NewGuid().ToString("N");
+    public Funcionario Funcionario { get; set; } = null!;
+}

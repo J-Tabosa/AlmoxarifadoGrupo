@@ -1,9 +1,13 @@
+import type { Perfil } from '../core/sessao';
+
 export interface FuncionarioModel {
   idFuncionario: number;
   idSetor: number;
   nomeFu: string;
   cargo: string;
   statusFu: string;
+  usuario?: string | null;
+  perfil?: Perfil | null;
   setor?: { idSetor: number; nomeSetor: string } | null;
 }
 
@@ -12,6 +16,7 @@ export interface FuncionarioPayload {
   nomeFu: string;
   cargo: string;
   statusFu: string;
-  // Campo reservado para futura autenticação; não é preenchido nesta versão local.
+  usuario?: string;
+  perfil?: Perfil;
   senha?: string;
 }
