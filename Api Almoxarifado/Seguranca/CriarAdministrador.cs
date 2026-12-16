@@ -12,6 +12,11 @@ public static class CriarAdministrador
         var usuario = Acesso.NormalizarUsuario(Environment.GetEnvironmentVariable("ALMOX_ADMIN_USUARIO"));
         var senha = Environment.GetEnvironmentVariable("ALMOX_ADMIN_SENHA");
         var nome = Environment.GetEnvironmentVariable("ALMOX_ADMIN_NOME")?.Trim() ?? "Administração do almoxarifado";
+        if (usuario == Acesso.UsuarioMaster)
+        {
+            Console.Error.WriteLine("PQSUP está reservado para o acesso Master. Use --ativar-master.");
+            return 1;
+        }
         if (!Acesso.UsuarioValido(usuario) || !Acesso.SenhaValida(senha) || nome.Length is < 1 or > 50)
         {
             Console.Error.WriteLine("Informe ALMOX_ADMIN_USUARIO (3–40 caracteres), ALMOX_ADMIN_SENHA (12–128) e, opcionalmente, ALMOX_ADMIN_NOME (até 50).");

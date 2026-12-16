@@ -75,19 +75,34 @@ npm ci
 npm start
 ```
 
-Acesse [http://localhost:4200](http://localhost:4200) e entre com o usuário e a senha que você definiu. Em **Configurações → Cadastro → Funcionários**, edite um funcionário ativo para atribuir usuário, perfil e senha ou crie um novo cadastro. Funcionários sem usuário continuam aparecendo nos seletores operacionais.
+Acesse [http://localhost:4200](http://localhost:4200) e entre com o usuário e a senha que você definiu. Em **Configurações → Segurança → Gerenciar acessos**, edite um funcionário ativo para atribuir usuário, perfil e senha ou clique em **Novo funcionário**. Funcionários sem usuário continuam aparecendo nos seletores operacionais.
 
 | Perfil | Acesso |
 | --- | --- |
 | Consulta | Consulta mapa, itens, fornecedores, histórico, inventários, alertas gravados e relatórios. |
 | Operador | Também cadastra e edita itens e fornecedores, registra entradas e saídas, opera inventários e trata alertas. |
-| Administrador | Também gerencia contas, catálogos, layout, exclusões e correções de lançamentos no Histórico. |
+| Administrador | Também gerencia contas de Operador e Consulta, catálogos, layout, exclusões e correções de lançamentos no Histórico. |
+| Master | Tem as permissões do Administrador e também pode criar contas de Administrador, redefinir suas senhas e alterar ou revogar seus perfis. |
 
 Use o front e a API com o mesmo host, passando pelo proxy configurado no Angular. O modo demonstração continua separado, com dados do navegador. Em desenvolvimento o [diagnóstico da API](http://localhost:5253/api/diagnostico/esquema) requer a sessão de administrador. Para testar escritas no Swagger, use o mesmo host da sessão do sistema e consulte `GET /api/Auth/sessao` antes dos demais comandos. Em produção use HTTPS.
 
+### Acesso Master (PQSUP)
+
+Para uma base que já tinha login, pare a API e execute [10_acesso_master.sql](migracoes/10_acesso_master.sql) uma vez. O script 00 atualizado já inclui essa estrutura. As contas existentes continuam cadastradas.
+
+No computador que executa a API, abra o PowerShell com a conexão do banco configurada e execute na raiz do projeto:
+
+```powershell
+dotnet run --project 'Api Almoxarifado/Api Almoxarifado.csproj' --launch-profile http -- --ativar-master
+```
+
+O comando cria a conta **PQSUP** na primeira execução e mostra um código aleatório de 6 letras ou números. Digite o código no campo de senha da tela de login. Ele vale por 10 minutos, funciona uma vez e permite até 5 tentativas. A sessão Master dura 30 minutos. Gere o código com a API já acessível ou inicie a API logo depois para aproveitar a validade.
+
+Cada execução gera um acesso novo, invalidando o código e a sessão Master anteriores. O banco guarda apenas o hash do código. A emissão é feita no terminal da API usando a conexão configurada. Para criar ou redefinir um Administrador, entre como PQSUP e use **Configurações → Segurança → Gerenciar acessos**.
+
 ## Atualização de banco existente
 
-Os scripts de 01 a 09 estão em [migracoes/](migracoes/). Os números desta seção se referem apenas aos arquivos dessa subpasta. O arquivo `01_insert_teste.sql` da pasta principal é exclusivo de uma base de teste nova.
+Os scripts de 01 a 10 estão em [migracoes/](migracoes/). Os números desta seção se referem apenas aos arquivos dessa subpasta. O arquivo `01_insert_teste.sql` da pasta principal é exclusivo de uma base de teste nova.
 
 1. Faça backup e pare o backend. Se ainda precisar aplicar a 05 ou a 06, encerre os inventários abertos na versão antiga; a 07, sozinha, preserva uma contagem antiga em andamento.
 2. Confira se as alterações de **01**, **02**, **03** e **04** já existem. Execute somente o que estiver faltando; não repita esses scripts cegamente em caso de migração parcial. A **05** também cria `planta_config` se faltar.
@@ -96,7 +111,8 @@ Os scripts de 01 a 09 estão em [migracoes/](migracoes/). Os números desta seç
 5. Execute **07_inventario_fisico.sql**. Se seu banco já está na 06, não a repita. A 07 mantém IDs, estoque, dados de contagens e registros de contramedidas; não converte prazos/situações antigos em movimentos nem gera ajustes retroativos. Esses dois campos deixam de existir (faça backup antes). Contramedidas legadas aparecem sem tipo confirmado. Depois suba a API e o front da mesma versão.
 6. Aplique `08_catalogo_unidades.sql` uma única vez (após backup e com a API parada). Ela cria o catálogo e preserva as siglas existentes; se a base legada usar collation diferente, confira a compatibilidade da FK antes do ALTER. Em instalação nova, o catálogo já existe no script 00. As cinco unidades iniciais são dados de referência, não materiais fictícios.
 7. Aplique [09_acesso_funcionarios.sql](migracoes/09_acesso_funcionarios.sql) e configure o primeiro administrador conforme a seção acima.
-8. Confira um item de teste com uma entrada e uma saída na mesma posição. Para teste HTTP automatizado (somente em base descartável), veja `testar_fluxo_localizacoes.py`.
+8. Aplique [10_acesso_master.sql](migracoes/10_acesso_master.sql) para habilitar a estrutura do perfil Master.
+9. Confira um item de teste com uma entrada e uma saída na mesma posição. Para teste HTTP automatizado (somente em base descartável), veja `testar_fluxo_localizacoes.py`.
 
 ## Identidade e saldo
 - `idlocalizacao` identifica **uma combinação**: `sala` (grupo), `id_estante`, `andar` e `posicao`. Os endereços da planta gravam apenas dígitos nesses três campos; o tipo CHAR existente preserva códigos manuais legados (sem id_estante). A estante tem seu identificador próprio e não é a chave usada pela movimentação. Novos grupos recebem números em sequência, começando de 1, sem reutilizar números removidos.

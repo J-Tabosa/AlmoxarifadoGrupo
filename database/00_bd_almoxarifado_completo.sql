@@ -51,11 +51,13 @@ CREATE TABLE IF NOT EXISTS acesso_funcionario (
   usuario VARCHAR(40) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
   perfil VARCHAR(20) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
   versao CHAR(32) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  codigo_master_expira_em DATETIME(6) NULL,
+  tentativas_master INT NOT NULL DEFAULT 0,
   PRIMARY KEY (idfuncionario, idsetor),
   UNIQUE KEY uq_acesso_usuario (usuario),
   CONSTRAINT fk_acesso_funcionario FOREIGN KEY (idfuncionario, idsetor)
     REFERENCES funcionario (idfuncionario, idsetor) ON DELETE CASCADE,
-  CONSTRAINT ck_acesso_perfil CHECK (perfil IN ('administrador', 'operador', 'consulta'))
+  CONSTRAINT ck_acesso_perfil_v2 CHECK (perfil IN ('administrador', 'operador', 'consulta', 'master'))
 ) ENGINE=InnoDB;
 
 CREATE TABLE IF NOT EXISTS unidade_medida (

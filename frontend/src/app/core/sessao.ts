@@ -5,8 +5,9 @@ import { firstValueFrom, tap, timeout } from 'rxjs';
 import { MODO_API } from './modo-api';
 import { DialogoService } from './dialogo.service';
 
-export const perfis = { administrador: 'Administrador', operador: 'Operador', consulta: 'Consulta' };
+export const perfis = { master: 'Master', administrador: 'Administrador', operador: 'Operador', consulta: 'Consulta' };
 export type Perfil = keyof typeof perfis;
+export type PerfilComum = Exclude<Perfil, 'master'>;
 
 export interface Conta {
   idFuncionario: number;
@@ -23,7 +24,8 @@ export class Sessao {
   private estado = signal<Conta | null>(null);
   private consulta?: Promise<Conta | null>;
   readonly conta = this.estado.asReadonly();
-  readonly administrar = computed(() => !this.modoApi || this.conta()?.perfil === 'administrador');
+  readonly master = computed(() => this.conta()?.perfil === 'master');
+  readonly administrar = computed(() => !this.modoApi || this.master() || this.conta()?.perfil === 'administrador');
   readonly operar = computed(() => this.administrar() || this.conta()?.perfil === 'operador');
 
   private async consultar(): Promise<Conta | null> {

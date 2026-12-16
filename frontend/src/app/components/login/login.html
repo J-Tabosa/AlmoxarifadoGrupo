@@ -6,10 +6,13 @@
   <form (ngSubmit)="entrar()">
     <div class="field"><label for="login-usuario">Usuário</label>
       <input id="login-usuario" name="usuario" autocomplete="username" maxlength="40" [(ngModel)]="usuario" required></div>
-    <div class="field"><label for="login-senha">Senha</label>
-      <input id="login-senha" name="senha" type="password" autocomplete="current-password" maxlength="128" [(ngModel)]="senha" required></div>
+    <div class="field"><label for="login-senha">{{ modoMaster ? 'Código de acesso Master' : 'Senha' }}</label>
+      <input id="login-senha" name="senha" type="password" [autocomplete]="modoMaster ? 'one-time-code' : 'current-password'"
+        [maxlength]="modoMaster ? 6 : 128" [(ngModel)]="senha" required>
+      @if (modoMaster) { <small class="hint">Use o código de 6 caracteres gerado no terminal da API.</small> }
+    </div>
     @if (erro()) { <p class="erro" role="alert">{{ erro() }}</p> }
-    <button type="submit" class="btn primary" [disabled]="ocupada() || !usuario.trim() || !senha">
+    <button type="submit" class="btn primary" [disabled]="ocupada() || !podeEntrar">
       {{ ocupada() ? 'Entrando…' : 'Entrar' }}
     </button>
   </form>

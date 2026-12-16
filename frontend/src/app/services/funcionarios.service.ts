@@ -11,7 +11,13 @@ export class FuncionariosService {
   private readonly banco = this.remoto ? null : inject(BancoLocalService);
 
   listar(): Observable<FuncionarioModel[]> {
-    if (this.remoto) return this.remoto.get<(FuncionarioModel & { nomeSetor?: string })[]>('Funcionario').pipe(map(lista => lista.map(f => ({ idFuncionario: f.idFuncionario, idSetor: f.idSetor, nomeFu: f.nomeFu, cargo: f.cargo, statusFu: f.statusFu, setor: f.nomeSetor ? { idSetor: f.idSetor, nomeSetor: f.nomeSetor } : null }))));
+    if (this.remoto) return this.remoto.get<(FuncionarioModel & { nomeSetor?: string })[]>('Funcionario').pipe(
+      map(lista => lista.map(f => ({
+        idFuncionario: f.idFuncionario, idSetor: f.idSetor, nomeFu: f.nomeFu, cargo: f.cargo, statusFu: f.statusFu,
+        usuario: f.usuario, perfil: f.perfil,
+        setor: f.setor ?? (f.nomeSetor ? { idSetor: f.idSetor, nomeSetor: f.nomeSetor } : null),
+      }))),
+    );
     return this.banco!.ler(d => d.funcionarios.map(f => ({
       ...f,
       setor: d.setores.find(s => s.idSetor === f.idSetor) ?? null,

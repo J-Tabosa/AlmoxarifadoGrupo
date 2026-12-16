@@ -1,4 +1,4 @@
-import type { Perfil } from '../core/sessao';
+import type { Perfil, PerfilComum } from '../core/sessao';
 
 export interface FuncionarioModel {
   idFuncionario: number;
@@ -17,6 +17,6 @@ export interface FuncionarioPayload {
   cargo: string;
   statusFu: string;
   usuario?: string;
-  perfil?: Perfil;
+  perfil?: PerfilComum;
   senha?: string;
 }

@@ -19,9 +19,11 @@ export class Login {
   senha = '';
   readonly ocupada = signal(false);
   readonly erro = signal('');
+  get modoMaster() { return this.usuario.trim().toLowerCase() === 'pqsup'; }
+  get podeEntrar() { return !!this.usuario.trim() && (this.modoMaster ? /^[A-Za-z0-9]{6}$/.test(this.senha) : !!this.senha); }
 
   async entrar() {
-    if (!this.usuario.trim() || !this.senha || this.ocupada()) return;
+    if (!this.podeEntrar || this.ocupada()) return;
     this.ocupada.set(true);
     this.erro.set('');
     try {

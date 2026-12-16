@@ -1,4 +1,4 @@
-import { Perfil, perfis } from '../../core/sessao';
+import { Perfil, PerfilComum, Sessao, perfis } from '../../core/sessao';
 import { ChangeDetectorRef, Component, DestroyRef, HostListener, OnInit, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, RouterLink } from '@angular/router';
@@ -24,7 +24,7 @@ interface Registro {
   perfil?: Perfil | null;
 }
 const abas: { chave: Aba; titulo: string; singular: string; descricao: string }[] = [
-  { chave: 'funcionarios', titulo: 'Funcionários', singular: 'funcionário', descricao: 'Responsáveis, cargos e situação dos funcionários.' },
+  { chave: 'funcionarios', titulo: 'Funcionários e acessos', singular: 'funcionário', descricao: 'Cadastre funcionários e defina usuário, senha e perfil de acesso.' },
   { chave: 'setores', titulo: 'Setores', singular: 'setor', descricao: 'Departamentos vinculados aos funcionários.' },
   { chave: 'categorias', titulo: 'Categorias', singular: 'categoria', descricao: 'Classificação utilizada nos itens.' },
   { chave: 'unidades', titulo: 'Unidades', singular: 'unidade', descricao: 'Siglas de medida utilizadas nos itens.' },
@@ -37,6 +37,7 @@ const abas: { chave: Aba; titulo: string; singular: string; descricao: string }[
   styleUrls: ['./cadastros.css', '../consultation-filters.css'],
 })
 export class Cadastros implements OnInit {
+  readonly sessao = inject(Sessao);
   private readonly funcionarios = inject(FuncionariosService);
   private readonly setores = inject(SetoresService);
   private readonly categorias = inject(CategoriasService);
@@ -63,7 +64,7 @@ export class Cadastros implements OnInit {
   status = 'A';
   usuario = '';
   senha = '';
-  perfil: Perfil = 'consulta';
+  perfil: PerfilComum = 'consulta';
   readonly perfis = perfis;
 
   ngOnInit() {
@@ -79,6 +80,16 @@ export class Cadastros implements OnInit {
       this.normalizar([r.id, r.nome, r.cargo, r.setor, r.usuario].join(' ')).includes(q));
   }
   chave(r: Registro) { return String(r.id) + ':' + (r.idSetor ?? ''); }
+  podeEditar(r: Registro) {
+    return r.perfil !== 'master' && (r.perfil !== 'administrador' || this.sessao.master() ||
+      r.id === this.sessao.conta()?.idFuncionario);
+  }
+  podeExcluir(r: Registro) {
+    return r.perfil !== 'master' && (r.perfil !== 'administrador' || this.sessao.master());
+  }
+  get administrandoPropriaConta() {
+    return this.editando?.perfil === 'administrador' && !this.sessao.master();
+  }
   trocar(aba: Aba) {
     if (this.carregando || this.salvando || this.modal || this.aba === aba) return;
     this.aba = aba; this.busca = ''; this.situacao = ''; this.registros = []; this.listaSetores = [];
@@ -111,10 +122,10 @@ export class Cadastros implements OnInit {
     });
   }
   abrir(r: Registro | null = null) {
-    if (this.salvando || this.carregando || this.falha) return;
+    if (this.salvando || this.carregando || this.falha || (r && !this.podeEditar(r))) return;
     this.editando = r; this.nome = r?.nome ?? ''; this.codigo = this.aba === 'unidades' && r ? String(r.id) : '';
     this.cargo = r?.cargo ?? ''; this.idSetor = r?.idSetor ?? 0; this.status = r?.status ?? 'A'; this.senha = '';
-    this.usuario = r?.usuario ?? ''; this.perfil = r?.perfil ?? 'consulta';
+    this.usuario = r?.usuario ?? ''; this.perfil = r?.perfil && r.perfil !== 'master' ? r.perfil : 'consulta';
     this.modal = true;
   }
   fechar() {
@@ -128,6 +139,8 @@ export class Cadastros implements OnInit {
     if (!this.nome.trim() || this.nome.trim().length > this.maxNome) return false;
     if (this.aba === 'unidades') return /^[A-Z][A-Z0-9]?$/.test(this.codigo.trim().toUpperCase());
     if (this.aba === 'funcionarios') return this.idSetor > 0 && !!this.cargo.trim() && this.cargo.trim().length <= 45 &&
+      this.usuario.trim().toLowerCase() !== 'pqsup' &&
+      (!this.administrandoPropriaConta || !!this.usuario.trim()) &&
       (!this.usuario.trim() || (/^[a-z0-9][a-z0-9._-]{2,39}$/i.test(this.usuario.trim()) &&
         ((!this.senha && !!this.editando?.usuario) || (this.senha.trim().length > 0 && this.senha.length >= 12 && this.senha.length <= 128))));
     return true;
@@ -154,7 +167,7 @@ export class Cadastros implements OnInit {
     this.executar(req, 'Registro salvo com sucesso.');
   }
   async excluir(r: Registro) {
-    if (this.salvando || this.carregando || this.modal) return;
+    if (this.salvando || this.carregando || this.modal || !this.podeExcluir(r)) return;
     this.salvando = true;
     const confirmar = await this.dialogo.confirmar('Excluir "' + r.nome + '"? Registros vinculados ao histórico não podem ser excluídos.');
     if (!confirmar) { this.salvando = false; this.cdr.markForCheck(); return; }

@@ -14,6 +14,8 @@ namespace Api_Almoxarifado.Seguranca;
 public static class Acesso
 {
     public const string Administrador = "administrador";
+    public const string Master = "master";
+    public const string UsuarioMaster = "pqsup";
     public const string Operador = "operador";
     public const string Consulta = "consulta";
     public const string Operacao = "operacao";
@@ -24,6 +26,10 @@ public static class Acesso
     public const string VersaoClaim = "pqn:versao";
 
     public static bool PerfilValido(string perfil) => perfil is Administrador or Operador or Consulta;
+    public static bool PerfilAutenticavel(string usuario, string perfil) =>
+        PerfilValido(perfil) || (perfil == Master && usuario == UsuarioMaster);
+    public static bool PodeAdministrar(ClaimsPrincipal usuario) =>
+        usuario.IsInRole(Administrador) || usuario.IsInRole(Master);
     public static string NormalizarUsuario(string? usuario) => usuario?.Trim().ToLowerInvariant() ?? "";
     public static bool UsuarioValido(string usuario) => Regex.IsMatch(usuario, @"\A[a-z0-9][a-z0-9._-]{2,39}\z");
     public static bool SenhaValida(string? senha) => senha is { Length: >= 12 and <= 128 } && !string.IsNullOrWhiteSpace(senha);
@@ -55,12 +61,12 @@ public static class Acesso
         });
         services.AddAuthorization(options =>
         {
-            options.AddPolicy(Administrador, p => p.RequireRole(Administrador));
-            options.AddPolicy(Operacao, p => p.RequireRole(Administrador, Operador));
+            options.AddPolicy(Administrador, p => p.RequireRole(Administrador, Master));
+            options.AddPolicy(Operacao, p => p.RequireRole(Administrador, Master, Operador));
             // Leituras exigem sessão. Qualquer escrita nova fica restrita à administração
             // até receber explicitamente a política Operacao.
             options.FallbackPolicy = new AuthorizationPolicyBuilder().RequireAuthenticatedUser()
-                .RequireAssertion(ctx => ctx.User.IsInRole(Administrador) ||
+                .RequireAssertion(ctx => PodeAdministrar(ctx.User) ||
                     ctx.Resource is HttpContext http && (HttpMethods.IsGet(http.Request.Method) || HttpMethods.IsHead(http.Request.Method)))
                 .Build();
         });
@@ -84,7 +90,7 @@ public static class Acesso
             .Where(a => a.Usuario == usuario && a.Versao == versao && a.Funcionario.StatusFu == "A")
             .Select(a => new { a.Idfuncionario, a.Perfil, a.Funcionario.NomeFu })
             .FirstOrDefaultAsync(ctx.HttpContext.RequestAborted);
-        if (conta == null || !PerfilValido(conta.Perfil) ||
+        if (conta == null || !PerfilAutenticavel(usuario!, conta.Perfil) ||
             ctx.Principal?.FindFirstValue(ClaimTypes.NameIdentifier) != conta.Idfuncionario.ToString() ||
             !ctx.Principal.IsInRole(conta.Perfil))
         {

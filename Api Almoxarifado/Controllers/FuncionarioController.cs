@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Identity;
 using Api_Almoxarifado.Models;
 using Api_Almoxarifado.Seguranca;
 using System.Data;
+using System.Security.Claims;
 
 namespace Api_Almoxarifado.Controllers;
 
@@ -14,14 +15,14 @@ public class FuncionarioController(BdAlmoxarifadoContext db, IPasswordHasher<Fun
     private object Dto(Funcionario f) => new {
         idFuncionario = f.Idfuncionario, idSetor = f.Idsetor, nomeFu = f.NomeFu, cargo = f.Cargo, statusFu = f.StatusFu,
         nomeSetor = f.Setor?.NomeSetor, setor = f.Setor == null ? null : new { idSetor = f.Idsetor, nomeSetor = f.Setor.NomeSetor },
-        usuario = User.IsInRole(Acesso.Administrador) ? f.Acesso?.Usuario : null,
-        perfil = User.IsInRole(Acesso.Administrador) ? f.Acesso?.Perfil : null
+        usuario = Acesso.PodeAdministrar(User) ? f.Acesso?.Usuario : null,
+        perfil = Acesso.PodeAdministrar(User) ? f.Acesso?.Perfil : null
     };
 
     private IQueryable<Funcionario> Consulta()
     {
         var consulta = db.Funcionarios.AsNoTracking().Include(f => f.Setor);
-        return User.IsInRole(Acesso.Administrador) ? consulta.Include(f => f.Acesso) : consulta;
+        return Acesso.PodeAdministrar(User) ? consulta.Include(f => f.Acesso) : consulta;
     }
 
     [HttpGet]
@@ -58,6 +59,17 @@ public class FuncionarioController(BdAlmoxarifadoContext db, IPasswordHasher<Fun
         var usuario = Acesso.NormalizarUsuario(dto.Usuario ?? conta?.Usuario);
         var perfil = dto.Perfil ?? conta?.Perfil ?? Acesso.Consulta;
         var trocaSenha = !string.IsNullOrEmpty(dto.Senha);
+        if (conta?.Perfil == Acesso.Master || usuario == Acesso.UsuarioMaster || perfil == Acesso.Master)
+            return Forbid();
+        if ((usuario.Length == 0 || perfil != Acesso.Administrador || dto.StatusFu != "A") && await UltimoAdministrador(f))
+            return Conflict("Mantenha pelo menos um administrador ativo com acesso.");
+        if (!User.IsInRole(Acesso.Master) && (perfil == Acesso.Administrador || conta?.Perfil == Acesso.Administrador))
+        {
+            // O administrador pode atualizar a própria conta ativa, sem mudar o perfil.
+            if (conta?.Perfil != Acesso.Administrador || perfil != Acesso.Administrador || dto.StatusFu != "A" ||
+                usuario.Length == 0 || User.FindFirstValue(ClaimTypes.NameIdentifier) != f.Idfuncionario.ToString())
+                return Forbid();
+        }
         if (usuario.Length > 0)
         {
             if (!Acesso.UsuarioValido(usuario) || !Acesso.PerfilValido(perfil))
@@ -68,9 +80,6 @@ public class FuncionarioController(BdAlmoxarifadoContext db, IPasswordHasher<Fun
                 (a.Idfuncionario != f.Idfuncionario || a.Idsetor != f.Idsetor)))
                 return Conflict("Esse usuário já está em uso.");
         }
-        if ((usuario.Length == 0 || perfil != Acesso.Administrador || dto.StatusFu != "A") && await UltimoAdministrador(f))
-            return Conflict("Mantenha pelo menos um administrador ativo com acesso.");
-
         var statusAnterior = f.StatusFu;
         f.NomeFu = dto.NomeFu.Trim(); f.Cargo = dto.Cargo.Trim(); f.StatusFu = dto.StatusFu;
         if (usuario.Length > 0)
@@ -105,6 +114,8 @@ public class FuncionarioController(BdAlmoxarifadoContext db, IPasswordHasher<Fun
         await using var tx = await db.Database.BeginTransactionAsync(IsolationLevel.Serializable);
         var f = await db.Funcionarios.Include(x => x.Acesso).FirstOrDefaultAsync(x => x.Idfuncionario == id && x.Idsetor == idSetor);
         if (f == null) return NotFound();
+        if (f.Acesso?.Perfil == Acesso.Master || (f.Acesso?.Perfil == Acesso.Administrador && !User.IsInRole(Acesso.Master)))
+            return Forbid();
         if (await UltimoAdministrador(f)) return Conflict("Mantenha pelo menos um administrador ativo com acesso.");
         if (await db.Inventarios.AnyAsync(i => i.DatahoraFim == null || i.Idfuncionario == id) ||
             await db.Entrada.AnyAsync(e => e.Idfuncionario == id) ||

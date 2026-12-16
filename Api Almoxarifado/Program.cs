@@ -5,7 +5,14 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 
 var criarAdmin = args.Contains("--criar-admin");
-var builder = WebApplication.CreateBuilder(args.Where(a => a != "--criar-admin").ToArray());
+var ativarMaster = args.Contains("--ativar-master");
+if (criarAdmin && ativarMaster)
+{
+    Console.Error.WriteLine("Execute apenas um comando de acesso por vez.");
+    Environment.ExitCode = 1;
+    return;
+}
+var builder = WebApplication.CreateBuilder(args.Where(a => a is not ("--criar-admin" or "--ativar-master")).ToArray());
 
 // Add services to the container.
 
@@ -23,9 +30,10 @@ builder.Services.AddDbContext<BdAlmoxarifadoContext>(options =>
 );
 
 var app = builder.Build();
-if (criarAdmin)
+if (criarAdmin || ativarMaster)
 {
-    Environment.ExitCode = await CriarAdministrador.Executar(app.Services);
+    Environment.ExitCode = criarAdmin ? await CriarAdministrador.Executar(app.Services)
+        : await AtivarMaster.Executar(app.Services);
     return;
 }
 
@@ -90,7 +98,8 @@ if (app.Environment.IsDevelopment())
             ["categoria"] = new[] { "idcategoria", "tipo" },
             ["unidade_medida"] = new[] { "codigo", "descricao" },
             ["funcionario"] = new[] { "idfuncionario", "idsetor", "nome_fu", "cargo", "status_fu", "senha" },
-            ["acesso_funcionario"] = new[] { "idfuncionario", "idsetor", "usuario", "perfil", "versao" },
+            ["acesso_funcionario"] = new[] { "idfuncionario", "idsetor", "usuario", "perfil", "versao",
+                "codigo_master_expira_em", "tentativas_master" },
             ["setor"] = new[] { "idsetor", "nome_setor" },
             ["fornecedor"] = new[] { "idfornecedor", "nome_fo", "cnpj", "contato", "status_fo" },
             ["endereco"] = new[] { "idendereco", "idfornecedor", "cep", "logradouro", "numero", "complemento", "cidade", "bairro", "estado", "pais" },

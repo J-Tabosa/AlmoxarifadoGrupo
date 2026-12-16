@@ -28,7 +28,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        fluxo: [cadastros, localizacoes, inventario, acesso]
+        fluxo: [cadastros, localizacoes, inventario, acesso, master]
     services:
       mysql:
         image: mysql:8.4
@@ -88,6 +88,7 @@ jobs:
             cadastros) python3 database/testar_cadastros.py http://127.0.0.1:13380 --base-descartavel ;;
             localizacoes) python3 database/testar_fluxo_localizacoes.py http://127.0.0.1:13380 ;;
             acesso) python3 database/testar_acesso.py http://127.0.0.1:13380 --base-descartavel ;;
+            master) python3 database/testar_master.py http://127.0.0.1:13380 --base-descartavel --api-dll "Api Almoxarifado/bin/Debug/net8.0/Api Almoxarifado.dll" ;;
             inventario) python3 database/testar_inventario_fisico.py http://127.0.0.1:13380 --base-descartavel ;;
           esac
       - name: Diagnostico da API

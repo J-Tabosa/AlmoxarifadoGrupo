@@ -216,6 +216,8 @@ public partial class BdAlmoxarifadoContext : DbContext
             entity.Property(a => a.Usuario).HasMaxLength(40).HasColumnName("usuario");
             entity.Property(a => a.Perfil).HasMaxLength(20).HasColumnName("perfil");
             entity.Property(a => a.Versao).HasMaxLength(32).HasColumnName("versao").IsConcurrencyToken();
+            entity.Property(a => a.CodigoMasterExpiraEm).HasColumnName("codigo_master_expira_em");
+            entity.Property(a => a.TentativasMaster).HasColumnName("tentativas_master");
             entity.HasIndex(a => a.Usuario).IsUnique().HasDatabaseName("uq_acesso_usuario");
             entity.HasOne(a => a.Funcionario).WithOne(f => f.Acesso)
                 .HasForeignKey<AcessoFuncionario>(a => new { a.Idfuncionario, a.Idsetor }).OnDelete(DeleteBehavior.Cascade);
