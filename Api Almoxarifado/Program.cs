@@ -70,14 +70,15 @@ app.Use(async (context, next) =>
 if (app.Environment.IsDevelopment())
 {
     app.UseSwagger();
-    app.UseSwaggerUI(options => options.UseRequestInterceptor("""
-        (request) => {
-          if (new URL(request.url, window.location.href).origin !== window.location.origin) return request;
-          const csrf = document.cookie.split('; ').find(cookie => cookie.startsWith('XSRF-TOKEN='));
-          if (csrf) request.headers['X-XSRF-TOKEN'] = decodeURIComponent(csrf.slice('XSRF-TOKEN='.length));
-          return request;
-        }
-        """));
+    // O índice padrão do Swashbuckle 6.4 lê essa configuração com JSON.parse.
+    // O texto da função deve chegar sem quebras de linha.
+    app.UseSwaggerUI(options => options.UseRequestInterceptor(
+        "(request) => { " +
+        "if (new URL(request.url, window.location.href).origin !== window.location.origin) return request; " +
+        $"const prefixo = '{Acesso.Xsrf}='; " +
+        "const csrf = document.cookie.split('; ').find(cookie => cookie.startsWith(prefixo)); " +
+        $"if (csrf) request.headers['{Acesso.XsrfHeader}'] = decodeURIComponent(csrf.slice(prefixo.length)); " +
+        "return request; }"));
     // Diagnóstico somente leitura, disponível apenas em desenvolvimento.
     app.MapGet("/api/diagnostico/esquema", async (IConfiguration config, CancellationToken ct) =>
     {
