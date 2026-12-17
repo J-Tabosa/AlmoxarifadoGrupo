@@ -329,7 +329,7 @@
 }
 
 .consultation-table .tag {
-  min-width: 68px;
+  width: 68px;
 }
 
 .consultation-table .actions-column {

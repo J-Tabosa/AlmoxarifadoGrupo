@@ -56,7 +56,6 @@ th button:hover, th[aria-sort] { color: var(--blue); }
 .table td { padding: 7px 10px; }
 .table .grupo-setor th { padding: 7px 10px; background: var(--paper2); color: var(--blue); }
 .destaque { font-weight: bold; }
-.tag { min-width: 0; white-space: nowrap; }
 .paginacao { justify-content: flex-end; padding: 9px; }
 .vazio { text-align: center; padding: 30px; }
 details { margin: 12px 0; }

@@ -464,7 +464,6 @@
 .inventory-table { min-width: 930px; }
 .inventory-table th { padding: 13px 12px; }
 .inventory-table td { padding: 12px; vertical-align: middle; }
-.inventory-table .tag { min-width: 105px; }
 .inventory-foot { flex-wrap: wrap; }
 @media(max-width:850px) { .inventory-overview { grid-template-columns: repeat(2,minmax(0,1fr)); } }
 @media(max-width:650px) {

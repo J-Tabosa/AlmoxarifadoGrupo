@@ -561,15 +561,15 @@ svg {
 .tag {
     font-size: 10px;
     font-weight: 800;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: 6px;
+    display: inline-block;
+    vertical-align: middle;
     padding: 5px 10px;
     border: 1px solid currentColor;
-    white-space: nowrap;
-    min-width: 132px;
-    height: 28px;
+    min-width: 0;
+    max-width: 100%;
+    line-height: 1.4;
+    white-space: normal;
+    overflow-wrap: anywhere;
     text-align: center;
 }
 
@@ -2118,12 +2118,6 @@ body.dark .btn.primary {
     border-top: 1px solid var(--line) !important;
 }
 
-.tag {
-    min-width: 132px;
-    height: 26px;
-    font-size: 10px;
-}
-
 .panel-head {
     background: var(--paper2);
     padding: 12px 14px;
@@ -2863,6 +2857,7 @@ body.dark .legacy-info {
 
 .position-head {
     display: flex;
+    flex-wrap: wrap;
     justify-content: space-between;
     align-items: center;
     gap: 8px;
@@ -3837,10 +3832,7 @@ body.dark .address-tile.masked {
 }
 
 .position-head .tag {
-    min-width: 72px;
-    width: 90px;
-    height: 24px;
-    padding: 3px 5px;
+    padding: 4px 5px;
 }
 
 .rack-card-footer {
@@ -3874,10 +3866,6 @@ body.dark .address-tile.masked {
 
 .rack-table th,.rack-table td {
     padding: 10px 8px;
-}
-
-.rack-table .tag {
-    min-width: 80px;
 }
 
 .rack-empty {
